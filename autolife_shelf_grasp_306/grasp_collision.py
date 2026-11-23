@@ -28,7 +28,11 @@ class CollisionGuard(CalibrationGuard):
             if all('Wrist_Lower_to_Gripper' in el.get(k,'') for k in ('link1','link2')):srdf.getroot().remove(el)
         with tempfile.TemporaryDirectory(prefix='grasp_collision_') as tmp:
             path=Path(tmp)/'guard.srdf';srdf.write(path)
-            self.kin=IndependentArmKinematics(str(model),str(path),collision_check=True,limit_margin_rad=0)
+            from .mesh_input import mesh_input
+            with mesh_input(model) as geometry_path:
+                self.kin=IndependentArmKinematics(str(geometry_path),str(path),collision_check=True,limit_margin_rad=0)
+            # Geometry is loaded. Subsequent model identity checks refer to the original URDF/SRDF.
+            self.kin.urdf_path=str(model)
         if not self.kin.collision_available:raise ValueError('碰撞模型加载失败：'+self.kin.collision_error)
         self.side=cfg['arm'].title()
         self.frame=self.kin.model.getFrameId(f'Link_{self.side}_Wrist_Lower_to_Gripper')

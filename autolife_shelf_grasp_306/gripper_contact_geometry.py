@@ -10,7 +10,9 @@ from scipy.spatial.transform import Rotation
 def _parts(path, stamp, side):
     import pinocchio as pin
     model=pin.buildModelFromUrdf(path)
-    geom=pin.buildGeomFromUrdf(model,path,pin.GeometryType.COLLISION)
+    from .mesh_input import mesh_input
+    with mesh_input(path) as geometry_path:
+        geom=pin.buildGeomFromUrdf(model,str(geometry_path),pin.GeometryType.COLLISION)
     data=model.createData();gd=pin.GeometryData(geom);q=pin.neutral(model)
     pin.framesForwardKinematics(model,data,q)
     pin.updateGeometryPlacements(model,data,geom,gd,q)

@@ -273,10 +273,11 @@
       "source": "installed"
     },
     "autolife_shelf_grasp_306/grasp_collision.py": {
-      "sha256": "602a27767cb7a7a944cfdfe7630782305523ce05352423ba833edb2a7a8bef67",
-      "size": 5044,
+      "sha256": "99719b5c72e61b7e2ba9e32a0f9f3a5f12d43204e660e5af4ca040dd588952ed",
+      "size": 5298,
       "mode": "644",
-      "source": "installed"
+      "source": "installed",
+      "snapshot_sha256": "602a27767cb7a7a944cfdfe7630782305523ce05352423ba833edb2a7a8bef67"
     },
     "autolife_shelf_grasp_306/grasp_geometry.py": {
       "sha256": "e663d7325dbb8e10feeba66ef2d83343fdaae742112abcd9d84b01538cb0abe2",
@@ -309,10 +310,11 @@
       "source": "installed"
     },
     "autolife_shelf_grasp_306/gripper_contact_geometry.py": {
-      "sha256": "2a82a8bb9df5afe3adadb2ca6e21c25be07298f4c7e64091da62b922497c0086",
-      "size": 3879,
+      "sha256": "53ef9361bd556e25087cdfc6da7b7ecbc6455d1d7c499c13efd137565d37ef7b",
+      "size": 3982,
       "mode": "644",
-      "source": "installed"
+      "source": "installed",
+      "snapshot_sha256": "2a82a8bb9df5afe3adadb2ca6e21c25be07298f4c7e64091da62b922497c0086"
     },
     "autolife_shelf_grasp_306/grounded_sam2.py": {
       "sha256": "89b3d4d15fcf8f7fec4a6f8cd4f58516aaa5bf9eb5374b9934efa84752411f77",
@@ -1125,10 +1127,11 @@
       "source": "installed"
     },
     "package.xml": {
-      "sha256": "ec99a5f3edc8f236b33f9b57df2c73768b803ff54f302eae9a258f63979c225d",
-      "size": 1318,
+      "sha256": "c3753df27bf65322d3e1948f296187047e21fbae27fc67b7b59eb3efaebbe5ef",
+      "size": 1373,
       "mode": "644",
-      "source": "installed"
+      "source": "installed",
+      "snapshot_sha256": "ec99a5f3edc8f236b33f9b57df2c73768b803ff54f302eae9a258f63979c225d"
     },
     "previous-launcher": {
       "sha256": "15e7613722140a9fdbc1fc4cebd1fed8a482deb34fede14ee8cdd550e3cb05bd",
@@ -4483,6 +4486,14 @@
       "sha256": "56209b2bf609d5ac1d66ede6dae7bf5254bd3f8aa24c4a6823713d5b884d87ba",
       "mode": "644",
       "source": "installed-model"
+    },
+    "autolife_shelf_grasp_306/mesh_input.py": {
+      "sha256": "7c9f10aafb1d6da6fe4070ca4635bf29f10cf859114f7614c117c838f723f6d6",
+      "size": 1926
+    },
+    "test/test_mesh_input.py": {
+      "sha256": "4671e6a14af6a3fb8ed03687e7ebd66a615e7c673c5d9c4250aa19ff9b557c48",
+      "size": 1371
     }
   }
 }
