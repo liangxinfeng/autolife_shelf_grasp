@@ -249,10 +249,11 @@
       "source": "installed"
     },
     "autolife_shelf_grasp_306/feedback_refresh.py": {
-      "sha256": "4dc49db9a29d0a8b2329077f2c499468e0bf281f92e212136e19246fbbcbff35",
-      "size": 4537,
+      "sha256": "96d3a1097eaa2cdec06952bd396dfcf23c6309974fe72e6a75eef6b4c82d1bc3",
+      "size": 5198,
       "mode": "644",
-      "source": "installed"
+      "source": "installed",
+      "snapshot_sha256": "4dc49db9a29d0a8b2329077f2c499468e0bf281f92e212136e19246fbbcbff35"
     },
     "autolife_shelf_grasp_306/feedback_state.py": {
       "sha256": "84c8c4b87c29fa418c3f1f4c93fbe2b59da11d02f454ff74207cf4b37e78865f",
@@ -557,10 +558,11 @@
       "source": "installed"
     },
     "autolife_shelf_grasp_306/pose_feedback_read.py": {
-      "sha256": "d9cb0e0d7bde86cd7269215773a833a365b6f7ddd0b0e4859a8db8562ce747cc",
-      "size": 1578,
+      "sha256": "39254c364ffd4d3e239487c651062d8dad527b2ecb0874135ffed3b3b46b3251",
+      "size": 1535,
       "mode": "644",
-      "source": "installed"
+      "source": "installed",
+      "snapshot_sha256": "d9cb0e0d7bde86cd7269215773a833a365b6f7ddd0b0e4859a8db8562ce747cc"
     },
     "autolife_shelf_grasp_306/pose_geometry.py": {
       "sha256": "a43da90b924b8dbe1594de5ae495d76e00286832aaf8f4671c916614fd47a5e2",
@@ -2826,10 +2828,11 @@
       "source": "package-support"
     },
     "README.md": {
-      "sha256": "5b5d356e4b903e5543ff5fede65e9cfd3168252c0b9a2d79ff5a8a109c7d4b67",
-      "size": 2659,
+      "sha256": "3f5979da772464bcac6f992f256dd8b0a650311e6a421afc2fdae1736b8f660c",
+      "size": 2870,
       "mode": "644",
-      "source": "package-support"
+      "source": "package-support",
+      "snapshot_sha256": "5b5d356e4b903e5543ff5fede65e9cfd3168252c0b9a2d79ff5a8a109c7d4b67"
     },
     "README_pose_visual_followup.md": {
       "sha256": "06e72c1c4ec35942405d7df44fb5ed1c0a908c1b9c31feaef5df30972afcfc20",
@@ -4494,6 +4497,26 @@
     "test/test_mesh_input.py": {
       "sha256": "4671e6a14af6a3fb8ed03687e7ebd66a615e7c673c5d9c4250aa19ff9b557c48",
       "size": 1371
+    },
+    "deployment/feedback_reader/install_feedback_reader.py": {
+      "sha256": "cfe4d444edc21d3cdfb620b816cd64bbd358327bdc450f2fddbc4c7c4e6ce3c6",
+      "size": 4577
+    },
+    "deployment/feedback_reader/migration_feedback_refresh.py": {
+      "sha256": "c90fd4080be036328e0be0e9c961052a6ff5784120e822b402ab2f31b57e6de7",
+      "size": 6107
+    },
+    "deployment/feedback_reader/check_pose_feedback.py": {
+      "sha256": "112c6eb371dda13fc3852072f819c4dd042ac6fa5e3684b58023c94f4537b33a",
+      "size": 1819
+    },
+    "deployment/feedback_reader/README.md": {
+      "sha256": "e390f7955f9c08526a9d4849ec3d7989bc204a969acd237202c67b384344a1f4",
+      "size": 1430
+    },
+    "test/test_feedback_reader_deployment.py": {
+      "sha256": "cad86178c96ddaa2f115a60117bce55b11b4e1c81a452a6ad86490ab16716425",
+      "size": 2056
     }
   }
 }

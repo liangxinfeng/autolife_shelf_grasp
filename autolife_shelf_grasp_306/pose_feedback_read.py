@@ -1,7 +1,7 @@
 """保持式接管前的异步只读刷新；不使能、不发布关节目标、不跨线程spin。"""
 from .runtime_identity import identity
 import time
-from .feedback_refresh import GROUPS,GroupRead
+from .feedback_refresh import GROUPS,GroupRead,matches_measured
 
 
 class PoseFeedbackRead:
@@ -25,7 +25,7 @@ class PoseFeedbackRead:
             return None
         n=self.node
         if not n._is_feedback_fresh() or n._feedback_monotonic<=self.received:return None
-        if any(abs(n._current.get(k,float('inf'))-v)>(2. if 'Gripper' in k else .5) for k,v in self.values.items()):return None
+        if not matches_measured(n._current,self.values):return None
         return dict(n._current)
     def close(self):
         for c in self.clients.values():self.node.destroy_client(c)

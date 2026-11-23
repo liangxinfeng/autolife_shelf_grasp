@@ -53,8 +53,21 @@ class GroupRead:
         return positions
 
     def unavailable(self):
-        groups=[g+' / '+self.errors.get(g,'等待只读服务响应') for g in self.clients if g not in self.samples]
-        return FeedbackReadUnavailable('真实关节位置读取失败：'+'；'.join(groups))
+        missing = []
+        details = []
+        for group, client in self.clients.items():
+            if group in self.samples:
+                continue
+            if group in self.errors:
+                details.append(group + ' / ' + self.errors[group])
+            elif not client.service_is_ready():
+                missing.append(group)
+            else:
+                details.append(group + ' / 等待电机只读服务返回实测位置')
+        if missing:
+            details.append('未发现只读刷新服务：' + '、'.join(missing)
+                           + '。请核对本机 ROS 域与机器人编号，并检查电机进程的 feedback_reader 适配器')
+        return FeedbackReadUnavailable('真实关节位置读取失败：' + '；'.join(details))
 
 
 def wait_for_measured(read,cancelled,on_wait):
@@ -66,14 +79,18 @@ def wait_for_measured(read,cancelled,on_wait):
         if cancelled():raise ValueError('已取消当前反馈读取')
         return positions
 
+def matches_measured(current, positions):
+    return all(name in current and math.isfinite(float(current[name])) and
+               abs(float(current[name])-value) <= (2. if 'Gripper' in name else .5)
+               for name,value in positions.items())
+
+
 def await_snapshot(snapshot, spin, positions, timeout=1.):
     """确认ROS反馈已跟上主动读数，避免随后仍锁存刷新前的消息。"""
     deadline = time.monotonic()+timeout
     while True:
         current = snapshot()
-        if all(name in current and math.isfinite(float(current[name])) and
-               abs(float(current[name])-value) <= (2. if 'Gripper' in name else .5)
-               for name,value in positions.items()):
+        if matches_measured(current, positions):
             return
         if time.monotonic() >= deadline:
             raise FeedbackReadUnavailable('主动读取与关节反馈尚未一致，未发送使能目标')
