@@ -82,13 +82,18 @@ def broad_margin(pool,source,tcp,center,product,config):
         longest=max((contact_tcp(gripper,longest-offset,f)+offset for f in (.5,.9)),key=np.linalg.norm)
         extra+=float(product['height_m'])/2  # 允许物体内上移接触点。
     if 'measured_footprint_torso' in product:
-        # The measured hull may be asymmetric around its trimmed box centre.
-        # Include all local lateral offsets, the maximum fingertip insertion
-        # search, and the full measured height for tilted contact prisms.
+        # The near-side search cannot extend beyond this object's near edge.
+        # Lateral centering uses the swept prism, including any tilt and
+        # asymmetry. Bound these orthogonal components separately.
         from .local_contact import prism,MAX_CONTACT_OFFSET_M
         hull,_=prism(product)
-        extra+=np.hypot(MAX_CONTACT_OFFSET_M,np.linalg.norm(hull,axis=1).max())
-    return current_margin(pool.fk,source,longest,config['arm'],config,center)+extra
+        up=np.asarray(config.get('up_torso',np.asarray(product['bbox_axes_torso'])[:,2]),float)
+        up=up/np.linalg.norm(up)
+        def planar_radius(points):
+            return np.linalg.norm(points-np.outer(points@up,up),axis=1).max()
+        near=planar_radius(np.asarray(product['measured_footprint_torso']))
+        extra+=np.hypot(min(MAX_CONTACT_OFFSET_M,near)+1e-8,planar_radius(hull))
+    return current_margin(pool.fk,source,longest,config['arm'],config,center,extra)+extra
 
 
 def orientation_envelope(planner,source,tcp,center,product,yaws):

@@ -288,13 +288,18 @@ class Planner:
             # A distinct pregrasp can enter a different IK branch later.
             yield from deferred
 
+        rejected_headings=set()
         for yaw_offset,flexible,profile in ordered_candidates():
+            if (yaw_offset,flexible) in rejected_headings and profile!='joint_prechecked':
+                continue
             self._candidate_stage=0
             try:
                 plan=self._route(source,tcp,center,product,flexible,started,yaw_offset,profile)
                 plan['candidate_failures']=failures
                 return plan
             except (IKFailure,CollisionFailure) as exc:
+                if isinstance(exc,ContactGeometryFailure):
+                    rejected_headings.add((yaw_offset,flexible))
                 failures.append({'yaw_offset_deg':yaw_offset,'flexible':flexible,
                                  'pregrasp_profile':profile,'stage_index':self._candidate_stage,'reason':str(exc)})
                 if self._candidate_stage>0 and not profile.startswith('joint_'):late_failures.add((yaw_offset,flexible))
@@ -456,7 +461,11 @@ class Planner:
         from .grasp_candidate_hint import joint_transit
         hint=getattr(self,'_active_reach_candidate',None) if profile=='joint_prechecked' else None
         if hint is not None and abs(hint['yaw_offset_deg']-yaw_offset)>1e-7:hint=None
-        geometry=copy.deepcopy(hint['geometry']) if hint is not None else self.route_geometry(source,tcp,center,product,flexible,yaw_offset)
+        try:
+            geometry=copy.deepcopy(hint['geometry']) if hint is not None else self.route_geometry(source,tcp,center,product,flexible,yaw_offset)
+        except IKFailure as exc:
+            # A different transit profile cannot change this contact geometry.
+            raise ContactGeometryFailure(str(exc)) from exc
         (cfg,yaw,width,local_contact,route_cfg,physical_tcp,low_contact,product,tcp,desired,approach,pitch,low_clearance,height_shift,flexible,st,continuous,contact_fraction) = geometry
         toolR=Rotation.from_quat(cfg['T_wrist_tool_quat_xyzw']).as_matrix()
         minimum_opening=float(width)
@@ -638,6 +647,10 @@ class Planner:
 
 class IKFailure(ValueError):
     """Kinematic failure of one candidate; all alternative paths are checked."""
+
+
+class ContactGeometryFailure(IKFailure):
+    """The shared contact failed before solving any profile-specific transit."""
 
 
 class CollisionFailure(ValueError):

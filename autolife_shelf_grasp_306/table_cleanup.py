@@ -7,7 +7,7 @@ import numpy as np
 
 from .cleanup_identity import STATE_PROMPT, TaughtCategories, waste_family
 from .perception import duplicate_mask
-from .cleanup_surface import overlaps_table
+from .cleanup_surface import overlaps_table, is_table_surface
 
 
 CONTRAST = ('sponge', 'cleaning cloth', 'phone', 'wallet', 'keys')
@@ -48,17 +48,25 @@ def inspect_scene(perception, frame, store, request):
         perception.previous=[]
         return [],round((time.monotonic()-started)*1000,1)
     items, _ = perception.infer(frame, store, 'all', prompt='discarded trash. litter.')
+    excluded = set()
+    def distinct_objects(proposals):
+        for item in proposals:
+            if is_table_surface(item, tables):
+                excluded.add(item.get('semantic_label', 'object'))
+            else:
+                yield item
+    items = list(distinct_objects(items))
     generic_masks=[item['mask'] for item in items]
     references=TaughtCategories(samples)
-    states=segment(frame,'all',prompt=STATE_PROMPT) if request.get('open_waste') or references.profiles else []
+    states=list(distinct_objects(segment(frame,'all',prompt=STATE_PROMPT))) if request.get('open_waste') or references.profiles else []
     hints=list(dict.fromkeys(e['hint'] for examples in samples.values() for e in examples))
     hinted=[]
     for i in range(0,len(hints),5):
-        hinted.extend(segment(frame,'all',prompt='. '.join(hints[i:i+5])+'.'))
+        hinted.extend(distinct_objects(segment(frame,'all',prompt='. '.join(hints[i:i+5])+'.')))
     evidence = []
     extras = []
     for prompt in comparison_prompts(kinds):
-        for proposal in segment(frame,'all',prompt=prompt):
+        for proposal in distinct_objects(segment(frame,'all',prompt=prompt)):
             evidence.append(proposal)
             label=' '+proposal['semantic_label'].lower().strip()+' '
             if (disposal_names([label],kinds) and overlaps_table(proposal,tables)
@@ -110,6 +118,7 @@ def inspect_scene(perception, frame, store, request):
                 labels=sorted(label.strip() for label in labels),retained=retained,sample=sample,
                 sample_localized=localized)
     items=[v for v in items if not v.get('appearance_only') or v['cleanup']['sample'].get('id')]
+    request['excluded_table_labels'] = sorted(excluded)
     return items, round((time.monotonic()-started)*1000, 1)
 
 

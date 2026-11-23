@@ -3,7 +3,7 @@ import time
 import uuid
 import cv2
 import numpy as np
-from .cleanup_surface import overlaps_table
+from .cleanup_surface import overlaps_table, is_table_surface
 from .cleanup_catalog import enroll
 from .point_selection import segment
 from .cleanup_identity import STATE_PROMPT,visual_profile
@@ -34,6 +34,7 @@ class CleanupEnrollment:
             self.item=None
             item=segment(perception,self.frame,store,cmd['x'],cmd['y'])
             if not overlaps_table(item,self.tables):raise ValueError('点选物体与桌面没有图像重叠，可重新点选')
+            if is_table_surface(item,self.tables):raise ValueError('点选轮廓对应桌面本身，请重新点选物体')
             self.item=item
             return dict(id=item['id'],name=item['suggested_name'],box=item['box'],mask_contours=display_contours(item))
         if action!='cleanup_save' or self.item is None or cmd.get('id')!=self.item['id']:

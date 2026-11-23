@@ -165,10 +165,11 @@
       "source": "installed"
     },
     "autolife_shelf_grasp_306/cleanup_enrollment.py": {
-      "sha256": "ef52e76c19044392633c7049e268593c49ccdbab10027b613ce7c33547db5436",
-      "size": 2558,
+      "sha256": "451e46b2755763ecc28fbf189bb6b2b24e4adf8ae32f74625779ec369514411b",
+      "size": 2701,
       "mode": "644",
-      "source": "installed"
+      "source": "installed",
+      "snapshot_sha256": "ef52e76c19044392633c7049e268593c49ccdbab10027b613ce7c33547db5436"
     },
     "autolife_shelf_grasp_306/cleanup_enrollment_ui.py": {
       "sha256": "556a7c181c8885ad653fd9f5154d69cbdb1b64b8bd8fb800de9d6309d7f49451",
@@ -183,10 +184,11 @@
       "source": "installed"
     },
     "autolife_shelf_grasp_306/cleanup_surface.py": {
-      "sha256": "c2540814f41a4be703a16d27aa382db625d1ccfddfdacd0f19a6704916ea32e0",
-      "size": 313,
+      "sha256": "3c500815a947e408aaaf4952727227d8d060072d7b9b7afff95e8bebfb6cb642",
+      "size": 1084,
       "mode": "644",
-      "source": "installed"
+      "source": "installed",
+      "snapshot_sha256": "c2540814f41a4be703a16d27aa382db625d1ccfddfdacd0f19a6704916ea32e0"
     },
     "autolife_shelf_grasp_306/core.py": {
       "sha256": "146ea3ceda0e8bcf51402f871d7cd9aac01ea27e42754c21e9273e0eb11a4301",
@@ -311,8 +313,8 @@
       "source": "installed"
     },
     "autolife_shelf_grasp_306/gripper_contact_geometry.py": {
-      "sha256": "53ef9361bd556e25087cdfc6da7b7ecbc6455d1d7c499c13efd137565d37ef7b",
-      "size": 3982,
+      "sha256": "5eea5fb9039d46dafb488bb47e19521e3b960007e6d2a0dd9172d351aba1cafe",
+      "size": 5086,
       "mode": "644",
       "source": "installed",
       "snapshot_sha256": "2a82a8bb9df5afe3adadb2ca6e21c25be07298f4c7e64091da62b922497c0086"
@@ -516,10 +518,11 @@
       "source": "installed"
     },
     "autolife_shelf_grasp_306/planning.py": {
-      "sha256": "913a8e605c1e1d5fae63df1c772019ed7ee501e4066eabe17e7d65d9a1c2ea2b",
-      "size": 42544,
+      "sha256": "2c4d57f31e4c5ffd6aa8f855516c2c371a5ff141a2b24080a5e46cb84bb4721a",
+      "size": 43129,
       "mode": "644",
-      "source": "installed"
+      "source": "installed",
+      "snapshot_sha256": "913a8e605c1e1d5fae63df1c772019ed7ee501e4066eabe17e7d65d9a1c2ea2b"
     },
     "autolife_shelf_grasp_306/planning_control.py": {
       "sha256": "7b44545de58793f28101d30bbd82f6f96745d9f5a5b8a56485681453916254d4",
@@ -655,16 +658,18 @@
       "source": "installed"
     },
     "autolife_shelf_grasp_306/reach_envelope.py": {
-      "sha256": "31d641583e158c8ed117fee0e1b7020509f55fa11509273c3f0d94f39f5bdc87",
-      "size": 6584,
+      "sha256": "4359cf56edd7f0b8115ac546f220b5be4dd7d359f1e72279e96f56628a0e2b05",
+      "size": 7121,
       "mode": "644",
-      "source": "installed"
+      "source": "installed",
+      "snapshot_sha256": "31d641583e158c8ed117fee0e1b7020509f55fa11509273c3f0d94f39f5bdc87"
     },
     "autolife_shelf_grasp_306/reach_precheck.py": {
-      "sha256": "8e26c3c84e75f7ea0a1f3016ef3f2c7b921d469292995707efe98fed0237ebb6",
-      "size": 13638,
+      "sha256": "c55dac13802bbad45c92d4f8859e0f0f90f1d1dcabf9463e5cfd09675336ffd8",
+      "size": 13952,
       "mode": "644",
-      "source": "installed"
+      "source": "installed",
+      "snapshot_sha256": "8e26c3c84e75f7ea0a1f3016ef3f2c7b921d469292995707efe98fed0237ebb6"
     },
     "autolife_shelf_grasp_306/recorded_posture.py": {
       "sha256": "66141681afdad86178f25e07c8d2aa7a856070a0d3eee8b10c75049e6d7a1108",
@@ -751,10 +756,11 @@
       "source": "installed"
     },
     "autolife_shelf_grasp_306/table_cleanup.py": {
-      "sha256": "862abcbfe6f9033969c6c42b4814daca92ad241213682f043c01e4fd51763c91",
-      "size": 9401,
+      "sha256": "ae9991f77cd12627b982666b62010dcf0f7539985b0bb3ffa6e9e564513f2dfe",
+      "size": 9825,
       "mode": "644",
-      "source": "installed"
+      "source": "installed",
+      "snapshot_sha256": "862abcbfe6f9033969c6c42b4814daca92ad241213682f043c01e4fd51763c91"
     },
     "autolife_shelf_grasp_306/target_offsets.py": {
       "sha256": "4fd37139322c0886e26bd209a03124799826516097e7160be98accc628631b0d",
@@ -4523,6 +4529,10 @@
     "test/test_pose_limit_endpoints.py": {
       "size": 2160,
       "sha256": "abcf990dc6d5899f2fe7bab674b160d81298169015d7ae6eec08c987106dcd0b"
+    },
+    "test/test_cleanup_contact_screen.py": {
+      "size": 2205,
+      "sha256": "a0585267a6c6c37eb62f4a7eb36a0ba75c77b9de3c497a4ff80d355e4e008eed"
     }
   }
 }

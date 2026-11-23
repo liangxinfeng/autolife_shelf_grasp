@@ -1,5 +1,4 @@
 """带当前腰部限位的工作空间外包络。只可证明范围外，不证明路径可执行。"""
-import itertools
 import json
 import xml.etree.ElementTree as ET
 import numpy as np
@@ -47,12 +46,22 @@ def shoulder_envelope(fk,q,tcp,side,cfg,step_deg=4.):
         while fk.joints[child][0]!=name:
             lever+=float(np.linalg.norm(fk.joints[child][3][:3,3]));child=fk.joints[child][2]
         padding+=2*lever*np.sin(np.deg2rad(values[1]-values[0])/4)
-    inverse=np.linalg.inv(fk.fk('Link_Zero_Point',TORSO,q));positions=[]
-    for pitch,yaw in itertools.product(*axes):
-        moved={**q,BODY[2]:float(pitch),BODY[3]:float(yaw)}
-        pose=inverse@fk.fk('Link_Zero_Point',shoulder_child,moved)
-        positions.append(pose[:3,3]+pose[:3,:3]@pivot)
-    return np.array(positions),float(radius+padding)
+    # Split the serial chain at the distal waist joint. The same Cartesian
+    # product needs only M + N FK calls instead of M * N full-chain calls.
+    child=shoulder_child
+    while fk.joints[child][0] not in BODY[2:]:
+        child=fk.joints[child][2]
+    distal=BODY[2:].index(fk.joints[child][0])
+    proximal=1-distal
+    split=fk.joints[child][2]
+    inverse=np.linalg.inv(fk.fk('Link_Zero_Point',TORSO,q))
+    bases=np.stack([inverse@fk.fk('Link_Zero_Point',split,{**q,BODY[2+proximal]:angle})
+                    for angle in axes[proximal]])
+    tips=np.stack([fk.fk(split,shoulder_child,{**q,BODY[2+distal]:angle})@np.r_[pivot,1.]
+                   for angle in axes[distal]])
+    positions=(bases@tips.T).transpose(0,2,1)[:,:,:3]
+    if distal==0:positions=positions.swapaxes(0,1)
+    return positions.reshape(-1,3),float(radius+padding)
 
 
 def margin(positions,radius,point):
@@ -113,11 +122,11 @@ class WristEnvelope:
         return nearest <= np.max(self.shoulders@direction)+self.proximal_radius+tolerance+angular*self.length+1e-9
 
 
-def current_margin(fk,q,tcp,side,cfg,point):
+def current_margin(fk,q,tcp,side,cfg,point,contact_allowance=0.):
     """大余量目标只做粗格；临界目标细分，避免格间外扩把不可达点误包进去。"""
     value=None
     for step in (4.,1.,.5):
         positions,radius=shoulder_envelope(fk,q,tcp,side,cfg,step)
         value=margin(positions,radius,point)
-        if value<0 or value>.03:break
+        if value+contact_allowance<0 or value+contact_allowance>.03:break
     return value

@@ -1,6 +1,7 @@
 """完整URDF手指与名义平行开合包络；不把DM位置量当作URDF旋转角。"""
 from functools import lru_cache
 from pathlib import Path
+import xml.etree.ElementTree as ET
 import numpy as np
 from scipy.spatial import ConvexHull
 from scipy.spatial.transform import Rotation
@@ -11,17 +12,35 @@ def _parts(path, stamp, side):
     import pinocchio as pin
     model=pin.buildModelFromUrdf(path)
     from .mesh_input import mesh_input
+    frame='Link_'+side+'_Wrist_Lower_to_Gripper'
+    prefixes=(frame+'_','Link_'+side+'_Gripper')
     with mesh_input(path) as geometry_path:
-        geom=pin.buildGeomFromUrdf(model,str(geometry_path),pin.GeometryType.COLLISION)
+        # This extractor only returns wrist and jaw vertices. Leave the full
+        # kinematic tree intact; the independent full-path collision guard
+        # loads the complete robot separately.
+        if hasattr(pin,'buildGeomFromUrdfString'):
+            root=ET.parse(geometry_path).getroot()
+            for link in root.findall('link'):
+                for collision in link.findall('collision'):
+                    if not ((link.get('name','')+'_').startswith(prefixes)
+                            or collision.get('name','').startswith(prefixes)):
+                        link.remove(collision)
+                        continue
+                    for mesh in collision.iter('mesh'):
+                        name=mesh.get('filename','')
+                        if name and '://' not in name and not Path(name).is_absolute():
+                            mesh.set('filename',str(geometry_path.parent/name))
+            geom=pin.buildGeomFromUrdfString(model,ET.tostring(root,encoding='unicode'),pin.GeometryType.COLLISION)
+        else:
+            geom=pin.buildGeomFromUrdf(model,str(geometry_path),pin.GeometryType.COLLISION)
     data=model.createData();gd=pin.GeometryData(geom);q=pin.neutral(model)
     pin.framesForwardKinematics(model,data,q)
     pin.updateGeometryPlacements(model,data,geom,gd,q)
-    frame='Link_'+side+'_Wrist_Lower_to_Gripper'
     frame_id=model.getFrameId(frame)
     if frame_id>=model.nframes:raise ValueError('完整URDF缺少夹爪安装坐标系')
     wrist=data.oMf[frame_id];parts=[]
     for i,obj in enumerate(geom.geometryObjects):
-        if not (obj.name.startswith(frame+'_') or obj.name.startswith('Link_'+side+'_Gripper')):continue
+        if not obj.name.startswith(prefixes):continue
         if not hasattr(obj.geometry,'vertices'):raise ValueError('完整夹爪碰撞几何必须提供可校验的网格')
         T=wrist.inverse()*gd.oMg[i]
         vertices=np.asarray(obj.geometry.vertices(),float)@T.rotation.T+T.translation
