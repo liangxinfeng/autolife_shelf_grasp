@@ -16,6 +16,11 @@ def evaluate(segment,progress,order=0):
         from .teaching_track import evaluate_curve
         return evaluate_curve(segment,progress,order)
     c=segment['coefficients'];u=max(0.,min(1.,float(progress)))
+    # Evaluate positions from the nearer endpoint. Summing large terms
+    # around u=1 can round a legal endpoint past a strict joint limit.
+    if order==0 and u>.5:
+        c=segment['reverse_coefficients']
+        u=1.-u
     for _ in range(order):c=c[1:]*np.arange(1,len(c))[:,None]
     value=sum(c[i]*u**i for i in range(len(c)))/(segment['seconds']**order)
     return dict(zip(ALL_JOINTS,map(float,value)))
@@ -38,7 +43,9 @@ def build(record,entry,limit_scale=1.):
                 # of the derivative: no joint overshoot between taught poses.
                 if a*b>0:vel[k][n]=np.sign(a)*min(abs(a),abs(b))
         return [dict(start=points[i],target=points[i+1],v0=vel[i],v1=vel[i+1],seconds=t,
-                     coefficients=coefficients(points[i],points[i+1],vel[i],vel[i+1],t)) for i,t in enumerate(times)]
+                     coefficients=coefficients(points[i],points[i+1],vel[i],vel[i+1],t),
+                     reverse_coefficients=coefficients(points[i+1],points[i],vel[i+1],vel[i],-t))
+                for i,t in enumerate(times)]
     from .trajectory_extrema import peak_absolute
     segments=make();factor=1.
     for s in segments:

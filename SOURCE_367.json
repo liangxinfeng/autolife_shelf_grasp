@@ -883,10 +883,11 @@
       "source": "installed"
     },
     "autolife_shelf_grasp_306/teaching_motion.py": {
-      "sha256": "10e58463322312a22b866d125713248b33d4a10110022a5306ba51c98472003d",
-      "size": 8463,
+      "sha256": "e1dd89a0f7a5463e010a88cec3c9d77fa48e2c6e09ddfa65e9a6e725eff87d8d",
+      "size": 8560,
       "mode": "644",
-      "source": "installed"
+      "source": "installed",
+      "snapshot_sha256": "10e58463322312a22b866d125713248b33d4a10110022a5306ba51c98472003d"
     },
     "autolife_shelf_grasp_306/teaching_output.py": {
       "sha256": "8fd8970f106b7253b38f5bfe80feb9cc500d12088c978e77bed968b099b1e148",
@@ -937,10 +938,11 @@
       "source": "installed"
     },
     "autolife_shelf_grasp_306/teaching_trajectory.py": {
-      "sha256": "f2266ec5398aabb005c87b656ef9ee9dc42937329c2ae0b12bd3795d0b3f3887",
-      "size": 4641,
+      "sha256": "b8bce61804aefe95ed3123a0df3ba7e314450d86d6bc29f44a914bb6ce3b29c3",
+      "size": 4980,
       "mode": "644",
-      "source": "installed"
+      "source": "installed",
+      "snapshot_sha256": "f2266ec5398aabb005c87b656ef9ee9dc42937329c2ae0b12bd3795d0b3f3887"
     },
     "autolife_shelf_grasp_306/teaching_vr_runner.py": {
       "sha256": "a51ae8c1c66305c7fa0934869abeb844375499c67cce4b7f4f5e52de0616b9e0",
@@ -4517,6 +4519,10 @@
     "test/test_feedback_reader_deployment.py": {
       "sha256": "cad86178c96ddaa2f115a60117bce55b11b4e1c81a452a6ad86490ab16716425",
       "size": 2056
+    },
+    "test/test_pose_limit_endpoints.py": {
+      "size": 2160,
+      "sha256": "abcf990dc6d5899f2fe7bab674b160d81298169015d7ae6eec08c987106dcd0b"
     }
   }
 }

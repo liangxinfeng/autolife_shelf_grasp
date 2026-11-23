@@ -73,8 +73,13 @@ def duration(start,target,speed_percent=100.,minimum=.6):
 
 
 def curve(start,target,progress):
-    u=max(0.,min(1.,float(progress)));s=u*u*u*(10.+u*(-15.+6.*u))
-    return {n:float(start[n])+(float(target[n])-float(start[n]))*s for n in target}
+    u=max(0.,min(1.,float(progress)))
+    origin,other=start,target
+    if u>.5:
+        origin,other=target,start
+        u=1.-u
+    s=u*u*u*(10.+u*(-15.+6.*u))
+    return {n:float(origin[n])+(float(other[n])-float(origin[n]))*s for n in target}
 
 
 def compile_action(draft,entry=None):
