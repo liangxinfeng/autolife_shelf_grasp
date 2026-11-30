@@ -9,7 +9,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Zero_Point.STL" />
+        <mesh filename="../meshes/s3/Link_Zero_Point.STL" />
       </geometry>
       <material name="">
         <color rgba="0.75294 0.75294 0.75294 1" />
@@ -18,7 +18,7 @@
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Zero_Point.STL" />
+        <mesh filename="../meshes/s3/Link_Zero_Point.STL" />
       </geometry>
     </collision>
   </link>
@@ -37,7 +37,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Ankle_to_Knee.STL" />
+        <mesh filename="../meshes/s3/Link_Ankle_to_Knee.STL" />
       </geometry>
       <material name="">
         <color rgba="0.75294 0.75294 0.75294 1" />
@@ -46,7 +46,7 @@
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Ankle_to_Knee.STL" />
+        <mesh filename="../meshes/s3/Link_Ankle_to_Knee.STL" />
       </geometry>
     </collision>
   </link>
@@ -66,7 +66,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Knee_to_Waist_Pitch.STL" />
+        <mesh filename="../meshes/s3/Link_Knee_to_Waist_Pitch.STL" />
       </geometry>
       <material name="">
         <color rgba="0.75294 0.75294 0.75294 1" />
@@ -75,7 +75,7 @@
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Knee_to_Waist_Pitch.STL" />
+        <mesh filename="../meshes/s3/Link_Knee_to_Waist_Pitch.STL" />
       </geometry>
     </collision>
   </link>
@@ -83,7 +83,7 @@
     <origin xyz="0 0 0.3395" rpy="0 0 0" />
     <parent link="Link_Ankle_to_Knee" />
     <child link="Link_Knee_to_Waist_Pitch" />
-    <axis xyz="0 -1 0" />
+    <axis xyz="0 1 0" />
     <limit lower="-2.71" upper="2.71" effort="376" velocity="1.8849" />
   </joint>
   <link name="Link_Waist_Pitch_to_Waist_Yaw">
@@ -95,7 +95,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Waist_Pitch_to_Waist_Yaw.STL" />
+        <mesh filename="../meshes/s3/Link_Waist_Pitch_to_Waist_Yaw.STL" />
       </geometry>
       <material name="">
         <color rgba="0.75294 0.75294 0.75294 1" />
@@ -104,7 +104,7 @@
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Waist_Pitch_to_Waist_Yaw.STL" />
+        <mesh filename="../meshes/s3/Link_Waist_Pitch_to_Waist_Yaw.STL" />
       </geometry>
     </collision>
   </link>
@@ -124,7 +124,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Waist_Yaw_to_Shoulder_Inner.STL" />
+        <mesh filename="../meshes/s3/Link_Waist_Yaw_to_Shoulder_Inner.STL" />
       </geometry>
       <material name="">
         <color rgba="0.75294 0.75294 0.75294 1" />
@@ -133,7 +133,7 @@
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Waist_Yaw_to_Shoulder_Inner.STL" />
+        <mesh filename="../meshes/s3/Link_Waist_Yaw_to_Shoulder_Inner.STL" />
       </geometry>
     </collision>
   </link>
@@ -153,7 +153,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Neck_Roll_to_Neck_Pitch.STL" />
+        <mesh filename="../meshes/s3/Link_Neck_Roll_to_Neck_Pitch.STL" />
       </geometry>
       <material name="">
         <color rgba="0.75294 0.75294 0.75294 1" />
@@ -162,7 +162,7 @@
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Neck_Roll_to_Neck_Pitch.STL" />
+        <mesh filename="../meshes/s3/Link_Neck_Roll_to_Neck_Pitch.STL" />
       </geometry>
     </collision>
   </link>
@@ -182,7 +182,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Neck_Pitch_to_Neck_Yaw.STL" />
+        <mesh filename="../meshes/s3/Link_Neck_Pitch_to_Neck_Yaw.STL" />
       </geometry>
       <material name="">
         <color rgba="0.75294 0.75294 0.75294 1" />
@@ -191,7 +191,7 @@
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Neck_Pitch_to_Neck_Yaw.STL" />
+        <mesh filename="../meshes/s3/Link_Neck_Pitch_to_Neck_Yaw.STL" />
       </geometry>
     </collision>
   </link>
@@ -211,7 +211,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Neck_Yaw_to_Head.STL" />
+        <mesh filename="../meshes/s3/Link_Neck_Yaw_to_Head.STL" />
       </geometry>
       <material name="">
         <color rgba="0.75294 0.75294 0.75294 1" />
@@ -220,7 +220,7 @@
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Neck_Yaw_to_Head.STL" />
+        <mesh filename="../meshes/s3/Link_Neck_Yaw_to_Head.STL" />
       </geometry>
     </collision>
   </link>
@@ -292,7 +292,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Left_Shoulder_Inner_to_Shoulder_Outer.STL" />
+        <mesh filename="../meshes/s3/Link_Left_Shoulder_Inner_to_Shoulder_Outer.STL" />
       </geometry>
       <material name="">
         <color rgba="0.75294 0.75294 0.75294 1" />
@@ -301,7 +301,7 @@
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Left_Shoulder_Inner_to_Shoulder_Outer.STL" />
+        <mesh filename="../meshes/s3/Link_Left_Shoulder_Inner_to_Shoulder_Outer.STL" />
       </geometry>
     </collision>
   </link>
@@ -321,7 +321,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Left_Shoulder_Outer_to_UpperArm.STL" />
+        <mesh filename="../meshes/s3/Link_Left_Shoulder_Outer_to_UpperArm.STL" />
       </geometry>
       <material name="">
         <color rgba="0.75294 0.75294 0.75294 1" />
@@ -330,7 +330,7 @@
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Left_Shoulder_Outer_to_UpperArm.STL" />
+        <mesh filename="../meshes/s3/Link_Left_Shoulder_Outer_to_UpperArm.STL" />
       </geometry>
     </collision>
   </link>
@@ -350,7 +350,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Left_UpperArm_to_Elbow.STL" />
+        <mesh filename="../meshes/s3/Link_Left_UpperArm_to_Elbow.STL" />
       </geometry>
       <material name="">
         <color rgba="0.75294 0.75294 0.75294 1" />
@@ -359,7 +359,7 @@
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Left_UpperArm_to_Elbow.STL" />
+        <mesh filename="../meshes/s3/Link_Left_UpperArm_to_Elbow.STL" />
       </geometry>
     </collision>
   </link>
@@ -379,7 +379,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Left_Elbow_to_Forearm.STL" />
+        <mesh filename="../meshes/s3/Link_Left_Elbow_to_Forearm.STL" />
       </geometry>
       <material name="">
         <color rgba="0.75294 0.75294 0.75294 1" />
@@ -388,7 +388,7 @@
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Left_Elbow_to_Forearm.STL" />
+        <mesh filename="../meshes/s3/Link_Left_Elbow_to_Forearm.STL" />
       </geometry>
     </collision>
   </link>
@@ -408,7 +408,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Left_Forearm_to_Wrist_Upper.STL" />
+        <mesh filename="../meshes/s3/Link_Left_Forearm_to_Wrist_Upper.STL" />
       </geometry>
       <material name="">
         <color rgba="0.75294 0.75294 0.75294 1" />
@@ -417,7 +417,7 @@
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Left_Forearm_to_Wrist_Upper.STL" />
+        <mesh filename="../meshes/s3/Link_Left_Forearm_to_Wrist_Upper.STL" />
       </geometry>
     </collision>
   </link>
@@ -437,7 +437,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Left_Wrist_Upper_to_Wrist_Lower.STL" />
+        <mesh filename="../meshes/s3/Link_Left_Wrist_Upper_to_Wrist_Lower.STL" />
       </geometry>
       <material name="">
         <color rgba="0.75294 0.75294 0.75294 1" />
@@ -446,7 +446,7 @@
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Left_Wrist_Upper_to_Wrist_Lower.STL" />
+        <mesh filename="../meshes/s3/Link_Left_Wrist_Upper_to_Wrist_Lower.STL" />
       </geometry>
     </collision>
   </link>
@@ -459,23 +459,23 @@
   </joint>
   <link name="Link_Left_Wrist_Lower_to_Gripper">
     <inertial>
-      <origin xyz="0.00351 0.00231 -0.09433" rpy="0 0 0" />
-      <mass value="0.534" />
-      <inertia ixx="0.00052" ixy="0" ixz="1E-05" iyy="0.00043" iyz="-3E-05" izz="0.00021" />
+      <origin xyz="0.001956552 0.000925537 -0.068702971" rpy="0 0 0" />
+      <mass value="0.893832325" />
+      <inertia ixx="0.00250349157" ixy="1.035457458e-6" ixz="8.203928772e-5" iyy="0.002433047085" iyz="-2.451934965e-5" izz="0.0008340032103" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Left_Wrist_Lower_to_Gripper.STL" />
+        <mesh filename="../meshes/s3/Link_Left_Wrist_Lower_to_Gripper.STL" />
       </geometry>
       <material name="">
-        <color rgba="0.75294 0.75294 0.75294 1" />
+        <color rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
       </material>
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Left_Wrist_Lower_to_Gripper.STL" />
+        <mesh filename="../meshes/s3/Link_Left_Wrist_Lower_to_Gripper.STL" />
       </geometry>
     </collision>
   </link>
@@ -488,171 +488,235 @@
   </joint>
   <link name="Link_Left_FT_Sensor">
     <inertial>
-      <origin xyz="8.58881520172475E-05 0.000834507824790914 0.0100518482532368" rpy="0 0 0" />
-      <mass value="0.120" />
-      <inertia ixx="5.82205380105956E-06" ixy="-1.69800199849347E-08" ixz="9.61368371959046E-09" iyy="6.24737937532908E-06" iyz="5.72568657164329E-08" izz="1.13884845179039E-05" />
+      <origin xyz="-6.35687286861947E-05 3.21639953294595E-05 0.00827371582419539" rpy="0 0 0" />
+      <mass value="0.0464517427865514" />
+      <inertia ixx="1.01438368564879E-05" ixy="9.18901366721347E-08" ixz="-3.77062371861158E-08" iyy="1.0038083187706E-05" iyz="2.66912537949339E-08" izz="1.89679736102605E-05" />
     </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/s3/Link_Left_FT_Sensor.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/s3/Link_Left_FT_Sensor.STL" />
+      </geometry>
+    </collision>
   </link>
   <joint name="Joint_Left_FT_Sensor" type="fixed">
-    <origin xyz="4.786E-05 0 -0.05625" rpy="0 0 0" />
+    <origin xyz="5.4795E-05 0 -0.0644" rpy="0 0 0" />
     <parent link="Link_Left_Wrist_Lower_to_Gripper" />
     <child link="Link_Left_FT_Sensor" />
     <axis xyz="0 0 0" />
   </joint>
-  <link name="Link_Left_Gripper">
+  <link name="Link_Left_Gripper_Right_Outer_Knuckle">
     <inertial>
-      <origin xyz="2.28158523246731E-05 1.51738588893835E-06 -0.0268153163417773" rpy="0 0 0" />
-      <mass value="0.033642856745" />
-      <inertia ixx="9.46898564301729E-07" ixy="-5.2640158659239E-07" ixz="1.18493809393316E-09" iyy="1.4889248995275E-06" iyz="-3.97774729415336E-10" izz="2.37455602021539E-06" />
+      <origin xyz="0.006598147 -0.012230311 -0.016259551" rpy="0 0 0" />
+      <mass value="0.065367519" />
+      <inertia ixx="3.209500708e-5" ixy="5.946804885e-7" ixz="4.560838452e-7" iyy="2.272395585e-5" iyz="-1.053589708e-5" izz="1.410693425e-5" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Left_Gripper.STL" />
+        <mesh filename="../meshes/s3/Link_Left_Gripper_Right_Outer_Knuckle.STL" />
       </geometry>
       <material name="">
-        <color rgba="0.75294 0.75294 0.75294 1" />
+        <color rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
       </material>
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Left_Gripper.STL" />
+        <mesh filename="../meshes/s3/Link_Left_Gripper_Right_Outer_Knuckle.STL" />
       </geometry>
     </collision>
   </link>
   <joint name="Joint_Left_Gripper" type="revolute">
-    <origin xyz="0.0001124 0 -0.1321" rpy="0 0 0" />
+    <origin xyz="0.00013787 -0.032791 -0.16213" rpy="0 0 0" />
     <parent link="Link_Left_Wrist_Lower_to_Gripper" />
-    <child link="Link_Left_Gripper" />
-    <axis xyz="0 0 1" />
-    <limit lower="-1.4486" upper="1.4486" effort="7" velocity="20.94" />
-  </joint>
-  <link name="Link_Left_Gripper_Left_Knuckle">
-    <inertial>
-      <origin xyz="0.0044587202554836 0.0171785037732355 0.00273034063002631" rpy="0 0 0" />
-      <mass value="0.012563316983" />
-      <inertia ixx="5.09260789499428E-07" ixy="1.21476379223159E-07" ixz="-1.26909768224224E-09" iyy="7.31332820508943E-08" iyz="-4.95717443243008E-09" izz="5.62580659157736E-07" />
-    </inertial>
-    <visual>
-      <origin xyz="0 0 0" rpy="0 0 0" />
-      <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Left_Gripper_Left_Knuckle.STL" />
-      </geometry>
-      <material name="">
-        <color rgba="0.75294 0.75294 0.75294 1" />
-      </material>
-    </visual>
-    <collision>
-      <origin xyz="0 0 0" rpy="0 0 0" />
-      <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Left_Gripper_Left_Knuckle.STL" />
-      </geometry>
-    </collision>
-  </link>
-  <joint name="Joint_Left_Gripper_Left_Knuckle" type="revolute">
-    <origin xyz="-0.026219 0.016014 -0.039521" rpy="0 0 0" />
-    <parent link="Link_Left_Gripper" />
-    <child link="Link_Left_Gripper_Left_Knuckle" />
-    <axis xyz="0 0 1" />
-    <limit lower="-1.4486" upper="1.4486" effort="7" velocity="20.94" />
-  </joint>
-  <link name="Link_Left_Gripper_Left_Finger">
-    <inertial>
-      <origin xyz="0.0164461682479147 0.00121971776334706 0.00432180340551969" rpy="0 0 0" />
-      <mass value="0.008179495189" />
-      <inertia ixx="7.67289874039957E-08" ixy="4.12117072796004E-14" ixz="4.03187609685423E-11" iyy="5.86774350121152E-08" iyz="3.67557190960103E-12" izz="1.23631686463325E-07" />
-    </inertial>
-    <visual>
-      <origin xyz="0 0 0" rpy="0 0 0" />
-      <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Left_Gripper_Left_Finger.STL" />
-      </geometry>
-      <material name="">
-        <color rgba="0.75294 0.75294 0.75294 1" />
-      </material>
-    </visual>
-    <collision>
-      <origin xyz="0 0 0" rpy="0 0 0" />
-      <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Left_Gripper_Left_Finger.STL" />
-      </geometry>
-    </collision>
-  </link>
-  <joint name="Joint_Left_Gripper_Left_Finger" type="revolute">
-    <origin xyz="0.009803 0.037748 -0.00048952" rpy="0 0 0" />
-    <parent link="Link_Left_Gripper_Left_Knuckle" />
-    <child link="Link_Left_Gripper_Left_Finger" />
-    <axis xyz="0 0 1" />
-    <limit lower="-1.4486" upper="1.4486" effort="2" velocity="1" />
-  </joint>
-  <link name="Link_Left_Gripper_Right_Knuckle">
-    <inertial>
-      <origin xyz="-0.00490499257340637 -0.0188742316305838 0.00434594473240713" rpy="0 0 0" />
-      <mass value="0.011434835894" />
-      <inertia ixx="5.06101238374518E-07" ixy="1.21437308412479E-07" ixz="1.37516669096001E-09" iyy="6.99859950764481E-08" iyz="5.21935514300145E-09" izz="5.61288287008173E-07" />
-    </inertial>
-    <visual>
-      <origin xyz="0 0 0" rpy="0 0 0" />
-      <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Left_Gripper_Right_Knuckle.STL" />
-      </geometry>
-      <material name="">
-        <color rgba="0.75294 0.75294 0.75294 1" />
-      </material>
-    </visual>
-    <collision>
-      <origin xyz="0 0 0" rpy="0 0 0" />
-      <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Left_Gripper_Right_Knuckle.STL" />
-      </geometry>
-    </collision>
-  </link>
-  <joint name="Joint_Left_Gripper_Right_Knuckle" type="revolute">
-    <origin xyz="0.026286 -0.016009 -0.039479" rpy="0 0 0" />
-    <parent link="Link_Left_Gripper" />
-    <child link="Link_Left_Gripper_Right_Knuckle" />
-    <axis xyz="0 0 1" />
-    <limit lower="-1.4486" upper="1.4486" effort="7" velocity="20.94" />
+    <child link="Link_Left_Gripper_Right_Outer_Knuckle" />
+    <axis xyz="0.9999996380273353 0 0.0008508496920155582" />
+    <limit lower="-1" upper="0.95" effort="2" velocity="1" />
   </joint>
   <link name="Link_Left_Gripper_Right_Finger">
     <inertial>
-      <origin xyz="-0.0164538254324624 -0.00122020528380401 0.00429367232956335" rpy="0 0 0" />
-      <mass value="0.008179495189" />
-      <inertia ixx="7.67289874039957E-08" ixy="4.12117074287722E-14" ixz="4.03187609685752E-11" iyy="5.86774350121152E-08" iyz="3.67557190962139E-12" izz="1.23631686463325E-07" />
+      <origin xyz="0.0070086 -0.001169563 -0.014645705" rpy="0 0 0" />
+      <mass value="0.101675077" />
+      <inertia ixx="6.337255667e-5" ixy="1.034373592e-8" ixz="-5.760100172e-8" iyy="5.806800514e-5" iyz="1.741956335e-5" izz="1.133531852e-5" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Left_Gripper_Right_Finger.STL" />
+        <mesh filename="../meshes/s3/Link_Left_Gripper_Right_Finger.STL" />
       </geometry>
       <material name="">
-        <color rgba="0.75294 0.75294 0.75294 1" />
+        <color rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
       </material>
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Left_Gripper_Right_Finger.STL" />
+        <mesh filename="../meshes/s3/Link_Left_Gripper_Right_Finger.STL" />
       </geometry>
     </collision>
   </link>
   <joint name="Joint_Left_Gripper_Right_Finger" type="revolute">
-    <origin xyz="-0.0098022 -0.037748 -0.00051048" rpy="0 0 0" />
-    <parent link="Link_Left_Gripper_Right_Knuckle" />
+    <origin xyz="2.8949E-05 -0.037898 -0.034128" rpy="0 0 0" />
+    <parent link="Link_Left_Gripper_Right_Outer_Knuckle" />
     <child link="Link_Left_Gripper_Right_Finger" />
-    <axis xyz="0 0 1" />
-    <limit lower="-1.4486" upper="1.4486" effort="2" velocity="1" />
+    <axis xyz="0.9999996380273353 0 0.0008508496920155582" />
+    <limit lower="-0.95" upper="1" effort="2" velocity="1" />
+    <mimic joint="Joint_Left_Gripper" multiplier="-1" offset="0" />
+  </joint>
+  <link name="Link_Left_Gripper_Right_Inner_Knuckle">
+    <inertial>
+      <origin xyz="0.006964811 -0.008499376 -0.02156573" rpy="0 0 0" />
+      <mass value="0.061013462" />
+      <inertia ixx="1.316311809e-5" ixy="1.069019364e-8" ixz="1.967723894e-8" iyy="2.281622021e-5" iyz="-3.959214359e-6" izz="1.426871416e-5" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/s3/Link_Left_Gripper_Right_Inner_Knuckle.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.8 0.898039215686275 0.898039215686275 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/s3/Link_Left_Gripper_Right_Inner_Knuckle.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="Joint_Left_Gripper_Right_Inner_Knuckle" type="revolute">
+    <origin xyz="0.00015927 -0.017104 -0.18723" rpy="0 0 0" />
+    <parent link="Link_Left_Wrist_Lower_to_Gripper" />
+    <child link="Link_Left_Gripper_Right_Inner_Knuckle" />
+    <axis xyz="0.9999996380273353 0 0.0008508496920155582" />
+    <limit lower="-1" upper="0.95" effort="2" velocity="1" />
+    <mimic joint="Joint_Left_Gripper" multiplier="1" offset="0" />
+  </joint>
+  <link name="Link_Left_Gripper_Left_Outer_Knuckle">
+    <inertial>
+      <origin xyz="0.007374979 0.012173114 -0.016214908" rpy="0 0 0" />
+      <mass value="0.065427073" />
+      <inertia ixx="3.213585978e-5" ixy="6.092834877e-7" ixz="-4.74655463e-7" iyy="2.270471089e-5" iyz="1.054131965e-5" izz="1.416925481e-5" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/s3/Link_Left_Gripper_Left_Outer_Knuckle.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/s3/Link_Left_Gripper_Left_Outer_Knuckle.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="Joint_Left_Gripper_Left_Outer_Knuckle" type="revolute">
+    <origin xyz="0.00013802 0.032809 -0.16213" rpy="0 0 0" />
+    <parent link="Link_Left_Wrist_Lower_to_Gripper" />
+    <child link="Link_Left_Gripper_Left_Outer_Knuckle" />
+    <axis xyz="0.9999996380273353 0 0.0008508496920155582" />
+    <limit lower="-0.95" upper="1" effort="2" velocity="1" />
+    <mimic joint="Joint_Left_Gripper" multiplier="-1" offset="0" />
+  </joint>
+  <link name="Link_Left_Gripper_Left_Finger">
+    <inertial>
+      <origin xyz="0.006973518 0.001174355 -0.01463023" rpy="0 0 0" />
+      <mass value="0.101675687" />
+      <inertia ixx="6.336562109e-5" ixy="-7.003529331e-9" ixz="2.453327825e-9" iyy="5.80639812e-5" iyz="-1.741800827e-5" izz="1.133450223e-5" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/s3/Link_Left_Gripper_Left_Finger.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/s3/Link_Left_Gripper_Left_Finger.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="Joint_Left_Gripper_Left_Finger" type="revolute">
+    <origin xyz="2.9123E-05 0.037902 -0.034124" rpy="0 0 0" />
+    <parent link="Link_Left_Gripper_Left_Outer_Knuckle" />
+    <child link="Link_Left_Gripper_Left_Finger" />
+    <axis xyz="0.9999996380273353 0 0.0008508496920155582" />
+    <limit lower="-1" upper="0.95" effort="2" velocity="1" />
+    <mimic joint="Joint_Left_Gripper" multiplier="1" offset="0" />
+  </joint>
+  <link name="Link_Left_Gripper_Left_Inner_Knuckle">
+    <inertial>
+      <origin xyz="0.006995599 0.008530283 -0.021581308" rpy="0 0 0" />
+      <mass value="0.061008857" />
+      <inertia ixx="1.324514129e-5" ixy="-2.73132034e-8" ixz="7.758792214e-8" iyy="2.28884726e-5" iyz="3.988937782e-6" izz="1.428772496e-5" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/s3/Link_Left_Gripper_Left_Inner_Knuckle.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.8 0.898039215686275 0.898039215686275 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/s3/Link_Left_Gripper_Left_Inner_Knuckle.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="Joint_Left_Gripper_Left_Inner_Knuckle" type="continuous">
+    <origin xyz="0.00015935 0.017125 -0.18723" rpy="0 0 0" />
+    <parent link="Link_Left_Wrist_Lower_to_Gripper" />
+    <child link="Link_Left_Gripper_Left_Inner_Knuckle" />
+    <axis xyz="0.9999996380273353 0 0.0008508496920155582" />
+    <limit effort="2" velocity="1" />
+    <mimic joint="Joint_Left_Gripper" multiplier="-1" offset="0" />
   </joint>
   <link name="Link_Camera_Gripper_Left">
     <inertial>
-      <origin xyz="-0.0111981750723334 0.000157776652766645 -0.000508189864462383" rpy="0 0 0" />
-      <mass value="0.0181515051150603" />
-      <inertia ixx="6.87706656071185E-06" ixy="-4.30793000145343E-09" ixz="-6.71843851530483E-08" iyy="4.49676030067235E-06" iyz="2.68035022756456E-08" izz="4.33798533652848E-06" />
+      <origin xyz="-0.0124563646426366 0.000188605621187721 -0.00746969665380109" rpy="0 0 0" />
+      <mass value="0.0130048566892583" />
+      <inertia ixx="3.35553024659686E-06" ixy="-1.18995456436113E-08" ixz="1.60966676887038E-07" iyy="1.88524724810909E-06" iyz="4.2086484415322E-09" izz="3.89123503060431E-06" />
     </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/s3/Link_Camera_Gripper_Left.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/s3/Link_Camera_Gripper_Left.STL" />
+      </geometry>
+    </collision>
   </link>
   <joint name="Joint_Camera_Gripper_Left" type="fixed">
-    <origin xyz="0.0615261707233548 0.000562149011922752 -0.142477793553736" rpy="3.1413843595643 1.29239449204491 3.14139237974373" />
+    <origin xyz="0.03354 0 -0.17802" rpy="3.1414 1.3098 3.1414" />
     <parent link="Link_Left_Wrist_Lower_to_Gripper" />
     <child link="Link_Camera_Gripper_Left" />
     <axis xyz="0 0 0" />
@@ -666,7 +730,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Right_Shoulder_Inner_to_Shoulder_Outer.STL" />
+        <mesh filename="../meshes/s3/Link_Right_Shoulder_Inner_to_Shoulder_Outer.STL" />
       </geometry>
       <material name="">
         <color rgba="0.75294 0.75294 0.75294 1" />
@@ -675,7 +739,7 @@
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Right_Shoulder_Inner_to_Shoulder_Outer.STL" />
+        <mesh filename="../meshes/s3/Link_Right_Shoulder_Inner_to_Shoulder_Outer.STL" />
       </geometry>
     </collision>
   </link>
@@ -695,7 +759,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Right_Shoulder_Outer_to_UpperArm.STL" />
+        <mesh filename="../meshes/s3/Link_Right_Shoulder_Outer_to_UpperArm.STL" />
       </geometry>
       <material name="">
         <color rgba="0.75294 0.75294 0.75294 1" />
@@ -704,7 +768,7 @@
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Right_Shoulder_Outer_to_UpperArm.STL" />
+        <mesh filename="../meshes/s3/Link_Right_Shoulder_Outer_to_UpperArm.STL" />
       </geometry>
     </collision>
   </link>
@@ -724,7 +788,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Right_UpperArm_to_Elbow.STL" />
+        <mesh filename="../meshes/s3/Link_Right_UpperArm_to_Elbow.STL" />
       </geometry>
       <material name="">
         <color rgba="0.75294 0.75294 0.75294 1" />
@@ -733,7 +797,7 @@
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Right_UpperArm_to_Elbow.STL" />
+        <mesh filename="../meshes/s3/Link_Right_UpperArm_to_Elbow.STL" />
       </geometry>
     </collision>
   </link>
@@ -753,7 +817,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Right_Elbow_to_Forearm.STL" />
+        <mesh filename="../meshes/s3/Link_Right_Elbow_to_Forearm.STL" />
       </geometry>
       <material name="">
         <color rgba="0.75294 0.75294 0.75294 1" />
@@ -762,7 +826,7 @@
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Right_Elbow_to_Forearm.STL" />
+        <mesh filename="../meshes/s3/Link_Right_Elbow_to_Forearm.STL" />
       </geometry>
     </collision>
   </link>
@@ -782,7 +846,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Right_Forearm_to_Wrist_Upper.STL" />
+        <mesh filename="../meshes/s3/Link_Right_Forearm_to_Wrist_Upper.STL" />
       </geometry>
       <material name="">
         <color rgba="0.75294 0.75294 0.75294 1" />
@@ -791,7 +855,7 @@
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Right_Forearm_to_Wrist_Upper.STL" />
+        <mesh filename="../meshes/s3/Link_Right_Forearm_to_Wrist_Upper.STL" />
       </geometry>
     </collision>
   </link>
@@ -811,7 +875,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Right_Wrist_Upper_to_Wrist_Lower.STL" />
+        <mesh filename="../meshes/s3/Link_Right_Wrist_Upper_to_Wrist_Lower.STL" />
       </geometry>
       <material name="">
         <color rgba="0.75294 0.75294 0.75294 1" />
@@ -820,7 +884,7 @@
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Right_Wrist_Upper_to_Wrist_Lower.STL" />
+        <mesh filename="../meshes/s3/Link_Right_Wrist_Upper_to_Wrist_Lower.STL" />
       </geometry>
     </collision>
   </link>
@@ -833,23 +897,23 @@
   </joint>
   <link name="Link_Right_Wrist_Lower_to_Gripper">
     <inertial>
-      <origin xyz="0.00372 0.0023 -0.09432" rpy="0 0 0" />
-      <mass value="0.534" />
-      <inertia ixx="0.00052" ixy="0" ixz="1E-05" iyy="0.00043" iyz="-3E-05" izz="0.00021" />
+      <origin xyz="0.001956552 0.000925537 -0.068702971" rpy="0 0 0" />
+      <mass value="0.893832325" />
+      <inertia ixx="0.00250349157" ixy="1.035457458e-6" ixz="8.203928772e-5" iyy="0.002433047085" iyz="-2.451934965e-5" izz="0.0008340032103" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Right_Wrist_Lower_to_Gripper.STL" />
+        <mesh filename="../meshes/s3/Link_Right_Wrist_Lower_to_Gripper.STL" />
       </geometry>
       <material name="">
-        <color rgba="0.75294 0.75294 0.75294 1" />
+        <color rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
       </material>
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Right_Wrist_Lower_to_Gripper.STL" />
+        <mesh filename="../meshes/s3/Link_Right_Wrist_Lower_to_Gripper.STL" />
       </geometry>
     </collision>
   </link>
@@ -862,171 +926,235 @@
   </joint>
   <link name="Link_Right_FT_Sensor">
     <inertial>
-      <origin xyz="6.34216066911468E-05 0.000835076818198638 0.0100519678533582" rpy="0 0 0" />
-      <mass value="0.120" />
-      <inertia ixx="5.82212449018894E-06" ixy="-1.71057698221436E-08" ixz="2.20546302056534E-08" iyy="6.24737298408959E-06" iyz="5.69278686093213E-08" izz="1.13884201901148E-05" />
+      <origin xyz="-8.20592794209749E-05 3.26320490234289E-05 0.00827355126090924" rpy="0 0 0" />
+      <mass value="0.0464517427913739" />
+      <inertia ixx="1.01437127881337E-05" ixy="9.18290101489725E-08" ixz="-1.79904000997682E-08" iyy="1.00380797792558E-05" iyz="2.63911295103772E-08" izz="1.89681010915723E-05" />
     </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/s3/Link_Right_FT_Sensor.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/s3/Link_Right_FT_Sensor.STL" />
+      </geometry>
+    </collision>
   </link>
   <joint name="Joint_Right_FT_Sensor" type="fixed">
-    <origin xyz="0.00017357 0 -0.05625" rpy="0 0 0" />
+    <origin xyz="0.00019872 0 -0.0644" rpy="0 0 0" />
     <parent link="Link_Right_Wrist_Lower_to_Gripper" />
     <child link="Link_Right_FT_Sensor" />
     <axis xyz="0 0 0" />
   </joint>
-  <link name="Link_Right_Gripper">
+  <link name="Link_Right_Gripper_Right_Outer_Knuckle">
     <inertial>
-      <origin xyz="8.27444392077496E-05 -1.4063472608683E-12 -0.0268151984279994" rpy="0 0 0" />
-      <mass value="0.033642856745" />
-      <inertia ixx="9.46908719341276E-07" ixy="-5.26397964894665E-07" ixz="4.40533594840491E-09" iyy="1.48892735246391E-06" iyz="-1.62432158641912E-09" izz="2.37454341223949E-06" />
+      <origin xyz="0.006598147 -0.012230311 -0.016259551" rpy="0 0 0" />
+      <mass value="0.065367519" />
+      <inertia ixx="3.209500708e-5" ixy="5.946804885e-7" ixz="4.560838452e-7" iyy="2.272395585e-5" iyz="-1.053589708e-5" izz="1.410693425e-5" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Right_Gripper.STL" />
+        <mesh filename="../meshes/s3/Link_Right_Gripper_Right_Outer_Knuckle.STL" />
       </geometry>
       <material name="">
-        <color rgba="0.75294 0.75294 0.75294 1" />
+        <color rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
       </material>
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Right_Gripper.STL" />
+        <mesh filename="../meshes/s3/Link_Right_Gripper_Right_Outer_Knuckle.STL" />
       </geometry>
     </collision>
   </link>
   <joint name="Joint_Right_Gripper" type="revolute">
-    <origin xyz="0.00040762 0 -0.1321" rpy="0 0 0" />
+    <origin xyz="0.00050028 -0.0328 -0.16213" rpy="0 0 0" />
     <parent link="Link_Right_Wrist_Lower_to_Gripper" />
-    <child link="Link_Right_Gripper" />
-    <axis xyz="0 0 1" />
-    <limit lower="-1.4486" upper="1.4486" effort="7" velocity="20.94" />
-  </joint>
-  <link name="Link_Right_Gripper_Right_Knuckle">
-    <inertial>
-      <origin xyz="-0.0044741719687183 -0.017178668437063 0.00426124456769494" rpy="0 0 0" />
-      <mass value="0.012563316983" />
-      <inertia ixx="5.09280935645512E-07" ixy="1.21451010828017E-07" ixz="1.4857848648061E-09" iyy="7.31245703941533E-08" iyz="5.46301913025768E-09" izz="5.62569224668392E-07" />
-    </inertial>
-    <visual>
-      <origin xyz="0 0 0" rpy="0 0 0" />
-      <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Right_Gripper_Right_Knuckle.STL" />
-      </geometry>
-      <material name="">
-        <color rgba="0.75294 0.75294 0.75294 1" />
-      </material>
-    </visual>
-    <collision>
-      <origin xyz="0 0 0" rpy="0 0 0" />
-      <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Right_Gripper_Right_Knuckle.STL" />
-      </geometry>
-    </collision>
-  </link>
-  <joint name="Joint_Right_Gripper_Right_Knuckle" type="revolute">
-    <origin xyz="0.026374 -0.016012 -0.039419" rpy="0 0 0" />
-    <parent link="Link_Right_Gripper" />
-    <child link="Link_Right_Gripper_Right_Knuckle" />
-    <axis xyz="0 0 1" />
-    <limit lower="-1.4486" upper="1.4486" effort="7" velocity="20.94" />
+    <child link="Link_Right_Gripper_Right_Outer_Knuckle" />
+    <axis xyz="0.9999952392617522 0 0.003085685309789988" />
+    <limit lower="-1" upper="0.95" effort="2" velocity="1" />
   </joint>
   <link name="Link_Right_Gripper_Right_Finger">
     <inertial>
-      <origin xyz="-0.016463377492591 -0.00121999989768817 0.00425695855762021" rpy="0 0 0" />
-      <mass value="0.008179495189" />
-      <inertia ixx="7.67294018791835E-08" ixy="2.25527228540391E-15" ixz="1.45139350395968E-10" iyy="5.8677434804018E-08" iyz="2.3935245569655E-18" izz="1.23631272196216E-07" />
+      <origin xyz="0.0070086 -0.001169563 -0.014645705" rpy="0 0 0" />
+      <mass value="0.101675077" />
+      <inertia ixx="6.337255667e-5" ixy="1.034373592e-8" ixz="-5.760100172e-8" iyy="5.806800514e-5" iyz="1.741956335e-5" izz="1.133531852e-5" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Right_Gripper_Right_Finger.STL" />
+        <mesh filename="../meshes/s3/Link_Right_Gripper_Right_Finger.STL" />
       </geometry>
       <material name="">
-        <color rgba="0.75294 0.75294 0.75294 1" />
+        <color rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
       </material>
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Right_Gripper_Right_Finger.STL" />
+        <mesh filename="../meshes/s3/Link_Right_Gripper_Right_Finger.STL" />
       </geometry>
     </collision>
   </link>
   <joint name="Joint_Right_Gripper_Right_Finger" type="revolute">
-    <origin xyz="-0.0098009 -0.037748 -0.00053025" rpy="0 0 0" />
-    <parent link="Link_Right_Gripper_Right_Knuckle" />
+    <origin xyz="0.0001053 -0.0379 -0.034125" rpy="0 0 0" />
+    <parent link="Link_Right_Gripper_Right_Outer_Knuckle" />
     <child link="Link_Right_Gripper_Right_Finger" />
-    <axis xyz="0 0 1" />
-    <limit lower="-1.4486" upper="1.4486" effort="2" velocity="1" />
+    <axis xyz="0.9999952392617522 0 0.003085685309789988" />
+    <limit lower="-0.95" upper="1" effort="2" velocity="1" />
+    <mimic joint="Joint_Right_Gripper" multiplier="-1" offset="0" />
   </joint>
-  <link name="Link_Right_Gripper_Left_Knuckle">
+  <link name="Link_Right_Gripper_Right_Inner_Knuckle">
     <inertial>
-      <origin xyz="0.0048930521981868 0.0188739968752705 0.00266392664522508" rpy="0 0 0" />
-      <mass value="0.011434835894" />
-      <inertia ixx="5.06091875842274E-07" ixy="1.21455885700336E-07" ixz="-1.15099486885357E-09" iyy="6.99848511056846E-08" iyz="-4.71347429254867E-09" izz="5.61298793511187E-07" />
+      <origin xyz="0.006964811 -0.008499376 -0.02156573" rpy="0 0 0" />
+      <mass value="0.061013462" />
+      <inertia ixx="1.316311809e-5" ixy="1.069019364e-8" ixz="1.967723894e-8" iyy="2.281622021e-5" iyz="-3.959214359e-6" izz="1.426871416e-5" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Right_Gripper_Left_Knuckle.STL" />
+        <mesh filename="../meshes/s3/Link_Right_Gripper_Right_Inner_Knuckle.STL" />
       </geometry>
       <material name="">
-        <color rgba="0.75294 0.75294 0.75294 1" />
+        <color rgba="0.8 0.898039215686275 0.898039215686275 1" />
       </material>
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Right_Gripper_Left_Knuckle.STL" />
+        <mesh filename="../meshes/s3/Link_Right_Gripper_Right_Inner_Knuckle.STL" />
       </geometry>
     </collision>
   </link>
-  <joint name="Joint_Right_Gripper_Left_Knuckle" type="revolute">
-    <origin xyz="-0.02613 0.016012 -0.039581" rpy="0 0 0" />
-    <parent link="Link_Right_Gripper" />
-    <child link="Link_Right_Gripper_Left_Knuckle" />
-    <axis xyz="0 0 1" />
-    <limit lower="-1.4486" upper="1.4486" effort="7" velocity="20.94" />
+  <joint name="Joint_Right_Gripper_Right_Inner_Knuckle" type="revolute">
+    <origin xyz="0.00057774 -0.017114 -0.18723" rpy="0 0 0" />
+    <parent link="Link_Right_Wrist_Lower_to_Gripper" />
+    <child link="Link_Right_Gripper_Right_Inner_Knuckle" />
+    <axis xyz="0.9999952392617522 0 0.003085685309789988" />
+    <limit lower="-1" upper="0.95" effort="2" velocity="1" />
+    <mimic joint="Joint_Right_Gripper" multiplier="1" offset="0" />
   </joint>
-  <link name="Link_Right_Gripper_Left_Finger">
+  <link name="Link_Right_Gripper_Left_Outer_Knuckle">
     <inertial>
-      <origin xyz="0.0164364658914917 0.00121999989609564 0.00435847856290472" rpy="0 0 0" />
-      <mass value="0.008179495189" />
-      <inertia ixx="7.67294018791839E-08" ixy="2.25527236681823E-15" ixz="1.45139350395986E-10" iyy="5.86774348040181E-08" iyz="2.39357097314664E-18" izz="1.23631272196217E-07" />
+      <origin xyz="0.007374979 0.012173114 -0.016214908" rpy="0 0 0" />
+      <mass value="0.065427073" />
+      <inertia ixx="3.213585978e-5" ixy="6.092834877e-7" ixz="-4.74655463e-7" iyy="2.270471089e-5" iyz="1.054131965e-5" izz="1.416925481e-5" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Right_Gripper_Left_Finger.STL" />
+        <mesh filename="../meshes/s3/Link_Right_Gripper_Left_Outer_Knuckle.STL" />
       </geometry>
       <material name="">
-        <color rgba="0.75294 0.75294 0.75294 1" />
+        <color rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
       </material>
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="/home/ubuntu/migration367_20261118/sources/openarmx_teleop_vr_v5/meshes/robot_v3_1/Link_Right_Gripper_Left_Finger.STL" />
+        <mesh filename="../meshes/s3/Link_Right_Gripper_Left_Outer_Knuckle.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="Joint_Right_Gripper_Left_Outer_Knuckle" type="revolute">
+    <origin xyz="0.00050028 0.0328 -0.16213" rpy="0 0 0" />
+    <parent link="Link_Right_Wrist_Lower_to_Gripper" />
+    <child link="Link_Right_Gripper_Left_Outer_Knuckle" />
+    <axis xyz="0.9999952392617522 0 0.003085685309789988" />
+    <limit lower="-0.95" upper="1" effort="2" velocity="1" />
+    <mimic joint="Joint_Right_Gripper" multiplier="-1" offset="0" />
+  </joint>
+  <link name="Link_Right_Gripper_Left_Finger">
+    <inertial>
+      <origin xyz="0.006973518 0.001174355 -0.01463023" rpy="0 0 0" />
+      <mass value="0.101675687" />
+      <inertia ixx="6.336562109e-5" ixy="-7.003529331e-9" ixz="2.453327825e-9" iyy="5.80639812e-5" iyz="-1.741800827e-5" izz="1.133450223e-5" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/s3/Link_Right_Gripper_Left_Finger.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/s3/Link_Right_Gripper_Left_Finger.STL" />
       </geometry>
     </collision>
   </link>
   <joint name="Joint_Right_Gripper_Left_Finger" type="revolute">
-    <origin xyz="0.009804 0.037748 -0.00046975" rpy="0 0 0" />
-    <parent link="Link_Right_Gripper_Left_Knuckle" />
+    <origin xyz="0.0001053 0.0379 -0.034125" rpy="0 0 0" />
+    <parent link="Link_Right_Gripper_Left_Outer_Knuckle" />
     <child link="Link_Right_Gripper_Left_Finger" />
-    <axis xyz="0 0 1" />
-    <limit lower="-1.4486" upper="1.4486" effort="2" velocity="1" />
+    <axis xyz="0.9999952392617522 0 0.003085685309789988" />
+    <limit lower="-1" upper="0.95" effort="2" velocity="1" />
+    <mimic joint="Joint_Right_Gripper" multiplier="1" offset="0" />
+  </joint>
+  <link name="Link_Right_Gripper_Left_Inner_Knuckle">
+    <inertial>
+      <origin xyz="0.006995599 0.008530283 -0.021581308" rpy="0 0 0" />
+      <mass value="0.061008857" />
+      <inertia ixx="1.324514129e-5" ixy="-2.73132034e-8" ixz="7.758792214e-8" iyy="2.28884726e-5" iyz="3.988937782e-6" izz="1.428772496e-5" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/s3/Link_Right_Gripper_Left_Inner_Knuckle.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.8 0.898039215686275 0.898039215686275 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/s3/Link_Right_Gripper_Left_Inner_Knuckle.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="Joint_Right_Gripper_Left_Inner_Knuckle" type="revolute">
+    <origin xyz="0.00057774 0.017114 -0.18723" rpy="0 0 0" />
+    <parent link="Link_Right_Wrist_Lower_to_Gripper" />
+    <child link="Link_Right_Gripper_Left_Inner_Knuckle" />
+    <axis xyz="0.9999952392617522 0 0.003085685309789988" />
+    <limit lower="-0.95" upper="1" effort="2" velocity="1" />
+    <mimic joint="Joint_Right_Gripper" multiplier="-1" offset="0" />
   </joint>
   <link name="Link_Camera_Gripper_Right">
     <inertial>
-      <origin xyz="-0.0111981760848628 0.000157778940689052 -0.00050819282635442" rpy="0 0 0" />
-      <mass value="0.018151496907862" />
-      <inertia ixx="6.87706519247323E-06" ixy="-4.30748263753418E-09" ixz="-6.71847837921287E-08" iyy="4.49675996039126E-06" iyz="2.68040749082974E-08" izz="4.33798338322976E-06" />
+      <origin xyz="-0.012456363675788 0.000188587292637654 -0.0074696971777706" rpy="0 0 0" />
+      <mass value="0.0130048552922109" />
+      <inertia ixx="3.35553013548098E-06" ixy="-1.18990923643807E-08" ixz="1.60966281853255E-07" iyy="1.88524801778931E-06" iyz="4.20394226688904E-09" izz="3.89123417674802E-06" />
     </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/s3/Link_Camera_Gripper_Right.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/s3/Link_Camera_Gripper_Right.STL" />
+      </geometry>
+    </collision>
   </link>
   <joint name="Joint_Camera_Gripper_Right" type="fixed">
-    <origin xyz="0.06155 0.00055419 -0.14226" rpy="3.1416 1.2946 3.1416" />
+    <origin xyz="0.033937 0 -0.17795" rpy="3.1416 1.3121 3.1416" />
     <parent link="Link_Right_Wrist_Lower_to_Gripper" />
     <child link="Link_Camera_Gripper_Right" />
     <axis xyz="0 0 0" />
@@ -1077,5 +1205,20 @@
       <inertia ixx="0" ixy="0" ixz="0" iyy="0" iyz="0" izz="0" />
     </inertial>
   </link>
-  
+  <gripper_display source="reference_width_curve_and_S3_pad_geometry" units="motor_position_to_radians">
+    <drive joint="Joint_Left_Gripper" positions="10 15 20 25 30 35 40 45 50 55 60 65 70 75 80 85 90 95 100 105 110 115 120 125 130 135 140 145 150 155 160 165 170 175 180 185 190 195 200 205 210 215 220 225 230 235 240 245 250 255" radians="-0.01588723 0.00363805 0.02275172 0.04148534 0.05986693 0.07792150 0.09567150 0.11313717 0.13033684 0.14728718 0.16400340 0.18049942 0.19678804 0.21288107 0.22878940 0.24452316 0.26009174 0.27550389 0.29076779 0.30589110 0.32088100 0.33574425 0.35048720 0.36511585 0.37963590 0.39405271 0.40837139 0.42259680 0.43673357 0.45078609 0.46475860 0.47865511 0.49247951 0.50623550 0.51992666 0.53365717 0.54732876 0.56094471 0.57450819 0.58802227 0.60148992 0.61491404 0.62829745 0.64164289 0.65495305 0.66823052 0.68147790 0.69469767 0.70789232 0.72106428" envelope="../meshes/s3/Sweep_Left_Gripper.STL" />
+    <drive joint="Joint_Right_Gripper" positions="10 15 20 25 30 35 40 45 50 55 60 65 70 75 80 85 90 95 100 105 110 115 120 125 130 135 140 145 150 155 160 165 170 175 180 185 190 195 200 205 210 215 220 225 230 235 240 245 250 255" radians="-0.01588805 0.00363773 0.02275187 0.04148594 0.05986794 0.07792291 0.09567329 0.11313932 0.13033933 0.14729000 0.16400653 0.18050285 0.19679176 0.21288507 0.22879368 0.24452770 0.26009653 0.27550892 0.29077306 0.30589661 0.32088673 0.33575020 0.35049336 0.36512223 0.37964248 0.39405949 0.40837837 0.42260397 0.43674093 0.45079364 0.46476632 0.47866302 0.49248759 0.50624376 0.51993509 0.53366577 0.54733753 0.56095364 0.57451728 0.58803152 0.60149934 0.61492362 0.62830719 0.64165278 0.65496309 0.66824072 0.68148825 0.69470817 0.70790298 0.72107508" envelope="../meshes/s3/Sweep_Right_Gripper.STL" />
+  </gripper_display>
+  <link name="Link_Left_Grasp_TCP" />
+  <joint name="Joint_Left_Grasp_TCP" type="fixed">
+    <parent link="Link_Left_Wrist_Lower_to_Gripper" />
+    <child link="Link_Left_Grasp_TCP" />
+    <origin xyz="0.000229744449 1.54876841e-05 -0.270532209" rpy="0 1.5707963267948966 0" />
+  </joint>
+  <link name="Link_Right_Grasp_TCP" />
+  <joint name="Joint_Right_Grasp_TCP" type="fixed">
+    <parent link="Link_Right_Wrist_Lower_to_Gripper" />
+    <child link="Link_Right_Grasp_TCP" />
+    <origin xyz="0.000833199642 4.414469e-07 -0.270531737" rpy="0 1.5707963267948966 0" />
+  </joint>
 </robot>

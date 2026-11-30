@@ -13,11 +13,11 @@ from pathlib import Path
 import cv2
 import numpy as np
 from .runtime_config import load_config
-from .core import ProductStore,atomic_json,execution_blockers,reset_blockers,corrected_target,product_category,match
-from .bottle import estimate,combine,DepthQualityError,planning_product
-from .object_geometry import estimate_object
+from .core import ProductStore,atomic_json,diagnostic_json,execution_blockers,reset_blockers,corrected_target,product_category,match
+from .bottle import combine,DepthQualityError,planning_product
+from .sparse_target import measure
 from .segmentation_display import display_contours
-from .unregistered import target_id,temporary_product,estimate_temporary,combine_product
+from .unregistered import target_id,temporary_product,combine_product
 from .geometry_memory import GeometryMemory,partial_views
 from .bottle import image_cropped
 from .auto_grasp import CandidateUnavailable,StationaryPathsExhausted
@@ -27,23 +27,30 @@ from .calibration_profiles import CalibrationProfiles
 from .task_recognition import task_detection_request,infer_scene
 
 
-def plan_before_docking(stationary_plan,select_dock,*args,**kwargs):
-    """Borrow the arm planners for a dock check only after local planning returns."""
-    from .planning_control import PlanningTimeout
-    decision=None
-    notify=kwargs.get('on_reach')
-    if notify is not None:
-        def record(result):
-            nonlocal decision
-            decision=result['status']
-            notify(result)
-        kwargs['on_reach']=record
+class DockReviewPending(CandidateUnavailable):
+    """The local review budget ended with evidence to check another dock."""
+    dock_eligible=True
+
+
+class HeightOutsideReach(CandidateUnavailable):
+    """The target height cannot be reached from any planar docking pose."""
+
+
+def plan_before_docking(stationary_plan,select_dock,*args,defer_dock_review=False,on_timeout_dock=None,**kwargs):
+    """原地预算耗尽后，只将选点交给停靠链；操作取消始终优先。"""
+    from .planning_control import PlanningTimeout,PlanningCancelled
+    stopped=kwargs.get('stopped')
     try:
         return stationary_plan(*args,**kwargs)
     except StationaryPathsExhausted:
         if select_dock is None:raise
-    except PlanningTimeout:
-        if decision!='reposition_review' or select_dock is None:raise
+    except PlanningTimeout as exc:
+        if stopped and stopped():raise PlanningCancelled('规划已取消') from exc
+        if select_dock is None:
+            if defer_dock_review:raise DockReviewPending(str(exc)) from exc
+            raise
+        select_dock=on_timeout_dock or select_dock
+    if stopped and stopped():raise PlanningCancelled('规划已取消')
     return select_dock()
 
 
@@ -85,6 +92,7 @@ def main():
                     emit('status',text='夹爪使用配置最大开口；毫米闭合映射未标定：'+str(exc))
             runtime_path=root/'data/settings.json'
             mode='all';task_recognition=None
+            scan_local_misses={}
             cfg['semantic_prompt_overrides']={}
             if runtime_path.exists():
                 saved=json.loads(runtime_path.read_text('utf-8'))
@@ -102,19 +110,19 @@ def main():
             camera=Camera(cfg,run/'preview.jpg')
             rclpy.init(args=[]);robot=Robot();store=ProductStore(root/'data')
             emit('status',text='加载识别模型…')
-            try:
-                perception=Perception(cfg,root)
-            except Exception as exc:
-                # Keep RGB. Task/action/navigation executors are independent of this worker.
-                import traceback
-                traceback.print_exc(file=sys.stderr)
-                error='识别不可用（保留RGB预览）：'+str(exc)
-                emit('vision_unavailable',text=error)
+            while True:
+                try:
+                    perception=Perception(cfg,root);break
+                except Exception as exc:
+                    import traceback
+                    traceback.print_exc(file=sys.stderr)
+                    error='识别不可用（保留RGB预览）：'+str(exc)
+                    emit('vision_unavailable',text=error)
                 while True:
                     cmd=commands.get()
-                    if cmd.get('action')=='quit':break
+                    if cmd.get('action')=='quit':return
+                    if cmd.get('action')=='retry_vision':break
                     emit('error',text=error,request_id=cmd.get('request_id',0))
-                return
             fk=Kinematics(cfg['urdf_path'])
             display_fk=Kinematics(cfg['urdf_path'])
             profiles=CalibrationProfiles(cfg,fk)
@@ -134,12 +142,14 @@ def main():
                 deadline=time.monotonic()+1.5
                 while True:
                     frame,error=camera.get()
+                    if depth and frame and frame.get('depth_frozen') and time.monotonic()-frame['received']<.3:
+                        raise CandidateUnavailable(frame['depth_error'])
                     if frame is not None and time.monotonic()-frame['received']<.3 and (not depth or frame.get('depth') is not None):return frame
                     if time.monotonic()>deadline:raise TimeoutError(error or '等待新鲜且配对的RGB-D图像')
                     time.sleep(.02)
-            def transform(frame):
+            def transform(frame,*,stationary=True):
                 if calibration is None:raise ValueError('请先完成306本机手眼标定，并在config/grasp.yaml中设置calibration路径；当前仅可识别录入')
-                q=robot.sample(frame['received'],stationary=True)
+                q=robot.sample(frame['received'],stationary=stationary)
                 return q,camera_transform(calibration,fk,q,frame)
             def overlay_items(values):
                 return [dict(id=v['id'],name=v['name'],box=list(v['box']),mask_contours=display_contours(v)) for v in values]
@@ -192,8 +202,11 @@ def main():
                     # 空闲/导航期间只预热纯计算；队列来新请求就让出，不操作机器人。
                     warmed=arm_pool.warm_next(cfg,stopped=lambda:not commands.empty())
                     if warmed is not None:
-                        with (run/'planner_warmup.jsonl').open('a',encoding='utf8') as stream:
-                            stream.write(json.dumps(dict(warmed,time=time.time()),ensure_ascii=False)+'\n')
+                        try:
+                            with (run/'planner_warmup.jsonl').open('a',encoding='utf8') as stream:
+                                stream.write(json.dumps(dict(warmed,time=time.time()),ensure_ascii=False)+'\n')
+                        except (OSError,TypeError,ValueError) as exc:
+                            print('规划预热诊断未保存：',exc,file=sys.stderr)
                     continue
                 ident=cmd.get('request_id',0)
                 try:
@@ -251,7 +264,7 @@ def main():
                             atomic_json(run/'reset_input.json',dict(source_q=q,config=cfg,request_id=ident))
                             result=checked_reset_plan(planner,cfg,q)
                             result['static_neck_overlap']=list(getattr(planner.guard,'static_neck_pairs',[]))
-                            atomic_json(root/'data/last_reset_plan.json',result)
+                            diagnostic_json(root/'data/last_reset_plan.json',result)
                             emit('reset_planned',request_id=ident,mode='hold_then_vr',blockers=reset_blockers(cfg))
                     elif action=='prepare':
                         from .prepare import checked_reset_plan
@@ -263,7 +276,7 @@ def main():
                         result=checked_reset_plan(planner,cfg,q,
                             operator_supported=cmd.get('operator_supported_neck_recovery') is True)
                         result['static_neck_overlap']=list(getattr(planner.guard,'static_neck_pairs',[]))
-                        atomic_json(root/'data/last_reset_plan.json',result)
+                        diagnostic_json(root/'data/last_reset_plan.json',result)
                         emit('reset_planned',request_id=ident,mode='hold_then_vr',blockers=reset_blockers(cfg))
                     elif action=='prepared':
                         receipt=json.loads((run/'prepare_result.json').read_text('utf-8'))
@@ -317,52 +330,60 @@ def main():
                         if planner is None:planner=Planner(cfg)
                         planner.cfg=dict(cfg)
                         observation_started=time.monotonic();point_seconds=0.
-                        frames=[];environments=[];seen=set();deadline=time.monotonic()+5;first_q=None;base_anchor=robot.base_sample()
-                        while len(frames)<5 and time.monotonic()<deadline:
+                        frames=[];environments=[];seen=set();deadline=time.monotonic()+5
+                        base_anchor=robot.base_sample();camera_anchor=None;surface_error=None
+                        event='place_planned';table=None;surface_ready=False
+                        while True:
                             if (run/'stop').exists():raise ValueError('用户停止演示')
-                            frame=snapshot(depth=True)
-                            if frame['frame_id'] in seen:time.sleep(.025);continue
-                            seen.add(frame['frame_id']);q,T=transform(frame)
-                            check_held_gripper(q,result)
-                            check_base_anchor(robot.base_sample(),base_anchor)
-                            if first_q is None:first_q=dict(q)
-                            elif any(abs(q[n]-first_q[n])>.4 for n in first_q):
-                                raise ValueError('识别桌面时关节发生移动，请停稳后重试')
-                            if frames and (not np.array_equal(frame['K'],frames[0]['K']) or not np.array_equal(frame['D'],frames[0]['D'])):
-                                raise ValueError('观察期间相机内参改变，请重试')
+                            sample=snapshot(depth=True)
+                            if sample['frame_id'] in seen:
+                                if time.monotonic()>=deadline:break
+                                time.sleep(.025);continue
+                            frame=sample;seen.add(frame['frame_id']);q,T=transform(frame,stationary=False)
+                            check_held_gripper(q,result);check_base_anchor(robot.base_sample(),base_anchor)
+                            ground=fk.fk('Link_Zero_Point',TORSO,q);camera_pose=ground@T
+                            if frames and (not np.allclose(camera_pose,camera_anchor,rtol=0,atol=1e-5)
+                                    or not np.array_equal(frame['K'],frames[0]['K'])
+                                    or not np.array_equal(frame['D'],frames[0]['D'])
+                                    or frame['depth'].shape!=frames[0]['depth'].shape):
+                                frames.clear();environments.clear()
+                            camera_anchor=camera_pose.copy()
                             point_started=time.monotonic()
-                            ground=fk.fk('Link_Zero_Point',TORSO,q)
                             depth=frame['depth'].astype(float)*cfg['depth_scale_m']
                             mask=np.isfinite(depth)&(depth>.25)&(depth<1.8)
                             cloud,_,_=object_points(frame,mask,ground@T,cfg)
                             environment=remove_robot_points(planner,q,placement_tcp,grasp['product'],cloud)
                             frames.append(frame);environments.append(environment)
                             point_seconds+=time.monotonic()-point_started
-                        if len(frames)<5:raise ValueError('未获得五帧新鲜且停稳的桌面深度')
-                        capture_finished=time.monotonic()
-                        fused={**frame,'depth':fuse_stationary_depth([f['depth'] for f in frames],cfg['depth_scale_m'])}
-                        cloud,_,_=object_points(fused,fused['depth']>0,ground@T,cfg)
-                        environment=remove_robot_points(planner,q,placement_tcp,grasp['product'],cloud)
-                        diag={'frame_ids':[int(f['frame_id']) for f in frames],'method':'stationary_pixel_median_5',
-                              'timing_seconds':{'acquisition_and_clouds':round(capture_finished-observation_started,4),
-                                                'per_frame_point_processing':round(point_seconds,4),
-                                                'fused_depth_processing':round(time.monotonic()-capture_finished,4)}}
-                        cfg['up_torso']=(ground[:3,:3].T@np.array([0.,0.,1.])).tolist()
-                        planner.cfg=dict(cfg)
-                        event='place_planned';table=None;surface_ready=False
+                            capture_finished=time.monotonic()
+                            fused={**frame,'depth':fuse_stationary_depth([f['depth'] for f in frames],cfg['depth_scale_m'])}
+                            cloud,_,_=object_points(fused,fused['depth']>0,ground@T,cfg)
+                            environment=remove_robot_points(planner,q,placement_tcp,grasp['product'],cloud)
+                            diag={'frame_ids':[int(f['frame_id']) for f in frames],'method':'adaptive_observation',
+                                  'timing_seconds':{'acquisition_and_clouds':round(capture_finished-observation_started,4),
+                                                    'per_frame_point_processing':round(point_seconds,4),
+                                                    'fused_depth_processing':round(time.monotonic()-capture_finished,4)}}
+                            cfg['up_torso']=(ground[:3,:3].T@np.array([0.,0.,1.])).tolist()
+                            planner.cfg=dict(cfg)
+                            try:
+                                points,table,table_item=semantic_table_surface(perception,fused,ground@T,cfg,environment,
+                                    settings,footprint_radius(grasp['product']),
+                                    lambda p:remove_robot_points(planner,q,placement_tcp,grasp['product'],p),diag,
+                                    support_outline=footprint_outline(grasp['product'],ground[:3,:3]),
+                                    support_offset=(ground[:3,:3]@np.asarray(cfg.get('target_offset_torso_mm',[0,0,0]))/1000)[:2])
+                                surface_error=None;break
+                            except ValueError as exc:
+                                surface_error=exc
+                                if len(seen)>=3 or time.monotonic()>=deadline:break
                         try:
-                            points,table,table_item=semantic_table_surface(perception,fused,ground@T,cfg,environment,
-                                settings,footprint_radius(grasp['product']),
-                                lambda p:remove_robot_points(planner,q,placement_tcp,grasp['product'],p),diag,
-                                support_outline=footprint_outline(grasp['product'],ground[:3,:3]),
-                                support_offset=(ground[:3,:3]@np.asarray(cfg.get('target_offset_torso_mm',[0,0,0]))/1000)[:2])
+                            if surface_error is not None:raise surface_error
                             surface_ready=True;obstacles_started=time.monotonic()
                             table['obstacles']=obstacle_boxes(environment,table,frames=environments,camera_origin=(ground@T)[:3,3])
                             diag['timing_seconds']['obstacle_grouping']=round(time.monotonic()-obstacles_started,4)
                             diag['timing_seconds']['recognition_total']=round(time.monotonic()-observation_started,4)
                             # Save exact planning inputs, not end-of-grasp feedback:
                             # this permits deterministic diagnosis without a new motion trial.
-                            atomic_json(run/'place_input.json',dict(source_q=q,tcp=placement_tcp.tolist(),
+                            diagnostic_json(run/'place_input.json',dict(source_q=q,tcp=placement_tcp.tolist(),
                                 points=points.tolist(),table=table,settings=settings,
                                 grasp_plan_id=context['grasp_plan_id'],config=cfg,
                                 camera_ground=(ground@T).tolist(),camera_K=frame['K'].tolist(),
@@ -384,15 +405,18 @@ def main():
                         except ValueError as exc:
                             diag['reason']=str(exc)
                             diag['failure_stage']='planning' if surface_ready else 'surface'
-                            cv2.imwrite(str(run/'table_failure.jpg'),frame['image'])
-                            np.savez_compressed(run/'table_failure.npz',environment=environment,
-                                                obstacle_environment=np.concatenate(environments),
-                                                frame_point_counts=np.array([len(v) for v in environments]))
+                            try:
+                                cv2.imwrite(str(run/'table_failure.jpg'),frame['image'])
+                                np.savez_compressed(run/'table_failure.npz',environment=environment,
+                                                    obstacle_environment=np.concatenate(environments),
+                                                    frame_point_counts=np.array([len(v) for v in environments]))
+                            except (OSError,ValueError,cv2.error) as diagnostic_error:
+                                print('桌面诊断快照未保存：',diagnostic_error,file=sys.stderr)
                             if surface_ready:
                                 refresh=int(cmd.get('_place_refresh',0))
                                 diag['fresh_retry']=refresh
                                 if retryable_placement_error(getattr(planner,'place_diagnostics',[]),refresh) and not (run/'stop').exists():
-                                    atomic_json(run/f'place_retry_{refresh}.json',dict(surface=diag,
+                                    diagnostic_json(run/f'place_retry_{refresh}.json',dict(surface=diag,
                                         planning=getattr(planner,'place_diagnostics',[])))
                                     emit('status',text=f'放置通道深度复核（{refresh+1}/2），保持夹持…')
                                     commands.put_nowait({**cmd,'_place_refresh':refresh+1})
@@ -429,8 +453,8 @@ def main():
                             event='observe_planned'
                         finally:
                             diag['timing_seconds']['observation_and_planning_total']=round(time.monotonic()-observation_started,4)
-                            atomic_json(run/'table_diagnostics.json',diag)
-                            atomic_json(run/'place_diagnostics.json',getattr(planner,'place_diagnostics',[]))
+                            diagnostic_json(run/'table_diagnostics.json',diag)
+                            diagnostic_json(run/'place_diagnostics.json',getattr(planner,'place_diagnostics',[]))
                         plan.update(config=dict(cfg),plan_id=uuid.uuid4().hex,run_id=run.name,
                             arm=side,tool_geometry=grasp.get('tool_geometry',{}),
                             placement_mode='standalone' if action=='standalone_place' else 'demo',placement_request_id=context['run_id'],
@@ -468,6 +492,7 @@ def main():
                         emit('scene',request_id=ident,items=public_items(),shape=list(scene['image'].shape),
                              elapsed_ms=(time.monotonic()-started)*1000,select_id=items[0]['id'],point_selection=True)
                     elif action in ('scan','set_mode','set_prompt','scan_task'):
+                        scan_local_misses.clear()
                         task_recognition=None
                         if action=='scan_task':
                             store.reload()
@@ -495,7 +520,7 @@ def main():
                             atomic_json(runtime_path,{**saved,'recognition_mode':mode})
                         plan=None;selected=None;scene=snapshot(depth=not bool(task_recognition and task_recognition.get('cleanup')))
                         store.reload();items,elapsed=infer_scene(perception,scene,store,mode,task_recognition)
-                        atomic_json(run/'recognition_diagnostics.json',dict(request_id=ident,action=action,
+                        diagnostic_json(run/'recognition_diagnostics.json',dict(request_id=ident,action=action,
                             task_recognition=task_recognition,manual_mode=mode,
                             detector=dict(perception.segmenter.timings) if perception.segmenter else {},
                             items=[dict(id=v['id'],name=v['name'],label=v.get('semantic_label'),
@@ -562,7 +587,7 @@ def main():
                             from .table_cleanup import reobserve_target
                             selected,identity=reobserve_target(perception,frame,store,chosen,items)
                             identity.update(request_id=ident)
-                            atomic_json(run/f'target_identity_{ident}.json',identity)
+                            diagnostic_json(run/f'target_identity_{ident}.json',identity)
                         elif chosen.get('point_selection'):
                             from .point_selection import reobserve
                             fresh=reobserve(perception,frame,store,chosen)
@@ -582,7 +607,7 @@ def main():
                             selected,identity=select_after_move(chosen,fresh,frame,fk.fk('Link_Zero_Point',TORSO,q_now)@T_now,
                                 cfg,reference,robot.base_sample(),request=task_recognition)
                         elif not local_cleanup:selected,identity=resolve_selected(chosen,fresh)
-                        atomic_json(run/'target_identity.json',identity)
+                        diagnostic_json(run/'target_identity.json',identity)
                         selected=require_selected(selected,identity,task_scan=task_recognition is not None,after_move=bool(cmd.get('_mobile_done')))
                         if cmd.get('_mobile_done'):
                             # 连续移位每次使用上次已确认的外观，避免一直匹配首次取景。
@@ -603,7 +628,11 @@ def main():
                             if automatic_bag:product.update(geometry='solid',category='general')
                             selected={**selected,'product':product}
                             emit('status',text='未录入物品：自动估计尺寸并检查多帧深度…')
-                        dimension_reference=geometry_memory.find(selected) if temporary and image_cropped(selected['mask']) else None
+                        from functools import partial,lru_cache
+                        dimension_reference=None
+                        if temporary:
+                            lookup=lru_cache(maxsize=1)(partial(geometry_memory.find,selected))
+                            dimension_reference=lookup() if image_cropped(selected['mask']) else lookup
                         recognition_finished=time.monotonic()
                         shape=selected['product'].get('geometry','cylinder');grasp_pixel=None
                         if shape=='bag_edge':
@@ -619,7 +648,7 @@ def main():
                             from .demo_protocol import check_base_anchor
                             grasp_base_anchor=robot.base_sample()
                         samples=[];ids=set();quality_rejections=[];deadline=time.monotonic()+3.;mask=selected['mask'];source_q=None
-                        paired_frames=[];measured_product=copy.deepcopy(selected['product'])
+                        paired_frames=[];depth_counts=[];measured_product=copy.deepcopy(selected['product'])
                         fused=None;fusion_error='';fused_product=None
                         def fuse():
                             product=combine_product(selected['product'],samples) if temporary else None
@@ -641,15 +670,19 @@ def main():
                             ids.add(frame['frame_id'])
                             if grasp_base_anchor is not None:check_base_anchor(robot.base_sample(),grasp_base_anchor)
                             paired_frames.append((frame,dict(q),up.copy()))
+                            if frame.get('depth') is not None and mask.shape==frame['depth'].shape:
+                                ranges=frame['depth'][np.asarray(mask,bool)].astype(float)*cfg['depth_scale_m']
+                                depth_counts.append(dict(frame_id=int(frame['frame_id']),mask_pixels=int(ranges.size),
+                                    valid_pixels=int(np.count_nonzero((ranges>0)&(ranges>=cfg['depth_range_m'][0])&
+                                        (ranges<=cfg['depth_range_m'][1])))))
                             try:
-                                if temporary:sample=estimate_temporary(frame,mask,T,up,selected['product'],cfg,dimension_reference)
-                                else:sample=(estimate(frame,mask,T,up,selected['product'],cfg) if shape=='cylinder'
-                                    else estimate_object(frame,mask,T,up,selected['product'],cfg,grasp_pixel))
+                                sample=measure(frame,mask,T,up,selected['product'],cfg,temporary=temporary,
+                                    reference=dimension_reference,grasp_pixel=grasp_pixel)
                             except DepthQualityError as exc:
                                 sample=None
                                 if temporary and not samples and shape=='cylinder' and not image_cropped(mask):
                                     solid=dict(measured_product,geometry='solid',grasp_shape_source='measured_solid')
-                                    try:sample=estimate_temporary(frame,mask,T,up,solid,cfg)
+                                    try:sample=measure(frame,mask,T,up,solid,cfg,temporary=True)
                                     except DepthQualityError:pass
                                     if sample is not None:
                                         selected['product']=measured_product=solid
@@ -660,7 +693,7 @@ def main():
                                     continue
                             samples.append(sample)
                             last_accepted=frame,q,T,up
-                            if len(samples)>=3:
+                            if len(samples)>=3 or sample[1].get('sparse_target'):
                                 try:
                                     fused,fused_product=fuse()
                                 except ValueError as exc:
@@ -671,11 +704,11 @@ def main():
                         if samples and fused is None:
                             try:fused,fused_product=fuse()
                             except ValueError as exc:fusion_error=str(exc)
-                        atomic_json(run/'depth_quality.json',{'product':selected['product']['name'],
+                        diagnostic_json(run/'depth_quality.json',{'product':selected['product']['name'],
                             'request_id':ident,
                             'measurement_geometry':shape,'shape_source':measured_product.get('grasp_shape_source','object_geometry'),
                             'diameter_mm':selected['product'].get('diameter_m',0)*1000,'attempted_frames':len(ids),
-                            'valid_frames':len(samples),'rejected_frames':quality_rejections,
+                            'valid_frames':len(samples),'rejected_frames':quality_rejections,'raw_depth_counts':depth_counts,
                             'fusion_error':fusion_error if fused is None else '',
                             'fusion':fused[1] if fused is not None else None,
                             'fused_product':fused_product if fused is not None else None,
@@ -688,10 +721,11 @@ def main():
                         if temporary:
                             selected['product']=fused_product
                             geometry.update(temporary=True,dimension_source=selected['product']['dimension_source'])
-                            if not geometry.get('image_cropped'):
+                            if not geometry.get('image_cropped') and not geometry.get('sparse_target'):
                                 views=partial_views(frame['image'],mask)
                                 if views:selected['partial_features']=perception.embed(views)
-                            geometry_memory.remember(selected,selected['product'],geometry)
+                            if not geometry.get('sparse_target'):
+                                geometry_memory.remember(selected,selected['product'],geometry)
                         emit('status',text='检查预抓取 → 抓取 → 抬起 → 收回…')
                         depth_finished=time.monotonic()
                         planning_started=time.monotonic()
@@ -712,11 +746,8 @@ def main():
                                     if (run/'stop').exists():raise ValueError('用户停止')
                                     last_T=camera_transform(data,fk,observed_q,observed,robot_id=cfg.get('robot_id'))
                                     try:
-                                        if temporary:
-                                            sample=estimate_temporary(observed,mask,last_T,observed_up,measured_product,side_cfg,dimension_reference)
-                                        else:
-                                            sample=(estimate(observed,mask,last_T,observed_up,measured_product,side_cfg) if shape=='cylinder'
-                                                else estimate_object(observed,mask,last_T,observed_up,measured_product,side_cfg,grasp_pixel))
+                                        sample=measure(observed,mask,last_T,observed_up,measured_product,side_cfg,
+                                            temporary=temporary,reference=dimension_reference,grasp_pixel=grasp_pixel)
                                         estimates.append(sample)
                                     except DepthQualityError as exc:rejected.append(str(exc))
                                 if not estimates:raise ValueError('该手臂标定下无法定位目标：'+(rejected[-1] if rejected else '无配对观测'))
@@ -727,35 +758,58 @@ def main():
                             arm_observations[side]=value
                             obj=planning_product(value[2],value[1])
                             from .low_object_grasp import enabled,observe_support
-                            if enabled(obj,side_cfg) or (obj.get('height_m',0)>0 and obj.get('geometry')!='bag_edge' and not obj.get('partial_geometry')):
+                            if not obj.get('low_object_support') and (enabled(obj,side_cfg) or
+                                    (obj.get('height_m',0)>0 and obj.get('geometry')!='bag_edge' and not obj.get('partial_geometry'))):
                                 obj=observe_support(frame,mask,value[3],obj,value[0],up,side_cfg)
                             arm_targets[side]=(value[0],obj)
                             return copy.deepcopy(arm_targets[side])
-                        atomic_json(run/'grasp_input.json',dict(source_q=q,
+                        diagnostic_json(run/'grasp_input.json',dict(source_q=q,
                             center=center.tolist(),product=planned_product,config={**arm_pool.base,'target_offsets_by_arm_torso_mm':cfg['target_offsets_by_arm_torso_mm']},
                             up_torso=up.tolist(),geometry=geometry,request_id=ident,center_uncorrected=True))
                         from . import operation_docking
                         from .planning_control import PlanningTimeout
                         can_dock=bool(cmd.get('mobile_reach') and not cmd.get('stationary_only') and cfg.get('grasp_backend')=='vendor_ik_trajectory')
-                        def select_operation_dock():
-                            emit('status',text='检查停靠链的可见性、导航净空和候选抓取关键位姿…')
+                        def select_operation_dock(timed_out=False):
+                            if timed_out:emit('status',text='原地规划时限已到，转入停靠链选点')
+                            emit('status',text='正在选择可见、可导航的清理观察位…' if cmd.get('cleanup_step') else '需要调整底盘，正在选择可见、可达的停靠点…')
                             from .docking_view import observation as view_observation
                             view=view_observation(fk.fk('Link_Zero_Point',TORSO,q),T,frame)
-                            suggestion=operation_docking.grasp(run,cmd,arm_pool,q,center,planned_product,cfg,
-                                robot.base_sample(),lambda:(run/'stop').exists(),lambda text:emit('status',text=text),observation_for_arm,view=view)
+                            try:
+                                suggestion=operation_docking.grasp(run,cmd,arm_pool,q,center,planned_product,cfg,
+                                    robot.base_sample(),lambda:(run/'stop').exists(),lambda text:emit('status',text=text),observation_for_arm,view=view)
+                            except ValueError as exc:
+                                raise DockReviewPending('需要调整底盘，当前无可下发的停靠点：'+str(exc)) from exc
+                            if timed_out:suggestion['trigger']='stationary_timeout'
                             raise RepositionRequired(reposition_proposal(suggestion,cfg,cmd,ident,view['camera_ground']))
                         def show_reach(result):
                             result.update(request_id=ident,source_q=q,target_torso=center.tolist())
-                            atomic_json(run/'reach_precheck.json',result)
+                            if result['status']=='outside_workspace':
+                                from .reach_precheck import horizontal_docking_height
+                                limits=horizontal_docking_height(arm_pool,q,cfg,observation_for_arm)
+                                result['horizontal_docking_height']=limits
+                                if not any(r['possible'] for r in limits):
+                                    diagnostic_json(run/'reach_precheck.json',result)
+                                    raise HeightOutsideReach(f"目标测得高度 {limits[0]['height_m']:.3f} 米（基座坐标）；当前手臂姿态下水平移车不能补偿高度差")
+                            diagnostic_json(run/'reach_precheck.json',result)
                             messages={'outside_workspace':'原地工作范围外，需要调整底盘',
                                       'key_poses_passed':'原地关键位姿可达，保持底盘，检查完整轨迹',
-                                      'reposition_review':'原地快筛未找到关键位姿，短时复核首选手后判断停靠',
+                                      'reposition_review':'原地快筛未确认关键位姿，继续在本次预算内验证完整路径',
                                       'unresolved':'快速判断未定，保持底盘，继续原地规划'}
+                            if cmd.get('early_prepare_token') and result.get('selected_arm') and result['status']!='outside_workspace':
+                                emit('prepare_selected_arm',request_id=ident,token=cmd['early_prepare_token'],arm=result['selected_arm'])
                             side={'left':'左手','right':'右手'}.get(result.get('selected_arm'))
                             emit('status',text=f"底盘预判（{result['elapsed_seconds']:.2f}秒）："+messages[result['status']]+(f'，已选{side}' if side else ''))
+                        cleanup=bool((task_recognition or {}).get('cleanup'))
                         try:
+                            previous=scan_local_misses.pop(selected['id'],None) if can_dock and cmd.get('_review_stationary_miss') else None
+                            if previous is not None:
+                                # Reuse only this scan's stationary result, while the target is still at its recorded position.
+                                if np.linalg.norm(center-previous[0])<=float(planned_product['diameter_m'])/2:
+                                    select_operation_dock(timed_out=previous[1])
                             plan,planner,selected_cfg,tcp,center,correction=plan_before_docking(
-                                arm_pool.plan,select_operation_dock if can_dock else None,q,center,planned_product,cfg,
+                                arm_pool.plan,select_operation_dock if can_dock else None,q,center,planned_product,
+                                dict(cfg,cleanup_planning=cleanup),on_timeout_dock=lambda:select_operation_dock(timed_out=True),
+                                defer_dock_review=bool(cmd.get('stationary_only') and cmd.get('mobile_reach')),
                                 stopped=lambda:(run/'stop').exists(),on_status=lambda text:emit('status',text=text),
                                 observation_for_arm=observation_for_arm,on_reach=show_reach,reach_hint=cmd.get('_operation_reach_hint'),interactive=True)
                             cfg.update(selected_cfg)
@@ -764,15 +818,19 @@ def main():
                             planned_product=plan['product']
                             if cfg.get('calibration_profile',{}).get('test_only'):
                                 emit('status',text='右臂使用本次测试标定（待实物精度验证）')
-                        except StationaryPathsExhausted:
+                        except CandidateUnavailable as exc:
+                            if task_recognition and cmd.get('mobile_reach') and cmd.get('stationary_only') and isinstance(exc,(StationaryPathsExhausted,DockReviewPending)):
+                                scan_local_misses[selected['id']]=(np.array(center,copy=True),isinstance(exc,DockReviewPending))
                             raise
-                        except (ValueError,PlanningTimeout) as exc:
+                        except PlanningTimeout as exc:
+                            raise DockReviewPending(str(exc)) from exc
+                        except ValueError as exc:
                             raise CandidateUnavailable(str(exc)) from exc
-                        finally:atomic_json(run/'grasp_diagnostics.json',dict(arms=arm_pool.attempts,failures=arm_pool.diagnostics,
+                        finally:diagnostic_json(run/'grasp_diagnostics.json',dict(arms=arm_pool.attempts,failures=arm_pool.diagnostics,
                             reach_precheck=arm_pool.reach_diagnostics,solver_exits=arm_pool.solver_exits))
                         geometry.update(correction)
-                        atomic_json(root/'data/last_geometry.json',{'center':center.tolist(),'up_torso':up.tolist(),**geometry})
-                        atomic_json(run/'grasp_input.json',dict(source_q=q,tcp=tcp.tolist(),
+                        diagnostic_json(root/'data/last_geometry.json',{'center':center.tolist(),'up_torso':up.tolist(),**geometry})
+                        diagnostic_json(run/'grasp_input.json',dict(source_q=q,tcp=tcp.tolist(),
                             center=center.tolist(),product=planned_product,config=cfg,geometry=geometry,request_id=ident))
                         plan['timing_seconds']={'recognition':round(recognition_finished-request_started,3),
                             'depth':round(depth_finished-recognition_finished,3),
@@ -799,10 +857,12 @@ def main():
                         plan['start_mode']='reset_receipt' if requires_reset else 'current_pose'
                         plan['plan_id']=uuid.uuid4().hex;plan['run_id']=run.name
                         plan['instance_id']=selected['id'];plan['request_id']=ident
+                        if cmd.get('early_prepare_token'):plan['parallel_prepare_token']=cmd['early_prepare_token']
+                        if cmd.get('tactile_grip'):plan['tactile_grip']=cmd['tactile_grip']
                         if cmd.get('parallel_prepare_token'):plan['parallel_prepare_token']=cmd['parallel_prepare_token']
                         filename='plan_'+plan['plan_id']+'.json'
                         atomic_json(run/filename,plan)
-                        atomic_json(root/'data/last_plan.json',plan)
+                        diagnostic_json(root/'data/last_plan.json',plan)
                         points=np.array([segment['tcp_goal'] for segment in plan['segments']])
                         if 'physical_tcp' in plan:
                             points=np.array([planner.pose(segment['waypoints'][-1],plan['physical_tcp'])[0] for segment in plan['segments']])
@@ -819,6 +879,7 @@ def main():
                              target_offset_torso_mm=cfg['target_offset_torso_mm'],
                              target={'instance_id':selected['id'],'product_id':selected['product']['id'],'name':selected['name']},
                              estimated_dimensions_mm=([selected['product'][k]*1000 for k in ('diameter_m','height_m','depth_m')] if temporary else None),
+                             grasp_roll_deg=plan.get('grasp_roll_deg'),grasp_pitch_deg=plan.get('grasp_pitch_deg'),
                              orientation_mode=plan['orientation_mode'],orientation_deviation=plan['max_grasp_orientation_deviation_deg'],
                              approach_yaw_deg=plan['approach_yaw_deg'],
                              approach_pitch_deg=plan.get('approach_pitch_deg',0.),
@@ -835,6 +896,13 @@ def main():
                              checked=plan['checked_states'],
                              blockers=execution_blockers(cfg)+([] if not requires_reset or plan['prepare_token'] else ['复位尚未成功，请先复位并准备']))
                     else:raise ValueError('未知操作')
+                except (DockReviewPending,StationaryPathsExhausted,HeightOutsideReach) as exc:
+                    plan=None
+                    reason=str(exc)
+                    if not reason.startswith('需要调整底盘'):reason='需要调整底盘：'+reason
+                    diagnostic_json(run/'grasp_decision.json',dict(request_id=ident,outcome='needs_reposition',reason=reason))
+                    emit('needs_reposition',request_id=ident,text=reason,candidate_unavailable=True,
+                         dock_eligible=not isinstance(exc,HeightOutsideReach))
                 except RepositionRequired as exc:
                     # 交接故障只结束本次请求，不能沿外层 finally 关闭相机和视觉工作器。
                     plan=None
@@ -847,10 +915,11 @@ def main():
                         traceback.print_exc(file=sys.stderr)
                         emit('error',request_id=ident,text='移位交接失败：'+str(handoff_error),candidate_unavailable=False)
                 except Exception as exc:
-                    atomic_json(run/'last_error.json',{'action':cmd.get('action'),'request_id':ident,'reason':str(exc),'time':time.time()})
+                    diagnostic_json(run/'last_error.json',{'action':cmd.get('action'),'request_id':ident,'reason':str(exc),'time':time.time()})
                     plan=None;emit('error',request_id=ident,text=str(exc),
                                    candidate_unavailable=isinstance(exc,CandidateUnavailable),
-                                   dock_eligible=isinstance(exc,StationaryPathsExhausted))
+                                   dock_eligible=isinstance(exc,StationaryPathsExhausted) or
+                                                 (isinstance(exc,CandidateUnavailable) and getattr(exc,'dock_eligible',False)))
         except Exception as exc:emit('fatal',text=str(exc))
         finally:
             if 'arm_pool' in locals():arm_pool.close()

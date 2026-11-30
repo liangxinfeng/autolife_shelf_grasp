@@ -193,7 +193,11 @@ class Window(DemoNavigation,Q.QWidget):
         self.setWindowTitle('云蝶 · 抓取与任务流程')
         available=Q.QApplication.primaryScreen().availableGeometry()
         self.resize(min(1480,available.width()-40),min(900,available.height()-60))
-        shell=Q.QVBoxLayout(self);self.module_tabs=Q.QTabWidget();shell.addWidget(self.module_tabs)
+        shell=Q.QVBoxLayout(self);self.module_tabs=Q.QTabWidget()
+        self.page_scroll=Q.QScrollArea()
+        self.page_scroll.setFrameShape(Q.QFrame.NoFrame)
+        self.page_scroll.setWidgetResizable(True)
+        self.page_scroll.setWidget(self.module_tabs);shell.addWidget(self.page_scroll,1)
         self.grasp_page=Q.QWidget();self.module_tabs.addTab(self.grasp_page,'抓取与任务流程')
         outer=Q.QVBoxLayout(self.grasp_page);outer.setContentsMargins(18,14,18,14);outer.setSpacing(12)
         header=Q.QHBoxLayout();title=Q.QLabel('云蝶  /  物品抓取');title.setObjectName('title');header.addWidget(title);header.addStretch()
@@ -224,8 +228,7 @@ class Window(DemoNavigation,Q.QWidget):
         self.chassis_button=Q.QPushButton('底盘调整');self.chassis_button.clicked.connect(self.adjust_chassis);line.addWidget(self.chassis_button)
         panel=Q.QFrame();panel.setObjectName('panel');right=Q.QVBoxLayout(panel);right.setContentsMargins(14,14,14,14)
         self.object_scroll=Q.QScrollArea();self.object_scroll.setWidgetResizable(True)
-        self.object_scroll.setHorizontalScrollBarPolicy(C.Qt.ScrollBarAlwaysOff)
-        self.object_scroll.setMinimumWidth(300);self.object_scroll.setMaximumWidth(360)
+        self.object_scroll.setHorizontalScrollBarPolicy(C.Qt.ScrollBarAsNeeded)
         self.object_scroll.setWidget(panel);content.addWidget(self.object_scroll,1)
         # Keep execution controls outside both scrolling columns. Their enable
         # policy and confirmation callbacks remain unchanged.
@@ -250,6 +253,17 @@ class Window(DemoNavigation,Q.QWidget):
             value=checked_margin(json.loads(settings_path.read_text('utf-8'))['tightening_mm']) if settings_path.exists() else 5.
         except (ValueError,KeyError,OSError):value=5.
         self.grip_margin.setValue(value);self.grip_margin.valueChanged.connect(self.grip_setting_changed);grip_row.addWidget(self.grip_margin)
+        from .tactile_settings_ui import TactileSettings
+        self.prepare_on_plan=Q.QCheckBox('手动规划时提前使能并张开选中夹爪')
+        self.prepare_on_plan.setToolTip('自动执行和任务编排默认并行准备；手动模式可勾选此项，仍需确认才运行机械臂路径。')
+        right.addWidget(self.prepare_on_plan)
+        self.clear_payload=Q.QPushButton('物品已取走，标记为空爪')
+        self.clear_payload.clicked.connect(self.mark_empty_gripper)
+        right.addWidget(self.clear_payload)
+        self.prepare_on_plan.toggled.connect(lambda enabled:self.cancel_early_prepare() if not enabled else None)
+        self.prepare_on_plan.toggled.connect(lambda _:self.controls())
+        self.tactile=TactileSettings(self)
+        right.addWidget(self.tactile)
         speed_row=Q.QHBoxLayout();right.addLayout(speed_row);speed_row.addWidget(Q.QLabel('抓取 / 放置速度'))
         self.grasp_speed=Q.QSlider(C.Qt.Horizontal);self.grasp_speed.setRange(20,100);self.grasp_speed.setSingleStep(5)
         self.grasp_speed.setToolTip('抓取和原厂腰臂放置共用速度比例；100%沿用配置上限。放置接近桌面时仍局部限速。不改变复位、夹爪及示教动作。修改后请重新规划。')
@@ -279,8 +293,8 @@ class Window(DemoNavigation,Q.QWidget):
         from .auto_grasp import AutoExecutionGate
         self.auto_grasp_gate=AutoExecutionGate()
         self.auto_grasp=Q.QCheckBox('自动执行抓取');actions.addWidget(self.auto_grasp)
-        self.auto_grasp.setToolTip('默认关闭。勾选后，新发起的抓取规划通过检查即执行，不再逐次确认；适用于单次抓取及任务流程。请先清空运动范围。取消勾选只取消尚未启动的自动抓取，已启动请用停止运动。')
-        self.auto_grasp.toggled.connect(lambda _:self.auto_grasp_gate.revoke())
+        self.auto_grasp.setToolTip('默认关闭。勾选后，规划期间将使能并准备选中夹爪，规划通过即执行，不再逐次确认；适用于单次抓取及任务流程。请先清空运动范围。取消勾选只取消尚未启动的自动抓取，已启动请用停止运动。')
+        self.auto_grasp.toggled.connect(lambda enabled:(self.auto_grasp_gate.revoke(),self.cancel_early_prepare() if not enabled else None))
         self.execute=Q.QPushButton('确认抓取');self.execute.setObjectName('primary');self.execute.setEnabled(False)
         self.execute.setToolTip('先选择物品并完成规划预览；路径通过检查后可确认抓取。')
         self.execute.clicked.connect(self.start_execution);actions.addWidget(self.execute,1)
@@ -290,12 +304,16 @@ class Window(DemoNavigation,Q.QWidget):
         actions.addWidget(self.mobile_reach_enabled)
         self.operation_chain=Q.QComboBox();self.operation_chain.setMinimumWidth(135)
         self.operation_chain.addItem('自动：上次到达的停靠链','')
-        self.operation_chain.setToolTip('任务自动关联上一次成功到达的停靠链；单独抓放可在这里选择。普通航点不会猜测关联链。')
+        self.operation_chain.setToolTip('抓取优先使用所选或上次到达的停靠链。当前地图只有一条链时可自动选用。原地规划超时自动选点；任务和自动抓取继续导航，手动预览显示建议。')
         actions.addWidget(self.operation_chain)
         self.operation_chain.currentIndexChanged.connect(lambda _:self.invalidate_plan())
         self.mobile_reach_enabled.toggled.connect(lambda _:self.invalidate_plan())
         self.place.setToolTip('本窗口完成抓取后，识别当前桌面并自动放置；不需要演示导航。请先停稳并确认仍夹着物品。')
         self.stop=Q.QPushButton('停止运动');self.stop.setObjectName('stop');self.stop.clicked.connect(self.stop_motion);actions.addWidget(self.stop)
+        # Reserve the vertical scrollbar even before the first layout pass.
+        panel.ensurePolished()
+        bar=self.object_scroll.style().pixelMetric(Q.QStyle.PM_ScrollBarExtent,None,self.object_scroll)
+        self.object_scroll.setMinimumWidth(panel.minimumSizeHint().width()+bar+2*self.object_scroll.frameWidth())
         self.status=Q.QLabel('加载模型中…');self.status.setWordWrap(True);self.status.setStyleSheet('font-size:13px')
         self.status.setMaximumHeight(64);outer.addWidget(self.status)
         self.footer=Q.QLabel(self);self.footer.hide()
@@ -305,7 +323,7 @@ class Window(DemoNavigation,Q.QWidget):
         (self.run/'heartbeat').touch()
         self.navigation=NavigationPanel(self,start=start_worker)
         self.navigation_scroll=Q.QScrollArea();self.navigation_scroll.setWidgetResizable(True)
-        self.navigation_scroll.setHorizontalScrollBarPolicy(C.Qt.ScrollBarAlwaysOff)
+        self.navigation_scroll.setHorizontalScrollBarPolicy(C.Qt.ScrollBarAsNeeded)
         self.navigation_scroll.setMinimumWidth(245);self.navigation_scroll.setMaximumWidth(290)
         self.navigation_scroll.setWidget(self.navigation)
         left.removeWidget(self.video);view_row=Q.QHBoxLayout();view_row.addWidget(self.video,1);view_row.addWidget(self.navigation_scroll)
@@ -320,6 +338,7 @@ class Window(DemoNavigation,Q.QWidget):
         self.automatic=AutomaticTaskPage(self);self.module_tabs.addTab(self.automatic,'自动任务')
         self.capability_note=Q.QLabel('视觉模型加载中；预录制动作和航点导航不依赖 CUDA。')
         self.capability_note.setWordWrap(True);shell.addWidget(self.capability_note)
+        self.fit_current_page()
         self.module_tabs.currentChanged.connect(self.change_module)
         self.flow_button.clicked.connect(self.edit_flow)
         self.global_stop=Q.QPushButton('停止全部任务 / 动作');self.global_stop.setObjectName('stop')
@@ -344,6 +363,13 @@ class Window(DemoNavigation,Q.QWidget):
         try:FlowDialog(self).exec_()
         except Exception as exc:Q.QMessageBox.warning(self,'任务库不可用',str(exc))
 
+    def fit_current_page(self):
+        for i in range(self.module_tabs.count()):
+            page=self.module_tabs.widget(i)
+            size=Q.QSizePolicy.Preferred if i==self.module_tabs.currentIndex() else Q.QSizePolicy.Ignored
+            page.setSizePolicy(size,size)
+        self.module_tabs.updateGeometry()
+
     def change_module(self,index):
         try:
             if self.automatic.active or self.busy or self.motion or self.demo_active or self.placement_active or self.workflow.pending or self.navigation.inflight:
@@ -359,6 +385,7 @@ class Window(DemoNavigation,Q.QWidget):
                 self.pose_workspace.end_preview();self.pose_workspace.cancel_ik()
             self.global_stop.setVisible(self.module_tabs.widget(index) is not self.pose_workspace)
             self._module_index=index
+            self.fit_current_page()
         except Exception as exc:
             self.module_tabs.blockSignals(True);self.module_tabs.setCurrentIndex(self._module_index);self.module_tabs.blockSignals(False)
             Q.QMessageBox.warning(self,'暂不能切换',str(exc))
@@ -385,6 +412,17 @@ class Window(DemoNavigation,Q.QWidget):
     def target_offsets_changed(self):
         self.invalidate_plan();self.path_revision=None;self.video.path=[];self.video.update()
         self.status.setText('夹取中心补偿已保存，请重新规划；持物后的放置沿用抓取时的补偿。')
+
+    def mark_empty_gripper(self):
+        from .task_pause import archive_held
+        if not self.clear_payload.isEnabled():return
+        if not (self.run/'held_object.json').is_file():return
+        archive_held(self.run)
+        self.invalidate_plan();self.controls()
+        if self.prepare_on_plan.isChecked() and self.selected_id() is not None and self.grasp_page_allowed():
+            self.send('plan',id=self.selected_id())
+            return
+        self.status.setText('已记录手动取走物品，下次规划可提前张开选中的空爪。')
 
     def grip_setting_changed(self,value):
         from .core import atomic_json
@@ -449,6 +487,15 @@ class Window(DemoNavigation,Q.QWidget):
         self.mode.setEnabled(idle);self.manage.setEnabled(idle)
         self.semantic.setEnabled(idle);self.semantic_apply.setEnabled(idle)
         self.grip_margin.setEnabled(idle)
+        self.tactile.setEnabled(idle)
+        self.prepare_on_plan.setEnabled(idle)
+        from .held_receipt import has_held
+        held=has_held(self.run)
+        self.clear_payload.setVisible(held)
+        combine=self.prepare_on_plan.isChecked() and self.selected_id() is not None and self.grasp_page_allowed()
+        self.plan.setText('保留持物并规划' if held and combine else '规划预览')
+        self.clear_payload.setText('物品已手动取走，提前开爪并规划' if combine else '物品已取走，标记为空爪')
+        self.clear_payload.setEnabled(idle and not getattr(getattr(self,'workflow',None),'active',False) and not (hasattr(self,'studio') and self.studio.moving()))
         self.grasp_speed.setEnabled(idle)
         self.target_offsets.setEnabled(idle)
         if self.catalog_dialog:
@@ -464,7 +511,12 @@ class Window(DemoNavigation,Q.QWidget):
             # 真机入口取决于有效计划，不取决于手眼标定文件名是否非空。
             # URDF模式及未录入物品与已录入商品使用同一确认链路。
             pending=self.pending_plan or {}
-            self.execute.setEnabled(idle and not self.cancel_pending and bool(pending.get('plan_id'))
+            prep=getattr(self,'parallel_prepare',None)
+            prepared_here=(bool(getattr(prep,'side',None)) and not getattr(prep,'cancelled',False)
+                and self.last_worker_request[1].get('early_prepare_token')==prep.token and not self.busy
+                and self.motion is None and not self.navigation.inflight and not self.mobile_reach.active
+                and not self.studio.moving() and self.grasp_page_allowed())
+            self.execute.setEnabled((idle or prepared_here) and not self.cancel_pending and bool(pending.get('plan_id'))
                 and pending.get('target',{}).get('instance_id')==self.selected_id()
                 and not self.blockers and not pending.get('blockers'))
         if self.demo.isChecked():
@@ -476,7 +528,12 @@ class Window(DemoNavigation,Q.QWidget):
     def send(self,action,**values):
         if action in ('plan','standalone_place','demo_place'):
             values['mobile_reach']=self.mobile_reach_enabled.isChecked()
-            values['operation_chain_name']=self.operation_chain.currentData() or getattr(self.navigation,'last_chain','')
+            chain=self.operation_chain.currentData() or getattr(self.navigation,'last_chain','')
+            if action=='plan':
+                from .operation_docking import grasp_chain
+                chain=grasp_chain(self.operation_chain.currentData(),getattr(self.navigation,'last_chain',''),
+                    getattr(self.navigation,'data',{}).get('parking_chains',{}))
+            values['operation_chain_name']=chain
         if hasattr(self,'studio') and self.studio.visual.busy:
             self.status.setText('正在记录/计算物体参照，请完成或停止后再操作视觉抓取');return
         if not self.ready:
@@ -499,11 +556,21 @@ class Window(DemoNavigation,Q.QWidget):
         if action not in ('point_prepare','segment_point'):self._point_pick=False
         if action=='point_prepare':self._point_pick=True;self.picking_rim=False
         preparation=getattr(self,'parallel_prepare',None)
+        values.pop('early_prepare_token',None)
+        retiring=preparation if action=='plan' and getattr(preparation,'side',None) else None
+        if retiring:
+            preparation.cancel_early()
+            preparation=None
         if action=='auto_prepare' or (getattr(self.workflow,'active',False) and action in ('prepare','plan')):
             values['wait_for_feedback']=True
         if preparation is not None and action in ('plan','standalone_place'):
             values['parallel_prepare_token']=preparation.token
         if action=='plan':
+            try:
+                tactile=self.tactile.selected()
+                if tactile:values['tactile_grip']=tactile
+                else:values.pop('tactile_grip',None)
+            except ValueError as exc:self.status.setText(str(exc));return
             values['grip_tightening_mm']=self.grip_margin.value()
             values['grasp_speed_percent']=self.grasp_speed.value()
             try:values['target_offsets_by_arm_torso_mm']=self.target_offsets.profiles()
@@ -513,6 +580,11 @@ class Window(DemoNavigation,Q.QWidget):
             chosen=next((v for v in self.items if v['id']==values.get('id')),None)
             self.expected_target=({'instance_id':chosen['id'],'product_id':chosen.get('product_id')}
                                   if chosen else None)
+        if (action=='plan' and preparation is None and (self.automatic_grasp_enabled() or self.prepare_on_plan.isChecked())
+                and not self.blockers and not self.navigation.inflight and not self.studio.moving()
+                and (self.workflow.active or self.grasp_page_allowed())
+                and not self.demo.isChecked() and not self.demo_active):
+            values['early_prepare_token']=uuid.uuid4().hex
         self.last_worker_request=(action,dict(values))
         self.request+=1;self.busy=True;self.cancel_pending=False;self.execute.setEnabled(False);self.video.path=[]
         self.workflow.note_worker_request(self.request)
@@ -520,6 +592,9 @@ class Window(DemoNavigation,Q.QWidget):
         if action=='plan':
             self.auto_grasp_gate.arm(self.request,self.grasp_context(),
                 self.automatic_grasp_enabled() and not self.demo.isChecked() and not self.demo_active)
+        if action=='plan' and values.get('early_prepare_token') and preparation is None:
+            from .parallel_prepare_ui import prepare_manual
+            prepare_manual(self,values['early_prepare_token'],retiring)
         self.process.write((json.dumps({'action':action,'request_id':self.request,**values},ensure_ascii=False)+'\n').encode())
         self.status.setText({'point_prepare':'正在获取点选画面…','segment_point':'正在分割所点物体并生成建议名称…','scan':'正在识别物品…','scan_task':'正在按任务物品识别并分割…','set_prompt':'按文字定位并分割物品…','plan':'正在定位和规划…','enroll':'保存商品样本…','prepare':'检查保存的全身复位姿态与路径…','remove_product':'正在删除商品…'}.get(action,'处理中…'))
         self.controls()
@@ -570,9 +645,31 @@ class Window(DemoNavigation,Q.QWidget):
             if kind=='error':self.status.setText(data['text'])
             elif kind=='cleanup_save':self.status.setText('已保存垃圾样本：'+data['name'])
             self.controls();return
-        if kind=='base_reposition':self.mobile_reach.offer(data);return
+        if kind=='prepare_selected_arm':
+            prep=getattr(self,'parallel_prepare',None)
+            if prep and prep.token==data.get('token') and not getattr(prep,'cancelled',False):
+                prep.select_arm(data['arm'])
+            elif getattr(self,'queued_prepare_token',None)==data.get('token') and data.get('arm') in ('left','right'):
+                self.queued_prepare_side=data['arm']
+            return
+        if kind=='base_reposition':
+            self.queued_prepare_token=None
+            early=getattr(self,'parallel_prepare',None)
+            if early and getattr(early,'side',None):
+                request=self.request
+                early.cancel_early(lambda:self.mobile_reach.offer(data) if request==self.request and not self.cancel_pending else None)
+            else:self.mobile_reach.offer(data)
+            return
+        if kind=='needs_reposition':
+            self.mobile_reach.worker_event(data)
+            self.busy=False;self.path_revision=None;self.invalidate_plan()
+            self.demo_active=False;self.placement_active=False;self.demo_phase=None
+            self.status.setText(data['text']);self.controls()
+            self.workflow.worker_event(data)
+            return
         self.mobile_reach.worker_event(data)
         if kind=='status':self.status.setText(data['text']);return
+        if kind=='vision_unavailable':self.vision_retry_sent=False
         if kind in ('error','fatal','vision_unavailable') and self.workflow.active:
             from .task_capabilities import worker_required_now
             if not worker_required_now(self):
@@ -590,6 +687,7 @@ class Window(DemoNavigation,Q.QWidget):
         if 'semantic_prompt_resolved' in data:
             self.semantic.setToolTip('实际识别描述：'+data['semantic_prompt_resolved']+'\n支持名称、颜色和揉皱/压扁等形态；纸巾与纸巾盒分别识别。品牌由商品库匹配。')
         if kind=='ready':
+            self.vision_retry_sent=False
             self.ready=True;self.vision_error='';self.capability_note.setText('视觉已就绪 · 支持识别抓取、预录制动作与航点导航');self.blockers=data['blockers'];self.status.setText('识别已就绪，可直接识别，或输入物品描述。')
             self.execute.setToolTip('；'.join(self.blockers))
             if data.get('calibration'):self.capability_note.setText('视觉已就绪 · '+data['calibration'])
@@ -669,10 +767,17 @@ class Window(DemoNavigation,Q.QWidget):
                 if self.workflow.active:self.workflow.fail('规划目标校验失败，请重新识别')
                 self.controls();return
             self.pending_plan=data
+            prep=getattr(self,'parallel_prepare',None)
+            if prep and getattr(prep,'side',None)=='pending' and not data.get('blockers'):
+                prep.select_arm(data.get('arm'))
             self.overlay_revision=data.get('request_id',self.request);self.path_revision=self.overlay_revision
             self.frozen=True;self.video.pix=G.QPixmap(str(self.run/'scene.jpg'));self.video.shape=data['shape'];self.video.boxes=[];self.video.path=data['pixels']
             mode=(f'低物体俯角 {data.get("approach_pitch_deg",0):.0f}° 夹取' if data.get('orientation_mode')=='pitched' else
                   '柔性夹取' if data.get('orientation_mode')=='flexible' else '水平夹取')
+            if data.get('grasp_roll_deg') is not None and data.get('grasp_pitch_deg') is not None:
+                roll=round(data['grasp_roll_deg'],1) or 0.
+                pitch=round(data['grasp_pitch_deg'],1) or 0.
+                mode=f'抓点横滚 {roll:.1f}° · 俯角 {pitch:.1f}°'
             retreat=data.get('withdraw_yaw_deg',0.)
             retreat_text=f' · 收回转向 {retreat:+.0f}°' if retreat else ''
             if data.get('withdraw_orientation_mode')=='adaptive':retreat_text=' · 自然收回'
@@ -687,8 +792,8 @@ class Window(DemoNavigation,Q.QWidget):
             if data.get('grasp_contact_mode')=='front_local':
                 self.status.setText(self.status.text()+' · 前端局部夹取（非物体中心）')
             if data.get('partial_view'):
-                note=('瓶底已观测，可继续放置' if data.get('placement_bottom_observed') else '底部未确认，暂不能自动放置')
-                self.status.setText(self.status.text()+' · 按可见瓶身夹取（'+note+'）')
+                note=('底部已观测，可继续放置' if data.get('placement_bottom_observed') else '底部未确认，暂不能自动放置')
+                self.status.setText(self.status.text()+' · 按物体可见部位夹取（'+note+'）')
             if data.get('estimated_dimensions_mm'):
                 w,h,d=data['estimated_dimensions_mm']
                 self.status.setText(self.status.text()+f'\n估计宽×高×厚：{w:.0f}×{h:.0f}×{d:.0f} mm（未保存商品库）')
@@ -697,10 +802,12 @@ class Window(DemoNavigation,Q.QWidget):
             self.blockers=data['blockers'];self.execute.setToolTip('；'.join(self.blockers))
             if data.get('calibration'):self.capability_note.setText('视觉已就绪 · '+data['calibration'])
             self.execute.setText('确认抓取 · '+target['name'])
+            if self.blockers:self.cancel_early_prepare()
             if self.blockers:self.status.setText(target['name']+'路径已预览；'+'；'.join(self.blockers))
             self.footer.setText('仅预览 · '+('；'.join(self.blockers[1:3]) if self.blockers else '请确认操作空间清空'))
             if self.demo_active and self.demo_phase=='grasp_plan':self.demo_plan_ready(data)
         elif kind in ('error','fatal'):
+            self.cancel_early_prepare()
             self.path_revision=None
             self.demo_active=False;self.placement_active=False;self.demo_phase=None
             self.invalidate_plan();self.status.setText(data['text'])
@@ -745,7 +852,13 @@ class Window(DemoNavigation,Q.QWidget):
         if self.workflow.active and self.workflow.phase=='confirm' and not self.pending_plan:
             self.workflow.fail(self.status.text())
 
+    def cancel_early_prepare(self):
+        self.queued_prepare_token=None
+        prep=getattr(self,'parallel_prepare',None)
+        if prep and getattr(prep,'side',None):prep.cancel_early()
+
     def invalidate_plan(self):
+        self.cancel_early_prepare()
         if hasattr(self,'mobile_reach') and not self.mobile_reach.active:
             self.mobile_reach.pending=None
             if hasattr(self,'navigation'):self.navigation.map.operation_target=None
@@ -847,7 +960,7 @@ class Window(DemoNavigation,Q.QWidget):
         from .target_offsets import description
         notice+='本次'+('左手' if data.get('arm','left')=='left' else '右手')+'位置补偿：'+description(data.get('target_offset_torso_mm',data.get('config',{}).get('target_offset_torso_mm',[0,0,0])))+'。\n'
         if not data.get('requires_reset',True):notice+='从当前姿态开始，所选夹爪先张开；不执行全身复位。\n'
-        if not automatic and Q.QMessageBox.question(self,'确认抓取：'+data['target']['name'],notice+'使用当前配置的相机/夹爪几何及左右手补偿；URDF为名义安装关系。\n抓取段不检查桌面、货架及邻物，请确认预览路径空旷。\n闭爪稳定后自动抬起并收回；尚无夹稳检测。\n人员离开运动范围并准备实体急停，开始？',defaultButton=Q.QMessageBox.No)!=Q.QMessageBox.Yes:return
+        if not automatic and Q.QMessageBox.question(self,'确认抓取：'+data['target']['name'],notice+'使用当前配置的相机/夹爪几何及左右手补偿；URDF为名义安装关系。\n抓取段不检查桌面、货架及邻物，请确认预览路径空旷。\n闭爪完成后抬起并收回；启用触觉时，双指达标或夹爪已闭合到端点都会收回。\n人员离开运动范围并准备实体急停，开始？',defaultButton=Q.QMessageBox.No)!=Q.QMessageBox.Yes:return
         if self.motion or self.cancel_pending or self.busy or self.pending_plan is not data or data['target']['instance_id']!=self.selected_id():return
         self.auto_grasp_gate.revoke()
         if self.workflow.active:self.workflow.phase='grasp'
@@ -869,6 +982,13 @@ class Window(DemoNavigation,Q.QWidget):
             path=self.run/filename
             extra=['--expected-plan-id',data['plan_id'],'--expected-product-id',data['target']['product_id']]
         parallel=getattr(self,'parallel_prepare',None)
+        if getattr(parallel,'cancelled',False):
+            request=self.request;pending=self.pending_plan
+            def retry():
+                if self.request==request and self.pending_plan is pending and not self.cancel_pending and not (self.run/'stop').exists():
+                    self.launch_motion(filename,preparing,placement,operator_confirmed_empty_grippers)
+            parallel.cancel_early(retry)
+            return
         self.workflow.mark_dispatch('prepare' if preparing else self.workflow.phase)
         self.motion_execution_id=uuid.uuid4().hex
         if parallel is not None and not preparing:
@@ -963,11 +1083,13 @@ class Window(DemoNavigation,Q.QWidget):
         if self.workflow.pending:
             if (self.workflow.phase=='place' and
                     result.get('plan_id')==self.demo_context.get('placement_plan_id')):
+                self.workflow.cursor.metadata['pick_empty']=True
                 self.workflow.advance()
             return
         self.status.setText('放置完成：已退离并恢复双臂，保持腰腿、头部和夹爪。' if result.get('placement_completion')=='withdraw_then_arms_reset' else '放置完成：已退出物品并保持当前位置，不自动复位。');self.controls()
 
     def stop_motion(self,checked=False,*,reason=None,source='operator'):
+        self.queued_prepare_token=None
         reason=reason or '用户请求停止'
         workflow=getattr(self,'workflow',None)
         if (workflow and workflow.active and source not in ('operator','window_close','workflow_wait')):
@@ -1046,12 +1168,25 @@ class Window(DemoNavigation,Q.QWidget):
             if stamp!=self.preview_stamp:
                 self.video.pix=G.QPixmap(str(path));self.preview_stamp=stamp;self.video.update()
 
+    def retry_vision_backend(self):
+        proc=self.process
+        if not proc or time.monotonic()<getattr(self,'vision_retry_after',0):return
+        if proc.state()==C.QProcess.NotRunning:
+            self.vision_retry_after=time.monotonic()+5.
+            self.vision_retry_sent=False
+            proc.start()
+        elif proc.state()==C.QProcess.Running and self.vision_error and not getattr(self,'vision_retry_sent',False):
+            self.vision_retry_after=time.monotonic()+5.
+            self.vision_retry_sent=proc.write(b'{"action":"retry_vision"}\n')>=0
+
     def finished(self,*_):
         from .task_capabilities import worker_required_now
         required=worker_required_now(self) or self.mobile_reach.active
         if hasattr(self,'studio'):self.studio.visual.fail('视觉后台已退出，纠偏未执行')
-        if required:
-            self.stop_motion(reason='识别后台已退出',source='worker_exit')
+        flow=self.workflow
+        if flow.active and flow.cursor.effect=='none' and flow.phase in ('scan','plan','place') and not self.motion:
+            self.placement_active=False;flow.await_service('vision_ready','视觉后台已退出，等待恢复')
+        elif required:self.stop_motion(reason='识别后台已退出',source='worker_exit')
         self.ready=False;self.busy=False
         self.vision_error=self.vision_error or '识别后台已退出，请重新打开程序恢复视觉功能'
         self.capability_note.setText('预录制动作和航点导航可用；视觉不可用：'+self.vision_error)
