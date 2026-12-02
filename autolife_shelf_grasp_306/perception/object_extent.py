@@ -53,7 +53,7 @@ def footprint_vertices(points,up,center):
 def bbox(product,*,placement=False):
     axes=np.asarray(product['bbox_axes_torso'],float);extent=np.asarray(product['bbox_extents_m'],float)
     if (axes.shape!=(3,3) or extent.shape!=(3,) or not np.isfinite(axes).all() or
-        not np.isfinite(extent).all() or np.any(extent<=0) or (not placement and np.any(extent>.45)) or
+        not np.isfinite(extent).all() or np.any(extent<=0) or
         not np.allclose(axes.T@axes,np.eye(3),atol=1e-5)):
         raise ValueError('物体方向包络数据无效')
     return axes,extent
@@ -83,25 +83,3 @@ def coarse_yaws(yaws,preferred=()):
         if all(abs((yaw-kept+180.)%360.-180.)>=1. for kept in result):
             result.append(yaw)
     return result
-
-
-def directional_yaws(product,cfg):
-    """Prefer forward; cheaply skip jaws that cannot fit, before running IK."""
-    axes,extent=bbox(product);base=float(cfg['approach_yaw_deg'])
-    # The long axis is the approach axis when jaws close across the short side.
-    up=np.asarray(cfg['up_torso'],float);long_axis=axes[:,1]
-    # Invert horizontal_basis's projection, including torso -Z-up frames.
-    raw=long_axis-up*(long_axis[2]/up[2]) if abs(up[2])>1e-6 else long_axis
-    ideal=np.rad2deg(np.arctan2(raw[1],raw[0]))
-    ideal=(ideal-base+90)%180-90
-    # Keep a usable forward grasp first, then align along the measured long
-    # axis. Its narrow jaw projection can be missed by several grid headings.
-    grid=sorted(range(-90,91,5),key=lambda yaw:(abs(yaw),yaw))
-    offsets=dict.fromkeys([0.,float(ideal),*map(float,grid)])
-    for offset in offsets:
-        _,side,_=horizontal_basis(cfg['up_torso'],np.deg2rad(base+offset))
-        # 包络已含4mm测量余量；预张开额外10mm由执行器按最大开口截取，
-        # 不能再作为物品尺寸的硬门槛。
-        # horizontal_basis 返回单位闭合轴；当前物体的包络已在本轮入口验证。
-        width=projected_width(product,side) if product.get('grasp_outline_measured') else float(np.abs(side@axes)@extent)
-        if width<=cfg['gripper_max_width_m']:yield offset

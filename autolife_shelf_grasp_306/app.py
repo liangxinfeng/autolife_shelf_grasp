@@ -87,9 +87,9 @@ class ProductEditor(Q.QDialog):
         self.shape=Q.QComboBox()
         for label,value in [('圆柱 / 瓶罐','cylinder'),('非圆柱实体 / 模型','solid'),('袋子 / 夹袋口','bag_edge')]:self.shape.addItem(label,value)
         self.category=category # legacy metadata only; both modes share all SKUs
-        self.width=Q.QDoubleSpinBox();self.width.setRange(15,350)
+        self.width=Q.QDoubleSpinBox();self.width.setRange(.1,float('inf'))
         self.height=Q.QDoubleSpinBox();self.height.setRange(40,400)
-        self.depth=Q.QDoubleSpinBox();self.depth.setRange(1,150)
+        self.depth=Q.QDoubleSpinBox();self.depth.setRange(.1,float('inf'))
         self.width.valueChanged.connect(lambda value:self.depth.setValue(value) if self.shape.currentData()=='cylinder' else None)
         for spin in (self.width,self.height,self.depth):spin.setSuffix(' mm');spin.setDecimals(1)
         self.width_label=Q.QLabel();self.depth_label=Q.QLabel()
@@ -107,10 +107,10 @@ class ProductEditor(Q.QDialog):
         buttons.accepted.connect(self.accept);buttons.rejected.connect(self.reject);form.addRow(buttons)
 
     def fields(self):
-        kind=self.shape.currentData();self.width.setMaximum(350 if kind=='bag_edge' else 90)
-        self.width_label.setText('袋体整体宽度' if kind=='bag_edge' else '夹取宽度 / 直径（左右）')
+        kind=self.shape.currentData()
+        self.width_label.setText('袋体整体宽度' if kind=='bag_edge' else '物体宽度 / 直径（左右）')
         self.depth_label.setText('袋口局部厚度' if kind=='bag_edge' else '可见面至背面厚度')
-        self.depth.setEnabled(kind!='cylinder');self.depth.setRange(1 if kind=='bag_edge' else 5,20 if kind=='bag_edge' else 150)
+        self.depth.setEnabled(kind!='cylinder')
         if kind=='cylinder':self.depth.setValue(self.width.value())
 
     def load(self,p):
@@ -203,15 +203,13 @@ class Window(DemoNavigation,Q.QWidget):
         header=Q.QHBoxLayout();title=Q.QLabel('云蝶  /  物品抓取');title.setObjectName('title');header.addWidget(title);header.addStretch()
         self.mode=Q.QComboBox();self.mode.addItem('仅饮料','beverages');self.mode.addItem('通用物品','all');self.mode.setCurrentIndex(1)
         self.mode.currentIndexChanged.connect(self.change_mode);header.addWidget(self.mode)
-        self.demo=Q.QCheckBox('演示模式');header.addWidget(self.demo)
         self.proximity_voice=Q.QCheckBox('避障提示语音');header.addWidget(self.proximity_voice)
         self.proximity_voice.setToolTip('仅控制“前方有人或障碍物”语音；不影响前往、到达播报和实际避障。')
         from .voice_settings import read_proximity_voice
         self.proximity_voice.setChecked(read_proximity_voice(self.root/'data/voice_settings.json'))
         atomic_json(self.run/'voice_settings.json',{'proximity_voice':self.proximity_voice.isChecked()})
         self.proximity_voice.toggled.connect(self.proximity_voice_changed)
-        self.demo.toggled.connect(lambda _:self.controls())
-        self.demo_settings=Q.QPushButton('演示参数');header.addWidget(self.demo_settings)
+        self.demo_settings=Q.QPushButton('放置参数');header.addWidget(self.demo_settings)
         self.demo_settings.clicked.connect(self.edit_demo_settings)
         self.badge=Q.QLabel(os.environ.get('ROBOT_ID', '机器人')+' · 双臂自动选手');self.badge.setObjectName('muted');header.addWidget(self.badge);outer.addLayout(header)
         flow_row=Q.QHBoxLayout();outer.addLayout(flow_row)
@@ -478,7 +476,7 @@ class Window(DemoNavigation,Q.QWidget):
                     and not self.blockers and not plan.get('blockers'))
         idle=idle and not self.mobile_reach.active and self.mobile_reach.proc is None
         if hasattr(self,'navigation'):idle=idle and not self.navigation.inflight
-        self.demo.setEnabled(idle and self.ready);self.demo_settings.setEnabled(idle and self.ready)
+        self.demo_settings.setEnabled(idle and self.ready)
         self.live_button.setEnabled(idle)
         if hasattr(self,'navigation'):self.navigation.controls(idle)
         self.chassis_button.setEnabled(idle and self.chassis_dialog is None)
@@ -501,13 +499,13 @@ class Window(DemoNavigation,Q.QWidget):
         if self.catalog_dialog:
             for b in self.catalog_dialog.buttons:b.setEnabled(idle and bool(self.catalog_dialog.current()))
         self.prepare.setEnabled(idle)
-        self.place.setVisible(not self.demo.isChecked());self.place.setEnabled(idle and not self.demo.isChecked())
+        self.place.setEnabled(idle)
         chosen=self.selected_id() is not None
         self.enroll.setEnabled(idle and chosen);self.plan.setEnabled(idle and chosen)
         item=next((v for v in self.items if v['id']==self.selected_id()),{})
         self.rim.setVisible(item.get('geometry')=='bag_edge')
         self.rim.setEnabled(idle and self.frozen and item.get('geometry')=='bag_edge')
-        if hasattr(self,'workflow') and not self.workflow.pending and not self.demo.isChecked():
+        if hasattr(self,'workflow') and not self.workflow.pending:
             # 真机入口取决于有效计划，不取决于手眼标定文件名是否非空。
             # URDF模式及未录入物品与已录入商品使用同一确认链路。
             pending=self.pending_plan or {}
@@ -519,8 +517,6 @@ class Window(DemoNavigation,Q.QWidget):
             self.execute.setEnabled((idle or prepared_here) and not self.cancel_pending and bool(pending.get('plan_id'))
                 and pending.get('target',{}).get('instance_id')==self.selected_id()
                 and not self.blockers and not pending.get('blockers'))
-        if self.demo.isChecked():
-            self.execute.setText('确认演示抓取');self.execute.setEnabled(idle)
         self.mobile_reach_enabled.setEnabled(idle)
         self.operation_chain.setEnabled(idle)
         self.mobile_reach.controls()
@@ -533,6 +529,9 @@ class Window(DemoNavigation,Q.QWidget):
                 from .operation_docking import grasp_chain
                 chain=grasp_chain(self.operation_chain.currentData(),getattr(self.navigation,'last_chain',''),
                     getattr(self.navigation,'data',{}).get('parking_chains',{}))
+                workflow=getattr(self,'workflow',None)
+                selected=workflow.selected_table_chain() if workflow and hasattr(workflow,'selected_table_chain') else None
+                if selected is not None:chain=selected
             values['operation_chain_name']=chain
         if hasattr(self,'studio') and self.studio.visual.busy:
             self.status.setText('正在记录/计算物体参照，请完成或停止后再操作视觉抓取');return
@@ -583,7 +582,7 @@ class Window(DemoNavigation,Q.QWidget):
         if (action=='plan' and preparation is None and (self.automatic_grasp_enabled() or self.prepare_on_plan.isChecked())
                 and not self.blockers and not self.navigation.inflight and not self.studio.moving()
                 and (self.workflow.active or self.grasp_page_allowed())
-                and not self.demo.isChecked() and not self.demo_active):
+                and not self.demo_active):
             values['early_prepare_token']=uuid.uuid4().hex
         self.last_worker_request=(action,dict(values))
         self.request+=1;self.busy=True;self.cancel_pending=False;self.execute.setEnabled(False);self.video.path=[]
@@ -591,12 +590,12 @@ class Window(DemoNavigation,Q.QWidget):
         self.overlay_revision=self.request;self.path_revision=None
         if action=='plan':
             self.auto_grasp_gate.arm(self.request,self.grasp_context(),
-                self.automatic_grasp_enabled() and not self.demo.isChecked() and not self.demo_active)
+                self.automatic_grasp_enabled() and not self.demo_active)
         if action=='plan' and values.get('early_prepare_token') and preparation is None:
             from .parallel_prepare_ui import prepare_manual
             prepare_manual(self,values['early_prepare_token'],retiring)
         self.process.write((json.dumps({'action':action,'request_id':self.request,**values},ensure_ascii=False)+'\n').encode())
-        self.status.setText({'point_prepare':'正在获取点选画面…','segment_point':'正在分割所点物体并生成建议名称…','scan':'正在识别物品…','scan_task':'正在按任务物品识别并分割…','set_prompt':'按文字定位并分割物品…','plan':'正在定位和规划…','enroll':'保存商品样本…','prepare':'检查保存的全身复位姿态与路径…','remove_product':'正在删除商品…'}.get(action,'处理中…'))
+        self.status.setText({'set_model':'正在切换识别模型…','point_prepare':'正在获取点选画面…','segment_point':'正在分割所点物体并生成建议名称…','scan':'正在识别物品…','scan_task':'正在按任务物品识别并分割…','set_prompt':'按文字定位并分割物品…','plan':'正在定位和规划…','enroll':'保存商品样本…','prepare':'检查保存的全身复位姿态与路径…','remove_product':'正在删除商品…'}.get(action,'处理中…'))
         self.controls()
 
     def start_grasp_session(self):
@@ -681,6 +680,11 @@ class Window(DemoNavigation,Q.QWidget):
                 self.controls();return
         self.busy=False
         if kind=='error':self._point_pick=False
+        if 'recognition_model' in data or (kind=='error' and getattr(self,'last_worker_request',('',{}))[0]=='set_model'):
+            combo=self.navigation.recognition_model
+            model=data.get('recognition_model',getattr(self,'active_recognition_model','grounded_sam2'))
+            self.active_recognition_model=model
+            combo.blockSignals(True);combo.setCurrentIndex(combo.findData(model));combo.blockSignals(False)
         if 'mode' in data:
             self.mode.blockSignals(True);self.mode.setCurrentIndex(max(0,self.mode.findData(data['mode'])));self.mode.blockSignals(False)
         if 'semantic_prompt' in data:self.semantic.setText(data['semantic_prompt'])
@@ -691,6 +695,10 @@ class Window(DemoNavigation,Q.QWidget):
             self.ready=True;self.vision_error='';self.capability_note.setText('视觉已就绪 · 支持识别抓取、预录制动作与航点导航');self.blockers=data['blockers'];self.status.setText('识别已就绪，可直接识别，或输入物品描述。')
             self.execute.setToolTip('；'.join(self.blockers))
             if data.get('calibration'):self.capability_note.setText('视觉已就绪 · '+data['calibration'])
+        elif kind=='model_changed':
+            self.items=[];self.list.clear();self.live()
+            self.video.boxes=[];self.video.path=[];self.video.update()
+            self.status.setText('识别模型已切换为 '+self.navigation.recognition_model.currentText())
         elif kind=='vision_unavailable':
             self.ready=False;self.vision_error=data['text'];self.invalidate_plan()
             self.status.setText(data['text'])
@@ -745,6 +753,8 @@ class Window(DemoNavigation,Q.QWidget):
                 self.status.setText(f'找到 {len(self.items)} 个候选 · 识别 {data["elapsed_ms"]:.0f} ms')
                 if data.get('semantic_prompt') and data.get('semantic_prompt_resolved'):
                     self.status.setText(self.status.text()+'\n'+data['semantic_prompt_resolved'].rstrip('.'))
+                if data.get('recognition_partial'):
+                    self.status.setText(self.status.text()+' · 部分识别结果不完整，已保留可用项')
                 if data.get('point_selection') and self.items:
                     self.status.setText('已分割所点物体 · '+self.items[0]['name']+'\n建议名称可在“录入”中修改；规划前会重新核对目标。')
             else:self.video.boxes=self.items;self.status.setText(data.get('text','商品库已同步，修改后请重新规划'))
@@ -789,6 +799,12 @@ class Window(DemoNavigation,Q.QWidget):
             test_calibration=bool(data.get('tool_geometry',{}).get('calibration_profile',{}).get('test_only'))
             self.badge.setText(hand+(' · 本机URDF名义坐标' if data.get('tool_geometry',{}).get('method')=='urdf_nominal_tcp' else ' · 测试标定（待验证）' if test_calibration else (' · TCP临时估计' if provisional else ' · 标定TCP')))
             self.status.setText(hand+'抓取 · '+self.status.text())
+            if data.get('target_reference')=='object_center':
+                self.status.setText(self.status.text()+' · 对准物体中心')
+            elif data.get('target_reference')=='visible_surface':
+                self.status.setText(self.status.text()+' · 对准可见面中部')
+            elif data.get('target_reference')=='manual_point':
+                self.status.setText(self.status.text()+' · 使用指定抓点')
             if data.get('grasp_contact_mode')=='front_local':
                 self.status.setText(self.status.text()+' · 前端局部夹取（非物体中心）')
             if data.get('partial_view'):
@@ -842,7 +858,7 @@ class Window(DemoNavigation,Q.QWidget):
             return
         data=self.pending_plan or {}
         if (not self.ready or self.busy or self.motion is not None or self.cancel_pending
-            or self.demo.isChecked() or self.demo_active or self.placement_active
+            or self.demo_active or self.placement_active
             or self.navigation.inflight or self.studio.moving() or not self.grasp_page_allowed()
             or data.get('plan_id')!=plan_id or self.blockers or data.get('blockers')
             or data.get('target',{}).get('instance_id')!=self.selected_id()):return
@@ -917,7 +933,7 @@ class Window(DemoNavigation,Q.QWidget):
             else:self.send('enroll',id=self.selected_id(),**dialog.values())
 
     def start_placement(self):
-        if self.busy or self.motion or self.demo_active or self.placement_active or self.demo.isChecked():return
+        if self.busy or self.motion or self.demo_active or self.placement_active:return
         if self.navigation.inflight:return
         try:
             from .placement_request import held_grasp,new_standalone_request
@@ -942,7 +958,6 @@ class Window(DemoNavigation,Q.QWidget):
         if self.workflow.active:
             self.controls()
             if self.workflow.phase!='confirm' or not self.execute.isEnabled():return
-        if self.demo.isChecked():self.start_navigation_demo();return
         if self.blockers:Q.QMessageBox.information(self,'尚未开放运动','\n'.join(self.blockers));return
         data=self.pending_plan
         if not data or data['target']['instance_id']!=self.selected_id():

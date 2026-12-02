@@ -52,6 +52,17 @@ def remember_pick(cursor,result,run):
                                         plan_id=result['plan_id'],arm=arm)
 
 
+def empty_disposal_trip(cursor):
+    steps=cursor.record['steps'];index=cursor.index
+    if not 0<index<len(steps)-1:return False
+    following=steps[index+1]
+    if (steps[index-1]['kind']!='cleanup' or following['kind']!='dispose'
+            or following.get('pick_source','either') not in ('either','cleanup')):return False
+    result=cursor.metadata.get('cleanup_result',{})
+    return (result.get('step_id')==f'{cursor.task_id}:{cursor.cycle_index}:{index-1}'
+            and 'picked' in result and result['picked'] is None)
+
+
 def select_for_step(flow):
     c=flow.cursor;row=c.step;p=c.metadata.get('disposal_pick',{})
     prior=next((i for i in reversed(range(c.index)) if c.record['steps'][i]['kind'] in ('grasp','cleanup')),None)
@@ -83,6 +94,8 @@ def dispatch(flow):
         if state is None:
             c.warn(note);o.status.setText('自动丢垃圾已跳过：'+note);flow.advance();return
         c.metadata['disposal']=state
+    if c.step.get('bin_waypoint') and c.metadata.get('bin_arrival')!=c.step_id and state['stage']=='action':
+        flow.site_navigation(c.step['bin_waypoint']);return
     phase=state['stage']
     if phase=='done':flow.advance();return
     jaw=gripper_name(state['arm']);receipt=current_receipt(o.run)

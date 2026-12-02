@@ -117,17 +117,15 @@ def estimate_temporary(frame,mask,T,up,template,cfg,reference=None):
             except DepthQualityError:pass  # Re-measure the visible object when the prior does not fit.
     points,pixels,bounds=object_points(frame,mask,T,cfg,False)
     if template['geometry']=='cylinder':
-        foreground=cylinder_foreground(points,pixels,up,cfg['gripper_max_width_m'])
+        foreground=cylinder_foreground(points,pixels,up)
         foreground_ratio=float(foreground.mean())
         points,pixels=points[foreground],pixels[foreground]
         local,low,high,basis=measured_bounds(points,up,T[:3,3]);width,depth,height=high-low
         body=local[(local[:,2]>low[2]+height*.18)&(local[:,2]<low[2]+height*.7)]
         if len(body)<80:raise SparseTargetDepth('未录入瓶身中央深度不足')
         width=float(np.diff(np.percentile(body[:,0],[.5,99.5]))[0]+.002)
-        aperture=float(cfg['gripper_max_width_m'])
-        if not .015<=width<=aperture or not .04<=height<=.4:
-            raise DepthQualityError(f'瓶身几何不通过：估算直径{width*1000:.1f}mm、高{height*1000:.1f}mm；'
-                                    f'夹爪最大净开口{aperture*1000:.0f}mm。请核对物体点云与姿态模型')
+        if not np.isfinite(width) or width<=0 or not .04<=height<=.4:
+            raise DepthQualityError(f'瓶身几何不通过：实测直径{width*1000:.1f}mm、高{height*1000:.1f}mm')
         product={**template,'diameter_m':width,'height_m':float(height),'depth_m':width}
         center,stats=estimate(frame,mask,T,up,product,cfg,observed=(points,pixels,bounds,foreground_ratio))
     else:
@@ -273,8 +271,6 @@ def solid_observation(frame,mask,T,up,template,cfg,points,pixels):
 def estimate_partial(frame,mask,T,up,template,cfg,reference):
     """Fresh visible-part target, with full-view reference for hidden extent."""
     if reference.get('geometry')!=template['geometry']:raise DepthQualityError('物体形状与近期完整观察不一致')
-    if np.any(mask[:,:2]) or np.any(mask[:,-2:]):
-        raise DepthQualityError('夹取部位左右边界出画面，尚不能确认指间开度；请露出两侧边缘')
     product={**template,**{k:reference[k] for k in ('diameter_m','height_m','depth_m')},
              'geometry_reference':'recent_full_view','reference_age_s':reference['reference_age_s']}
     if product['geometry']=='cylinder':center,stats=estimate(frame,mask,T,up,product,cfg)
@@ -301,9 +297,6 @@ def visible_cylinder_edges(frame,mask,T,up,points,pixels,body):
     yy,xx=np.where(mask);axis=np.c_[xx,yy]@direction
     edge=(xx<2)|(xx>=mask.shape[1]-2)|(yy<2)|(yy>=mask.shape[0]-2)
     clipped=axis[edge];low,high=np.percentile(axis,[.5,99.5]);span=high-low
-    b0,b1=np.percentile(pixels[body]@direction,[0,100])
-    if np.any((clipped>=b0-2)&(clipped<=b1+2)):
-        raise DepthQualityError('可夹瓶身横截面被画面边缘裁断，无法从当前图像确认两指开口；请露出瓶身两侧')
     return dict(bottom_observed=not bool(np.any(clipped<low+.2*span)),
                 top_observed=not bool(np.any(clipped>high-.2*span)),
                 boundary_pixels=int(edge.sum()))
@@ -312,7 +305,7 @@ def visible_cylinder_edges(frame,mask,T,up,points,pixels,body):
 def estimate_visible_cylinder(frame,mask,T,up,template,cfg):
     """没有尺寸历史也能按实测可见瓶身夹取；未见高度只作为保守包络上界。"""
     points,pixels,bounds=object_points(frame,mask,T,cfg,dense=False)
-    keep=cylinder_foreground(points,pixels,up,cfg['gripper_max_width_m'])
+    keep=cylinder_foreground(points,pixels,up)
     points,pixels=points[keep],pixels[keep]
     local,low,high,basis=measured_bounds(points,up,T[:3,3]);height=float(high[2]-low[2])
     body=(local[:,2]>low[2]+height*.18)&(local[:,2]<low[2]+height*.70)
@@ -327,8 +320,7 @@ def estimate_visible_cylinder(frame,mask,T,up,template,cfg):
             evidence.update(top_observed=True,top_evidence='measured_cap_plane',
                 cap_points=len(top),cap_plane_residual_mm=float(np.sqrt(max(0.,values[0]))*1000))
     width=float(np.diff(np.percentile(local[body,0],[.5,99.5]))[0]+.002)
-    # 沿用当前瓶罐模型支持的15～90毫米直径、40厘米高度范围；不提高夹爪开口。
-    if not .015<=width<=cfg['gripper_max_width_m'] or not .04<=height<=.4:
+    if not np.isfinite(width) or width<=0 or not .04<=height<=.4:
         raise DepthQualityError(f'可见瓶身实测直径{width*1000:.1f}mm、高{height*1000:.1f}mm不在支持范围')
     product={**template,'diameter_m':width,'height_m':height,'depth_m':width,
              'dimension_source':'partial_current_rgbd','partial_geometry':True,
@@ -361,7 +353,7 @@ def combine_product(template,samples):
             span=np.ptp(vertices@reference,axis=0)
             dimensions[i,[0,2]]=span[:2]
     from .multiframe import consensus_indices
-    indices=consensus_indices([s[0] for s in samples],dimensions)
+    indices=consensus_indices([s[0] for s in samples],dimensions[:,1])
     raw_spread=np.ptp(dimensions,axis=0)*1000
     observed=len(samples);samples=[samples[i] for i in indices];products=[products[i] for i in indices]
     dimensions=dimensions[indices];median=np.median(dimensions,axis=0)

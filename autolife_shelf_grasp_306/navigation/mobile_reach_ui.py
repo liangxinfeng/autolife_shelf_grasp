@@ -18,6 +18,12 @@ class MobileReach(C.QObject):
     def offer(self,data):
         o=self.owner
         if self.stage and self.stage!='replan':return
+        step=data['proposal'].get('resume',{}).get('cleanup_step')
+        if step:
+            flow=o.workflow
+            if not flow.active or flow.cursor.step_id!=step or flow.phase!='plan':return
+            flow.phase='cleanup_docking'
+            o.flow_label.setText('桌面清理 · 调整本桌停靠位置，到位后重新识别')
         # 到位复查仍需移位时结束上一轮交接，新的提议才能再次启动。
         continuing=self.stage=='replan' and self.execute_after
         if self.stage=='replan':self.stage='';self.timer.stop()
@@ -45,17 +51,35 @@ class MobileReach(C.QObject):
         from .task_pause import defer_call
         if defer_call(self.owner,self.start):return
         o=self.owner
-        if o.motion or o.cancel_pending or o.navigation.inflight:return
+        if o.cancel_pending:return
+        step=self.pending.get('resume',{}).get('cleanup_step')
+        if o.motion or o.navigation.inflight:
+            if step and self.execute_after and o.workflow.active and o.workflow.cursor.step_id==step:
+                # Another command is still finishing. Once idle, observe again:
+                # the base, camera, or arm may have moved since the old proposal.
+                self.stage='await_idle_scan';self.timer.start()
+                o.status.setText('等待当前动作结束，随后重新识别本桌物品')
+            return
         try:
             from .operation_docking import validate
             from .held_receipt import has_held
             validate(self.pending,self.pending['token'])
             if (o.run/'stop').exists():return
             self.execute_after=True
-            step=self.pending.get('resume',{}).get('cleanup_step')
             if step:
                 flow=o.workflow
-                if not flow.active or flow.cursor.step_id!=step or not flow.cleanup_can_dock():
+                if not flow.active or flow.cursor.step_id!=step:
+                    self.cancel();return
+                nav=o.navigation.data
+                if (not nav.get('ready',False) and not nav.get('guard_reason') and not nav.get('map_fault')
+                        and flow.cursor.effect=='none' and (nav.get('busy') is False or not nav)):
+                    # Nothing has been dispatched. Other items can still be tried in place.
+                    item_id=self.pending['resume']['id']
+                    self.cancel()
+                    flow.cleanup_failures[item_id]='移位前导航未就绪，已跳过该候选'
+                    flow.phase='plan';flow.plan_next_candidate()
+                    return
+                if not flow.cleanup_can_dock():
                     raise ValueError('清理步骤或停靠授权已变化')
                 flow.remember_cleanup_dock(self.pending)
             o.workflow.mark_dispatch('mobile_prepare')
@@ -83,6 +107,14 @@ class MobileReach(C.QObject):
         o=self.owner
         try:
             if (o.run/'stop').exists():self.cancel();return
+            if self.stage=='await_idle_scan':
+                flow=o.workflow;step=self.pending['resume']['cleanup_step']
+                if not flow.active or flow.cursor.step_id!=step:self.cancel();return
+                if (o.cancel_pending or o.motion or o.navigation.inflight or o.navigation.data.get('busy')
+                        or (o.run/'task_pause').exists()):return
+                self.cancel()
+                flow.start_scan()
+                return
             now=time.monotonic();elapsed=now-getattr(self,'last_tick',now);self.last_tick=now
             if (o.run/'task_pause').exists():self.deadline+=max(0.,elapsed);return
             if time.monotonic()>self.deadline:raise ValueError('底盘补偿交接超时')
@@ -131,7 +163,10 @@ class MobileReach(C.QObject):
         if data.get('leg')=='operation_dock' and not self.pending:
             return True
         if not self.pending or data.get('run_id')!=self.pending['token']:return False
-        if data.get('event')=='nav_started':return True
+        if data.get('event')=='nav_started':
+            step=self.pending.get('resume',{}).get('cleanup_step')
+            if step and self.stage=='moving':self.owner.workflow.announce_cleanup(step,'move')
+            return True
         if self.stage!='moving':return True  # 迟到消息不能推进下一轮任务。
         if data.get('event') not in ('nav_done','nav_error'):return True
         self.owner.navigation.inflight=False

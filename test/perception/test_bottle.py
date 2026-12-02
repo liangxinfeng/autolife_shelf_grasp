@@ -76,7 +76,7 @@ def test_measured_height_and_hidden_collision_extent_do_not_mutate_catalog():
 
 
 def test_invalid_dimensions_are_not_retryable_depth_error():
-    p,product=cylinder();product['diameter_m']=.9
+    p,product=cylinder();product['diameter_m']=float('nan')
     with pytest.raises(ValueError,match='尺寸') as error:center_from_points(p,[0,0,1],product,[0,.1,.2])
     assert not isinstance(error.value,DepthQualityError)
 
@@ -105,3 +105,18 @@ def test_multiframe():
     samples[-1]=(c+[.03,0,0],samples[-1][1])
     _,stats=combine(samples);assert stats['frames']==4
     with pytest.raises(ValueError):combine([samples[0],samples[-1]])
+
+
+def test_live_center_with_incorrect_catalog_diameter(monkeypatch):
+    frame,mask,cfg=cropped_frame(monkeypatch)
+    poses=[estimate(frame,mask,np.eye(4),[0,-1,0],dict(diameter_m=width,height_m=.22),cfg)[0]
+           for width in (.035,.07,.26)]
+    np.testing.assert_allclose(poses,np.repeat(poses[:1],3,axis=0),atol=1e-10)
+    assert abs(poses[0][2]-.6)<.004
+
+
+def test_fusion_preserves_visible_midsection_reference():
+    sample=(np.array([.4,.1,.2]),{'geometry':'solid','observed_height_mm':90,'center_source':'visible_midsection'})
+    center,stats=combine([sample,sample])
+    np.testing.assert_array_equal(center,sample[0])
+    assert stats['center_source']=='visible_midsection'

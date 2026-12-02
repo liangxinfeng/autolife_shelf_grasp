@@ -64,3 +64,17 @@ def test_execution_limit_validation_precedes_hardware_access():
     text=Path(execution.__file__).read_text()
     assert text.index('limit_policy=validate_grasp_plan')<text.index('rclpy.init(args=ros_args)')
     assert 'check_pose(limit_policy,command)' in text
+@pytest.mark.parametrize('side', ['left','right'])
+def test_feedback_can_use_planning_reserve_but_commands_cannot(tmp_path,side):
+    from autolife_shelf_grasp_306.joint_limits import load_feedback_policy
+    cfg,name,ui=fixture(tmp_path,side)
+    target=load_arm_policy(cfg,[name],ui)
+    feedback=load_feedback_policy(cfg,[name])
+    idx=1 if side=='left' else 0
+    sign=1 if idx else -1
+    edge=target['bounds_deg'][name][idx]
+    q={name:edge+sign*.002}
+    check_pose(feedback,q,feedback=True)
+    with pytest.raises(ValueError,match='规划范围'):check_pose(target,q)
+    for actual in (feedback['bounds_deg'][name][idx]+sign*.001,float('nan'),float('inf')):
+        with pytest.raises(ValueError,match='反馈范围'):check_pose(feedback,{name:actual},feedback=True)

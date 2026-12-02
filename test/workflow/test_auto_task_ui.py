@@ -18,7 +18,7 @@ def window(qt, tmp_path):
     (tmp_path/'data').mkdir(); run=tmp_path/'run'; run.mkdir()
     (tmp_path/'data/task_flows.json').write_text(json.dumps({'自动递送':dict(steps=[dict(kind='grasp',target='盒子')])}),encoding='utf-8')
     w=Window(tmp_path,run,start_worker=False)
-    w.timer.stop();w.automatic.timer.stop();w.navigation.product_timer.stop();w.studio.timer.stop()
+    w.timer.stop();w.automatic.timer.stop();w.studio.timer.stop()
     w.ready=True;w.busy=False;w.blockers=[];w.module_tabs.setCurrentWidget(w.automatic)
     w.launch_motion=lambda *a,**k:pytest.fail('Tests must not issue motion')
     w.send=lambda action,**k:w.automatic.prepared({'status':'prepared'}) if action=='auto_prepare' else pytest.fail('Unexpected worker command')

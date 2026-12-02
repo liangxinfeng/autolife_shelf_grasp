@@ -43,3 +43,45 @@ def test_uncertain_table_item_requires_local_evidence(response,opposition,accept
     review=review_region(p,{'image':np.zeros((80,80,3),np.uint8)},dict(mask=mask,box=[30,30,45,45]),set(),{'crumpled tissue':'纸巾团'},True)
     assert bool(review.get('accepted'))==accepted
     assert not review_region(p,{'image':np.zeros((80,80,3),np.uint8)},dict(mask=mask,box=[30,30,45,45]),{' phone '},{},True)
+
+def test_cleanup_dock_rescans_once_after_previous_command_finishes(tmp_path):
+    from autolife_shelf_grasp_306.mobile_reach_ui import MobileReach
+    from unittest.mock import Mock
+    flow=SimpleNamespace(active=True,cursor=SimpleNamespace(step_id='step'),start_scan=Mock())
+    owner=SimpleNamespace(run=tmp_path,workflow=flow,automatic=None,motion=None,cancel_pending=False,
+                          navigation=SimpleNamespace(inflight=True,data={}),status=Mock())
+    m=SimpleNamespace(owner=owner,active=False,pending={'resume':{'cleanup_step':'step'}},stage='',
+                      timer=Mock(),execute_after=True,start=Mock(),fail=Mock(),cancel=Mock())
+    MobileReach.start(m)
+    assert m.stage=='await_idle_scan'
+    MobileReach.tick(m);flow.start_scan.assert_not_called()
+    owner.navigation.inflight=False
+    MobileReach.tick(m)
+    m.cancel.assert_called_once();flow.start_scan.assert_called_once()
+    m.fail.assert_not_called()
+
+def test_automatic_empty_cleanup_exits_when_visual_recovery_is_exhausted():
+    from autolife_shelf_grasp_306.task_flow_ui import Workflow
+    from unittest.mock import Mock
+    c=SimpleNamespace(resume='automatic',retry_at=0,retry=Mock(),step={'kind':'cleanup'},effect='none')
+    owner=SimpleNamespace(automatic=SimpleNamespace(active=True,paused=False),ready=False,retry_vision_backend=Mock())
+    f=SimpleNamespace(owner=owner,cursor=c,waiting=True,cleanup_vision_deadline=0,failed_phase='vision_ready',
+                      channels_idle=lambda:True,finish_cleanup=Mock(),cleanup_items=[1],cleanup_failures={1:'old'})
+    Workflow.recover_tick(f)
+    assert not f.cleanup_items and not f.cleanup_failures
+    assert f.finish_cleanup.call_args.args[0] is None
+    f.finish_cleanup.reset_mock()
+    c.resume='operator';c.effect='unknown'
+    Workflow.recover_tick(f);f.finish_cleanup.assert_not_called()
+
+def test_cleanup_navigation_lost_before_dispatch_skips_candidate(tmp_path,monkeypatch):
+    from autolife_shelf_grasp_306.mobile_reach_ui import MobileReach
+    from autolife_shelf_grasp_306 import operation_docking
+    from unittest.mock import Mock
+    monkeypatch.setattr(operation_docking,'validate',lambda *a:None)
+    flow=SimpleNamespace(active=True,cursor=SimpleNamespace(step_id='step',effect='none'),cleanup_failures={},plan_next_candidate=Mock(),mark_dispatch=Mock())
+    owner=SimpleNamespace(run=tmp_path,workflow=flow,automatic=None,motion=None,cancel_pending=False,navigation=SimpleNamespace(inflight=False,data={'ready':False,'busy':False}))
+    m=SimpleNamespace(owner=owner,active=False,pending={'resume':{'cleanup_step':'step','id':7},'token':'t'},stage='',timer=Mock(),execute_after=True,start=Mock(),fail=Mock(),cancel=Mock())
+    MobileReach.start(m)
+    assert 7 in flow.cleanup_failures
+    flow.mark_dispatch.assert_not_called();flow.plan_next_candidate.assert_called_once();m.fail.assert_not_called()

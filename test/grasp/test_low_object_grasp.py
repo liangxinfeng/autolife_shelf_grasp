@@ -99,3 +99,9 @@ def test_unreachable_orientation_is_not_reported_as_table_collision():
     p=planner();p.grasp_attitude_feasible=lambda *a:False
     with pytest.raises(ValueError,match='抓取逆解'):
         orientation(p,{},np.zeros(3),np.array([.4,0,.015]),dict(height_m=.03),0,adjust_height=True)
+
+
+@pytest.mark.parametrize('height,expected',[(.0215,True),(.079999,True),(.08,False),(.09,False),(0,False)])
+def test_downward_grasp_boundary(height,expected):
+    from autolife_shelf_grasp_306.low_object_grasp import needs_downward_grasp
+    assert needs_downward_grasp({'height_m':height}) is expected

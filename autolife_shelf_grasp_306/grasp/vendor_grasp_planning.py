@@ -37,8 +37,20 @@ class WaistAwareCollisionGuard(CollisionGuard):
 
     def blocking_pairs(self, pairs, values):
         source = getattr(self, 'fixed_neck_source', None)
-        if source is None or any(abs(values[n]-source[n]) > .05 for n in NECK):
+        if source is None:
             return pairs
+        if any(abs(values[n]-source[n]) > .05 for n in NECK):
+            contact = getattr(self, 'head_contact', None)
+            if (contact is not None and getattr(self,'measured_fixed_neck',False)
+                    and any(p in self.boot_head_notes for p in pairs)
+                    and contact.matches(values)):
+                return [p for p in pairs if p not in self.boot_head_notes]
+            return pairs
+        if getattr(self, 'measured_fixed_neck', False):
+            # A head-stationary native arm command cannot drive the neck.
+            # The bound above is against the original plan, never the last
+            # sample. Only pairs already present and accepted there qualify.
+            return [pair for pair in pairs if pair not in self.static_neck_pairs]
         # 躯干到颈部链仅依赖颈部关节；颈部数值不变时复用完全相同的FK。
         key=tuple(values[n] for n in NECK)
         if key!=self._neck_key:
@@ -121,10 +133,12 @@ class VendorGraspPlanner(Planner):
             # exhausting several near-frontal headings around the torso.
             side_yaw=min(yaws) if self.cfg['arm']=='left' else max(yaws)
             priority.extend([(broad[0],'joint_direct'),(side_yaw,'joint_steep')])
-        if low and broad and hinted_yaw is None and self.cfg.get('cleanup_planning'):
+        if low and broad and hinted_yaw is None:
             # 矮物体先保留正面夹取，再从所选手同侧接近，避免在躯干前反复试相似方向。
             middle=min(yaws,key=lambda yaw:abs(yaw-side_sign*35.))
             outer=max(yaws) if side_sign>0 else min(yaws)
+            if getattr(self,'_prefer_level',False):
+                priority.insert(0,(min(yaws,key=abs),'joint_level_entry'))
             priority[1:1]=[(middle,'joint_steep'),(outer,'joint_direct'),(outer,'joint_steep')]
         for yaw in broad:
             priority.append((yaw,'joint_direct'))
@@ -404,6 +418,7 @@ class VendorGraspPlanner(Planner):
         # portions of the checked approach which magnify that lag.
         from .vendor_grasp_trajectory import entry_speed_profile
         plan['entry_speed_profile']=entry_speed_profile(self,plan,pre,entry)
+        plan['carry_timing_version'] = 2
         boundary=[]
         plan['vendor_blocks'] = build_blocks(plan, self.cfg, pregrasp_boundary=boundary)
         from .pregrasp_clearance import PregraspClearance
@@ -418,7 +433,8 @@ class VendorGraspPlanner(Planner):
         grasp_position,grasp_rotation=self.pose(grasp_q,np.asarray(plan['tcp']))
         end_position,_=self.pose(plan['segments'][-1]['waypoints'][-1],np.asarray(plan['tcp']))
         up=np.asarray(self.cfg['up_torso'],float)
-        gain=departure_gain(product,grasp_position,grasp_rotation,up,approach_guard.vertices)
+        direct_return=plan['segments'][-1].get('return_strategy')=='direct'
+        gain=(None if direct_return else departure_gain(product,grasp_position,grasp_rotation,up,approach_guard.vertices))
         requested_grasp=np.asarray(plan['center'])
         entry=np.asarray(pre['tcp_goal'])-requested_grasp
         tool=Rotation.from_quat(self.cfg['T_wrist_tool_quat_xyzw']).as_matrix()
@@ -426,6 +442,9 @@ class VendorGraspPlanner(Planner):
         forward,side,normal=up@(grasp_rotation@tool)
         plan['grasp_roll_deg']=float(np.degrees(np.arctan2(side,normal)))
         plan['grasp_pitch_deg']=float(np.degrees(np.arcsin(np.clip(-forward,-1.,1.))))
+        from .low_object_grasp import needs_downward_grasp
+        if needs_downward_grasp(product) and plan['grasp_pitch_deg']<10.:
+            raise IKFailure('低于8厘米的目标需指尖向下，尝试其他进爪姿态')
         max_line_error=max_lateral=max_pad_error=0.
         length_sq=max(float(entry@entry),1e-12)
         for block in plan['vendor_blocks']:
@@ -457,7 +476,7 @@ class VendorGraspPlanner(Planner):
                         horizontal=delta-up*float(delta@up)
                         if float(position@up)<min(float(grasp_position@up),float(end_position@up))-.005:
                             raise IKFailure('原厂插值持物路径向下绕行')
-                        if np.linalg.norm(horizontal)<.10 and (
+                        if gain is not None and np.linalg.norm(horizontal)<.10 and (
                                 float(delta@up)<-.002 or gain(position,rotation)<departure_clearance(np.linalg.norm(horizontal))-.002):
                             raise IKFailure('原厂插值在起瓶范围内使物品底部下降')
                         tilt=np.rad2deg(np.arccos(np.clip(np.dot(rotation.T@up,grasp_rotation.T@up),-1.,1.)))
@@ -479,9 +498,9 @@ class VendorGraspPlanner(Planner):
         samples=np.linspace(0.,path.length,max(2,int(np.ceil(path.length/.4))+1))
         return (path.values(float(s)) for s in np.union1d(path.s,samples))
 
-    def check(self,q,tcp,carrying,product):
+    def check(self,q,tcp,carrying,product,*,feedback_policy=None):
         self.context.checkpoint()
-        return super().check(q,tcp,carrying,product)
+        return super().check(q,tcp,carrying,product,feedback_policy=feedback_policy)
 
     def solve(self, source, tcp, point, rotation, flexible=False, limit_deg=None,
               posture_target=None, global_goal=False, retreat_freedom=0., free_heading=False, entry=False):

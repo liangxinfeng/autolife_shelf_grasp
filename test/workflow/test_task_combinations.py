@@ -26,7 +26,7 @@ def window(qt,tmp_path,monkeypatch):
     (tmp_path/'data').mkdir();(tmp_path/'config').mkdir();run=tmp_path/'run';run.mkdir()
     (tmp_path/'config/grasp.yaml').write_text('require_reset_before_grasp: false\n')
     w=Window(tmp_path,run,start_worker=False)
-    for timer in (w.timer,w.automatic.timer,w.navigation.product_timer,w.studio.timer,w.workflow.recovery_timer):timer.stop()
+    for timer in (w.timer,w.automatic.timer,w.studio.timer,w.workflow.recovery_timer):timer.stop()
     w.ready=True;w.busy=False;w.blockers=[]
     class Worker:
         def __init__(self):self.commands=[]
@@ -322,3 +322,55 @@ def test_mobile_replan_without_another_dock_releases_replan_state():
     flow=NS(stage='replan',cancel=lambda:cancelled.append(True))
     MobileReach.worker_event(flow,{'event':'needs_reposition'})
     assert cancelled==[True]
+
+
+@pytest.mark.parametrize('outcome',['picked_after_dock','empty_after_dock','no_dock','unrelated_waypoint'])
+def test_cleanup_disposal_trip_requires_current_pick(window,qt,monkeypatch,outcome):
+    from test.cleanup.test_table_cleanup import seen
+    from autolife_shelf_grasp_306 import parallel_prepare_ui
+    from autolife_shelf_grasp_306.cleanup_catalog import save_types
+    w=window;f=w.workflow
+    # Drive the real workflow with only memory-backed worker and actuator edges.
+    monkeypatch.setattr(parallel_prepare_ui,'start',lambda *a,**kw:None)
+    save_types(w.root,['纸团'])
+    w.navigation.data.update(parking_chains={'餐桌':{}},names=['餐桌','垃圾区'])
+    steps=[dict(kind='cleanup'),dict(kind='navigate',target='垃圾区')]
+    if outcome!='unrelated_waypoint':
+        steps.append(dict(kind='dispose',candidates=['示教'],pick_source='cleanup'))
+    f.start(dict(steps=steps),confirmed=True,actions_snapshot={'示教':dict(action_record(),bound_arm='left')})
+    seen(w,[''])
+    request=w.request
+    if outcome in ('no_dock','unrelated_waypoint'):
+        w.receive_event(dict(event='needs_reposition',request_id=request,candidate_unavailable=True,
+                             dock_eligible=True,text='无可用停靠点'))
+    else:
+        step=f.cursor.step_id
+        dock=dict(route_type='parking_chain',decision_stage='cleanup_observation',kind='grasp',
+                  token='d'*32,created=time.monotonic(),map='map',chain_name='餐桌',chain_sha256='e'*64,
+                  goal_pose=[.2,0,0],source_map_pose=[0,0,0],workspace_margin_m=.04,checked_states=0,
+                  path_checked=False,navigation_screened=True,reach_checked=False,arm='left',
+                  visibility={'pixel':[4,5]},cleanup_step=step,resume={'cleanup_step':step})
+        w.receive_event(dict(event='base_reposition',request_id=request,proposal=dock))
+        qt.processEvents()
+        assert f.phase=='cleanup_docking' and f.cursor.index==0
+        assert [v['leg'] for k,v in w.calls if k=='navigate']==['operation_dock']
+        f.worker_event(dict(event='needs_reposition',request_id=request,candidate_unavailable=True,text='旧回执'))
+        arrival=dict(event='nav_done',leg='operation_dock',run_id=dock['token'],success=True)
+        w.mobile_reach.navigation_event(arrival)
+        w.mobile_reach.navigation_event(arrival)
+        assert f.phase=='scan' and f.cursor.step_id==step
+        assert w.process.commands[-1]['action']=='scan_task' and w.request>request
+        if outcome=='picked_after_dock':
+            seen(w,[''])
+            assert w.process.commands[-1]['action']=='plan'
+            f.phase='grasp';f.plan_id='a'*32
+            held(w,f.plan_id,'left')
+            assert f.motion_done(dict(status='completed',plan_id=f.plan_id,arm='left'))
+        else:seen(w,[])
+    for _ in range(4):qt.processEvents()
+    goals=[v['name'] for k,v in w.calls if k=='navigate']
+    expected={'picked_after_dock':['餐桌','垃圾区'],'empty_after_dock':['餐桌'],
+              'no_dock':[],'unrelated_waypoint':['垃圾区']}
+    assert goals==expected[outcome]
+    if outcome in ('no_dock','empty_after_dock'):
+        assert f.cursor.state=='completed' and not any(k=='action' for k,v in w.calls)

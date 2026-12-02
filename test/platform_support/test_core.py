@@ -40,7 +40,7 @@ def test_store_roundtrip(tmp_path):
     updated=s.add('测试/水',60,220,[1,0],im)
     assert updated['id']==p['id'] and updated['diameter_m']==.06 and len(updated['features'])==3
 
-@pytest.mark.parametrize('d,h',[(0,200),(100,200),(70,0),(70,500)])
+@pytest.mark.parametrize('d,h',[(0,200),(float('nan'),200),(70,0),(70,500)])
 def test_invalid_dimensions(tmp_path,d,h):
     with pytest.raises(ValueError):ProductStore(tmp_path).add('水',d,h,[1,0],np.zeros((30,30,3),np.uint8))
 

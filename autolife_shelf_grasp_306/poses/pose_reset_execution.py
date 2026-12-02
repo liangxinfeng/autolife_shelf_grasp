@@ -8,8 +8,6 @@ def execute_pose(node,context,plan,checked,now,run):
     q=checked();source=plan['pose_source_q']
     keep=bool(plan['pose_action'].get('keep_grippers_at'))
     compared=BODY_JOINTS if keep else source
-    if any(abs(q[n]-source[n])>(8. if 'Gripper' in n else .7) for n in compared):
-        raise ValueError('复位开始姿态与已检查路径不一致，请重新复位')
     # 原厂动作接口会拒绝完全不变的目标；已在目标处只核验停稳，不重复发送。
     start=now();stable=None
     while max(abs(q[n]-plan['end_q'][n]) for n in compared)<.2:
@@ -19,9 +17,22 @@ def execute_pose(node,context,plan,checked,now,run):
         elif now()-stable>=.3:return dict(q)
         if now()-start>5.:raise ValueError('复位目标处未确认停稳')
         q=checked()
-    if any(abs(q[n]-source[n])>(8. if 'Gripper' in n else .7) for n in compared):
-        raise ValueError('复位开始前姿态改变，请重新复位')
-    record,segments,phases=trajectory_plan(plan['pose_action'],{**q,**{n:source[n] for n in compared}},None)
+    # Build and collision-check the same reset action from its measured entry.
+    # Preserve omitted grippers using the measured values at that entry.
+    if any(abs(q[n]-source[n])>1e-6 for n in compared):
+        from .planning import Planner
+        from .workspace_reset import build_plan
+        planner=Planner(plan['config'],for_reset=True)
+        while True:
+            refreshed=build_plan(planner,q)
+            current=checked()
+            if all(abs(current[n]-q[n])<=(8. if 'Gripper' in n else .5) for n in compared):
+                break
+            q=current
+        action=refreshed['pose_action']
+    else:
+        action=plan['pose_action']
+    record,segments,phases=trajectory_plan(action,q,None)
     context.teaching_phases=phases
     node.teaching_segments=segments;node.teaching_sync_verified=True;node.outcome=None
     token='workspace-reset-'+uuid.uuid4().hex

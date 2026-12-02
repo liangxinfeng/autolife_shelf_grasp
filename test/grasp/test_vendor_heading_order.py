@@ -2,7 +2,7 @@
 from types import SimpleNamespace
 import numpy as np
 from scipy.spatial.transform import Rotation
-from autolife_shelf_grasp_306.object_extent import coarse_yaws,directional_yaws
+from autolife_shelf_grasp_306.object_extent import coarse_yaws
 from autolife_shelf_grasp_306.vendor_grasp_planning import VendorGraspPlanner
 
 
@@ -52,17 +52,6 @@ def test_low_cleanup_prioritizes_existing_same_side_routes_only():
         assert set(tuned)==set(baseline) and len(tuned)==len(baseline)
 
 
-def test_measured_long_axis_gets_a_complete_route_early():
-    r=Rotation.from_euler('z',42,degrees=True).as_matrix()
-    axes=r@np.array([[0.,1.,0.],[1.,0.,0.],[0.,0.,1.]])
-    obj=dict(bbox_axes_torso=axes.tolist(),bbox_extents_m=[.03,.065,.08])
-    cfg=dict(up_torso=[0.,0.,1.],approach_yaw_deg=0.,gripper_max_width_m=.09)
-    admitted=list(directional_yaws(obj,cfg))
-    assert np.allclose(admitted[:2],[0.,42.])
-    first=routes(admitted)[:2]
-    assert np.allclose([r[0] for r in first],[0.,42.])
-
-
 def test_nearly_square_tissue_keeps_measured_yaw_for_fine_search():
     # The recorded tissue returned 0 and -0.0045549 degrees as its first
     # full IK attempts on both arms. Include the reflected case as well.
@@ -102,3 +91,21 @@ def test_explicit_level_hand_precedes_inclined_entries():
     paths=list(VendorGraspPlanner.candidates(planner,[-35.,0.,35.]))
     assert paths[:2]==[(0.,False,'joint_level_entry'),(0.,False,'joint_level_high')]
     assert not any(p=='joint_contact_elbow' for _,_,p in paths)
+
+def test_wide_or_narrow_outline_keeps_centered_frontal_heading_first():
+    import numpy as np
+    from scipy.spatial.transform import Rotation
+    planner=SimpleNamespace(cfg={'arm':'left','up_torso':[0.,0.,1.],'approach_yaw_deg':0.,'cleanup_planning':True},
+        front_entry_yaw=0.,_allow_steep_entry=True,_prefer_level=True,
+        _outline_product=dict(bbox_axes_torso=Rotation.from_euler('z',-2.,degrees=True).as_matrix().tolist(),
+            bbox_extents_m=[.14,.085,.09]),context=SimpleNamespace(set_stage=lambda *a,**kw:None))
+    paths=list(VendorGraspPlanner.candidates(planner,[0.,-2.]))
+    assert paths[0]==(0.,False,'joint_level_entry') and len(paths)==len(set(paths))
+
+
+def test_single_oblique_bite_tries_level_entry_before_duplicated_transits():
+    planner=SimpleNamespace(cfg={'arm':'left','up_torso':[0.,0.,1.],'approach_yaw_deg':0.,'cleanup_planning':True},
+        front_entry_yaw=1.,_allow_steep_entry=True,_prefer_level=True,
+        context=SimpleNamespace(set_stage=lambda *a,**kw:None))
+    paths=list(VendorGraspPlanner.candidates(planner,[-35.]))
+    assert paths[0]==(-35.,False,'joint_level_entry')

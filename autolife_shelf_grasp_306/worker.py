@@ -15,6 +15,7 @@ import numpy as np
 from .runtime_config import load_config
 from .core import ProductStore,atomic_json,diagnostic_json,execution_blockers,reset_blockers,corrected_target,product_category,match
 from .bottle import combine,DepthQualityError,planning_product
+from .multiframe import CENTER_TOLERANCE_M
 from .sparse_target import measure
 from .segmentation_display import display_contours
 from .unregistered import target_id,temporary_product,combine_product
@@ -94,12 +95,15 @@ def main():
             mode='all';task_recognition=None
             scan_local_misses={}
             cfg['semantic_prompt_overrides']={}
+            cfg['qwen_prompts']={}
             if runtime_path.exists():
                 saved=json.loads(runtime_path.read_text('utf-8'))
                 cfg['approach_yaw_deg']=float(saved.get('approach_yaw_deg',cfg['approach_yaw_deg']))
+                cfg['recognition_model']=saved.get('recognition_model','grounded_sam2')
                 mode=saved.get('recognition_mode','all')
                 if mode not in ('beverages','all'):mode='all'
                 cfg['semantic_prompt_overrides']=saved.get('semantic_prompts',{})
+                cfg['qwen_prompts']=saved.get('qwen_prompts',{})
             commands=queue.Queue(maxsize=16)
             def read_commands():
                 for line in sys.stdin:
@@ -135,9 +139,14 @@ def main():
             planner=None;scene=None;items=[];selected=None;plan=None;point_frame=None;point_token=None;point_time=0.
             arm_pool=ArmPlannerPool(cfg,calibration,fk,Planner,profiles)
             geometry_memory=GeometryMemory(root/'data/observed_geometry.json')
-            emit('ready',blockers=execution_blockers(cfg),products=len(store.products),
+            def active_prompts():
+                return cfg['qwen_prompts'] if cfg.get('recognition_model')=='qwen_sam2' else cfg['semantic_prompt_overrides']
+            if cfg.get('recognition_model')=='qwen_sam2':
+                try:perception.qwen.prepare()
+                except (OSError,ValueError,RuntimeError) as exc:emit('status',text='Qwen 初始化：'+str(exc))
+            emit('ready',recognition_model=cfg.get('recognition_model','grounded_sam2'),blockers=execution_blockers(cfg),products=len(store.products),
                  calibration='本机URDF名义坐标（不读取手眼标定）' if uses_urdf(cfg) else Path(cfg['calibration']).parent.name,mode=mode,
-                 detector_backend=cfg.get('detector_backend'),semantic_prompt=cfg['semantic_prompt_overrides'].get(mode,''))
+                 detector_backend=cfg.get('detector_backend'),semantic_prompt=active_prompts().get(mode,''))
             def snapshot(depth=False):
                 deadline=time.monotonic()+1.5
                 while True:
@@ -176,7 +185,7 @@ def main():
                          'product_id':target_id(v,run.name),
                          'geometry':v['product'].get('geometry','cylinder') if v['product'] else None,
                             'category':product_category(v['product']) if v['product'] else None,
-                            **({'cleanup':v['cleanup']} if 'cleanup' in v else {}),
+                            **({'cleanup':v['cleanup'], 'cleanup_feature':np.asarray(v['feature'],float).round(4).tolist()} if 'cleanup' in v and v.get('feature') is not None else {}),
                          'dimensions_mm':([v['product']['diameter_m']*1000,v['product']['height_m']*1000,
                             v['product'].get('depth_m',v['product']['diameter_m'])*1000] if v['product'] else None),
                          'grasp_fraction':v.get('grasp_fraction'),
@@ -190,7 +199,7 @@ def main():
                 for item in items:
                     m=match(item['feature'],available,cfg['match_threshold'],cfg['match_margin'])
                     p=next((p for p in available if p['id']==m['id']),None)
-                    item.update(product=p,match=m,name=p['name'] if p else item.get('name','未录入 / 待确认') if item.get('point_selection') else '未录入 / 待确认')
+                    item.update(product=p,match=m,name=p['name'] if p else item.get('name','未录入 / 待确认') if item.get('point_selection') or item.get('source')=='qwen_sam2' else '未录入 / 待确认')
                     item.pop('grasp_fraction',None)
             from .visual_action_worker import VisualActions
             visual=VisualActions(root,run,cfg,robot,snapshot,transform,fk,perception,store)
@@ -270,10 +279,11 @@ def main():
                         from .prepare import checked_reset_plan
                         plan=None;scene=None;items=[];selected=None
                         # 不复用自动选手返回的规划器，防止旧臂形和旧速度混入复位。
-                        planner=Planner(cfg,for_reset=True)
+                        reset_cfg=dict(cfg,arm=cmd['recovery_arm'],recovery_arm=cmd['recovery_arm']) if 'recovery_arm' in cmd else cfg
+                        planner=Planner(reset_cfg,for_reset=True)
                         q=robot.sample(stationary=True)
                         atomic_json(run/'reset_input.json',dict(source_q=q,config=cfg,request_id=ident))
-                        result=checked_reset_plan(planner,cfg,q,
+                        result=checked_reset_plan(planner,reset_cfg,q,
                             operator_supported=cmd.get('operator_supported_neck_recovery') is True)
                         result['static_neck_overlap']=list(getattr(planner.guard,'static_neck_pairs',[]))
                         diagnostic_json(root/'data/last_reset_plan.json',result)
@@ -491,6 +501,19 @@ def main():
                         camera.overlay.set(scene,overlay_items(items),ident)
                         emit('scene',request_id=ident,items=public_items(),shape=list(scene['image'].shape),
                              elapsed_ms=(time.monotonic()-started)*1000,select_id=items[0]['id'],point_selection=True)
+                    elif action=='set_model':
+                        model=cmd['model']
+                        if model not in ('grounded_sam2','qwen_sam2'):
+                            raise ValueError('未知识别模型')
+                        if model=='qwen_sam2':perception.qwen.prepare()
+                        saved=json.loads(runtime_path.read_text('utf-8')) if runtime_path.exists() else {}
+                        atomic_json(runtime_path,{**saved,'recognition_model':model})
+                        cfg['recognition_model']=model
+                        if model=='grounded_sam2':perception.qwen.close()
+                        if scene is not None:camera.overlay.set(scene,[],ident)
+                        scene=point_frame=point_token=plan=selected=task_recognition=None
+                        items=[];perception.previous=[];scan_local_misses.clear()
+                        emit('model_changed',request_id=ident,recognition_model=model,semantic_prompt=active_prompts().get(mode,''))
                     elif action in ('scan','set_mode','set_prompt','scan_task'):
                         scan_local_misses.clear()
                         task_recognition=None
@@ -503,15 +526,17 @@ def main():
                                     open_waste=catalog.get('open_waste',bool(current_types)),
                                     types=[n for n in cmd['types'] if n in current_types])
                             else:
-                                task_recognition=task_detection_request(cmd.get('target',''),store.products)
+                                task_recognition=task_detection_request(cmd.get('target',''),store.products,cfg.get('recognition_model'))
                             perception.previous=[];items=[];scene=None;plan=None
                         if action=='set_prompt':
                             from .grounded_sam2 import normalize_prompt
                             if cfg.get('detector_backend')!='grounded_sam2':raise ValueError('当前识别器未启用文字分割')
-                            text=str(cmd.get('text','')).strip();normalize_prompt(text)
-                            cfg['semantic_prompt_overrides']={**cfg['semantic_prompt_overrides'],mode:text}
+                            text=str(cmd.get('text','')).strip()
+                            using_qwen=cfg.get('recognition_model')=='qwen_sam2'
+                            if not using_qwen:normalize_prompt(text)
+                            active_prompts()[mode]=text
                             saved=json.loads(runtime_path.read_text('utf-8')) if runtime_path.exists() else {}
-                            atomic_json(runtime_path,{**saved,'semantic_prompts':cfg['semantic_prompt_overrides']})
+                            atomic_json(runtime_path,{**saved,('qwen_prompts' if using_qwen else 'semantic_prompts'):active_prompts()})
                             perception.previous=[];items=[];scene=None;plan=None
                         if action=='set_mode':
                             if cmd['mode'] not in ('all','beverages'):raise ValueError('识别模式无效')
@@ -529,7 +554,8 @@ def main():
                         cv2.imwrite(str(run/'scene.jpg'),scene['image'])
                         camera.overlay.set(scene,overlay_items(items),ident)
                         emit('scene',request_id=ident,items=public_items(),shape=list(scene['image'].shape),elapsed_ms=elapsed,mode=mode,
-                             semantic_prompt=cfg['semantic_prompt_overrides'].get(mode,''),
+                             semantic_prompt=active_prompts().get(mode,''),
+                             recognition_partial=bool(perception.segmenter and perception.segmenter.timings.get('reply_notes')),
                              semantic_prompt_resolved=(perception.segmenter.timings.get('prompt','') if perception.segmenter else ''),
                              task_recognition=task_recognition)
                     elif action in ('catalog','update_product','remove_sample','remove_product'):
@@ -583,10 +609,18 @@ def main():
                         try:first_pose=transform(frame)
                         except (ValueError,TimeoutError):first_pose=None
                         local_cleanup=bool(task_recognition and task_recognition.get('cleanup') and not cmd.get('_mobile_done'))
-                        if local_cleanup:
+                        local_qwen=chosen.get('source')=='qwen_sam2' and not cmd.get('_mobile_done')
+                        local_target=local_cleanup or local_qwen
+                        if local_target:
                             from .table_cleanup import reobserve_target
                             selected,identity=reobserve_target(perception,frame,store,chosen,items)
-                            identity.update(request_id=ident)
+                            identity.update(request_id=ident,target_name=chosen['name'])
+                            if local_qwen and not local_cleanup and selected is None:
+                                from .selection import resolve_selected
+                                refound,_=perception.infer(frame,store,'all',prompt=chosen.get('semantic_label') or chosen['name'])
+                                selected,check=resolve_selected(chosen,refound)
+                                identity['fallback']=check
+                                if selected is not None:identity.pop('reason',None)
                             diagnostic_json(run/f'target_identity_{ident}.json',identity)
                         elif chosen.get('point_selection'):
                             from .point_selection import reobserve
@@ -606,7 +640,7 @@ def main():
                                 reference['arrival_map_pose']=nav_state['pose']
                             selected,identity=select_after_move(chosen,fresh,frame,fk.fk('Link_Zero_Point',TORSO,q_now)@T_now,
                                 cfg,reference,robot.base_sample(),request=task_recognition)
-                        elif not local_cleanup:selected,identity=resolve_selected(chosen,fresh)
+                        elif not local_target:selected,identity=resolve_selected(chosen,fresh)
                         diagnostic_json(run/'target_identity.json',identity)
                         selected=require_selected(selected,identity,task_scan=task_recognition is not None,after_move=bool(cmd.get('_mobile_done')))
                         if cmd.get('_mobile_done'):
@@ -617,7 +651,8 @@ def main():
                         # follows the live RGB; fresh masks above are for planning.
                         camera.overlay.rename(overlay_items(items),ident)
                         # 当前处在可达范围时不改变原规划；几何融合后才生成操作停靠建议。
-                        automatic_bag=bool((selected.get('product') or {}).get('geometry')=='bag_edge' and not chosen.get('grasp_fraction'))
+                        fraction=chosen.get('grasp_fraction') if task_recognition is None and not cmd.get('cleanup_step') else None
+                        automatic_bag=bool((selected.get('product') or {}).get('geometry')=='bag_edge' and not fraction)
                         temporary=selected['product'] is None or automatic_bag
                         if temporary:
                             product=temporary_product(selected,run.name)
@@ -627,7 +662,7 @@ def main():
                                     product.update(geometry='cylinder',grasp_shape_source='matched_bottle_or_can_mask')
                             if automatic_bag:product.update(geometry='solid',category='general')
                             selected={**selected,'product':product}
-                            emit('status',text='未录入物品：自动估计尺寸并检查多帧深度…')
+                            emit('status',text='正在定位物体中心…')
                         from functools import partial,lru_cache
                         dimension_reference=None
                         if temporary:
@@ -636,7 +671,6 @@ def main():
                         recognition_finished=time.monotonic()
                         shape=selected['product'].get('geometry','cylinder');grasp_pixel=None
                         if shape=='bag_edge':
-                            fraction=chosen.get('grasp_fraction')
                             if not fraction:raise ValueError('请先点击“选择袋口夹取点”并在图像中选点')
                             x0,y0,x1,y1=selected['box'];grasp_pixel=[x0+fraction[0]*(x1-x0),y0+fraction[1]*(y1-y0)]
                             a,b,c,d=chosen['box'];old_pixel=[a+fraction[0]*(c-a),b+fraction[1]*(d-b)]
@@ -680,7 +714,7 @@ def main():
                                     reference=dimension_reference,grasp_pixel=grasp_pixel)
                             except DepthQualityError as exc:
                                 sample=None
-                                if temporary and not samples and shape=='cylinder' and not image_cropped(mask):
+                                if temporary and not samples and shape=='cylinder':
                                     solid=dict(measured_product,geometry='solid',grasp_shape_source='measured_solid')
                                     try:sample=measure(frame,mask,T,up,solid,cfg,temporary=True)
                                     except DepthQualityError:pass
@@ -804,7 +838,7 @@ def main():
                             previous=scan_local_misses.pop(selected['id'],None) if can_dock and cmd.get('_review_stationary_miss') else None
                             if previous is not None:
                                 # Reuse only this scan's stationary result, while the target is still at its recorded position.
-                                if np.linalg.norm(center-previous[0])<=float(planned_product['diameter_m'])/2:
+                                if np.linalg.norm(center-previous[0])<=CENTER_TOLERANCE_M:
                                     select_operation_dock(timed_out=previous[1])
                             plan,planner,selected_cfg,tcp,center,correction=plan_before_docking(
                                 arm_pool.plan,select_operation_dock if can_dock else None,q,center,planned_product,
@@ -849,7 +883,9 @@ def main():
                             check_base_anchor(robot.base_sample(),grasp_base_anchor)
                             plan['base_anchor']=grasp_base_anchor
                         from .grip_width import closing_command
-                        plan['grip_command']=closing_command(plan['grasp_width_m'],cmd.get('grip_tightening_mm',5.),cfg)
+                        plan['grip_command']=closing_command(plan.get('grasp_width_m'),cmd.get('grip_tightening_mm',5.),cfg)
+                        plan['target_reference']=('manual_point' if grasp_pixel is not None else
+                            'visible_surface' if geometry.get('center_source') in ('observed_face_contact','visible_midsection') else 'object_center')
                         plan['geometry']=geometry
                         receipt_path=run/'prepare_result.json'
                         receipt=json.loads(receipt_path.read_text('utf-8')) if receipt_path.exists() else {}
@@ -872,7 +908,7 @@ def main():
                         cv2.imwrite(str(run/'scene.jpg'),frame['image'])
                         camera.overlay.set_path(project_live_path(points,q),ident)
                         emit('planned',request_id=ident,center=center.tolist(),pixels=pixels,shape=list(frame['image'].shape),
-                             grip_command=plan['grip_command'],
+                             grip_command=plan['grip_command'],target_reference=plan['target_reference'],
                              arm=cfg['arm'],tool_geometry=cfg.get('tool_geometry',{}),
                              plan_id=plan['plan_id'],filename=filename,prepare_token=plan['prepare_token'],
                              requires_reset=requires_reset,start_mode=plan['start_mode'],
@@ -922,6 +958,7 @@ def main():
                                                  (isinstance(exc,CandidateUnavailable) and getattr(exc,'dock_eligible',False)))
         except Exception as exc:emit('fatal',text=str(exc))
         finally:
+            if 'perception' in locals():perception.qwen.close()
             if 'arm_pool' in locals():arm_pool.close()
             if camera:camera.close()
             if robot:robot.close()

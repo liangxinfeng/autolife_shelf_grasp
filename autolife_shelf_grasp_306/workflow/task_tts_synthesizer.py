@@ -20,7 +20,10 @@ def main():
         num_threads=2,debug=False,provider='cpu'),max_num_sentences=1)
     if not config.validate():raise RuntimeError('本地TTS配置校验失败')
     tts=sherpa_onnx.OfflineTts(config);audio=tts.generate(sys.stdin.read(),sid=0,speed=a.speed)
-    samples=(np.clip(np.asarray(audio.samples,dtype=float)*a.volume,-1,1)*32767).astype('<i2')
+    samples=np.asarray(audio.samples,dtype=float)
+    peak=float(np.max(np.abs(samples),initial=0.))
+    gain=min(2.,.85/max(peak,1.e-9))
+    samples=(np.clip(samples*gain*a.volume,-1.,1.)*32767).astype('<i2')
     with wave.open(a.output,'wb') as f:
         f.setnchannels(1);f.setsampwidth(2);f.setframerate(audio.sample_rate);f.writeframes(samples.tobytes())
 

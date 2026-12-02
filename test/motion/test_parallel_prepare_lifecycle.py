@@ -112,3 +112,15 @@ def test_owner_is_set_before_a_synchronous_start_failure(monkeypatch):
     monkeypatch.setattr(module,'ParallelPrepare',Starts)
     module.start(owner,'grasp')
     assert owner.parallel_prepare is None
+
+
+@pytest.mark.parametrize('same_step,cancelled,notify',[(True,False,True),(False,False,False),(True,True,False)])
+def test_early_arm_prepare_failure_scoped_to_task(pending,same_step,cancelled,notify):
+    pending.side='pending'
+    pending.cancelled=cancelled
+    pending.workflow_token='run:1'
+    pending.owner.workflow.cursor=NS(token='run:1' if same_step else 'other:1')
+    (pending.owner.run/'execution_result.json').write_text(json.dumps(
+        dict(execution_id=pending.token,reason='双臂通信离线',status='stopped')))
+    pending.finished(1)
+    assert (('failed','双臂通信离线') in pending.events) == notify

@@ -21,66 +21,28 @@ def test_explicit_device_wins_without_probing_desktop(monkeypatch,tmp_path):
     assert command==['aplay','-q','-D','plughw:CARD=External,DEV=0','voice.wav']
 
 
-@pytest.mark.parametrize('service,player',[('pactl','paplay'),('pw-cli','pw-play')])
-def test_auto_uses_available_desktop_service_instead_of_raw_card(monkeypatch,tmp_path,service,player):
-    monkeypatch.setenv('PULSE_SERVER','unix:/fake/session/pulse/native')
-    monkeypatch.setattr(audio.shutil,'which',lambda name:'/usr/bin/'+name)
-    calls=[]
-    def probe(command,**kwargs):
-        calls.append(command)
-        return subprocess.CompletedProcess(command,0 if command[0]==service else 1)
-    monkeypatch.setattr(audio.subprocess,'run',probe)
-    command,env=audio.playback_command('voice.wav','auto',tmp_path/'absent_alsa')
-    assert command==[player,'voice.wav'] and calls[-1][0]==service
+def test_auto_selects_local_analogue_only(monkeypatch,tmp_path):
+    monkeypatch.setattr(Path,'is_socket',lambda path:True)
+    monkeypatch.setenv('PULSE_SERVER','tcp:remote')
+    monkeypatch.setenv('PULSE_SINK','nx_voice_out')
+    monkeypatch.setattr(audio.shutil,'which',lambda name:name)
+    outputs=[dict(name='nx_voice_out',properties={}),
+             dict(name='alsa_output.card.hdmi-stereo',properties={'alsa.card':'0'}),
+             dict(name='alsa_output.card.analog-stereo',properties={'alsa.card':'1'})]
+    def query(args,**kwargs):
+        assert args==['pactl','-f','json','list','sinks']
+        return subprocess.CompletedProcess(args,0,stdout=json.dumps(outputs))
+    monkeypatch.setattr(audio.subprocess,'run',query)
+    cmd,env=audio.playback_command('voice.wav',asound=tmp_path)
+    assert cmd==['paplay','--device=alsa_output.card.analog-stereo','--volume=65536','voice.wav']
+    assert env['PULSE_SERVER'].startswith('unix:/run/user/') and 'PULSE_SINK' not in env
 
 
-@pytest.mark.parametrize('unavailable',['no_tools','not_running','timeout'])
-def test_no_desktop_service_keeps_existing_alsa_selection(monkeypatch,tmp_path,unavailable):
-    monkeypatch.setenv('PULSE_SERVER','unix:/fake/session/pulse/native')
-    monkeypatch.setattr(audio.shutil,'which',lambda name:None if unavailable=='no_tools' else '/usr/bin/'+name)
-    def probe(command,**kwargs):
-        if unavailable=='timeout':raise subprocess.TimeoutExpired(command,2)
-        return subprocess.CompletedProcess(command,1)
-    monkeypatch.setattr(audio.subprocess,'run',probe)
-    command,env=audio.playback_command('voice.wav','auto',alsa_cards(tmp_path))
-    assert command==['aplay','-q','-D','sysdefault:CARD=PCH','voice.wav']
-
-
-def test_no_service_or_card_reports_failure(monkeypatch,tmp_path):
-    monkeypatch.setattr(audio.shutil,'which',lambda name:None)
-    (tmp_path/'pcm').write_text('00-03: HDMI : playback 1\n')
-    with pytest.raises(ValueError,match='未发现唯一机载扬声器'):
-        audio.playback_command('voice.wav','auto',tmp_path)
-
-
-def test_ssh_missing_runtime_uses_only_current_users_owned_directory(monkeypatch,tmp_path):
-    uid=tmp_path.stat().st_uid
-    monkeypatch.setattr(audio.os,'getuid',lambda:uid,raising=False)
-    runtime=tmp_path/'users'/str(uid);runtime.mkdir(parents=True)
-    monkeypatch.setattr(audio,'Path',lambda value:tmp_path/'users' if value=='/run/user' else Path(value))
-    monkeypatch.delenv('XDG_RUNTIME_DIR',raising=False)
-    monkeypatch.delenv('PULSE_SERVER',raising=False)
-    monkeypatch.setattr(Path,'is_socket',lambda path:path==runtime/'pulse/native')
-    monkeypatch.setattr(audio.shutil,'which',lambda name:'/usr/bin/'+name)
-    def probe(command,**kwargs):
-        assert kwargs['env']['XDG_RUNTIME_DIR']==str(runtime)
-        assert kwargs['env']['PULSE_SERVER']=='unix:'+str(runtime/'pulse/native')
-        return subprocess.CompletedProcess(command,0)
-    monkeypatch.setattr(audio.subprocess,'run',probe)
-    command,env=audio.playback_command('voice.wav','auto',tmp_path/'absent_alsa')
-    assert command==['paplay','voice.wav'] and env['XDG_RUNTIME_DIR']==str(runtime)
-
-
-def test_missing_desktop_socket_does_not_autospawn_pulse(monkeypatch,tmp_path):
-    monkeypatch.delenv('PULSE_SERVER',raising=False)
-    monkeypatch.setenv('XDG_RUNTIME_DIR',str(tmp_path/'no_session'))
-    monkeypatch.setattr(audio.shutil,'which',lambda name:'/usr/bin/'+name)
-    def probe(command,**kwargs):
-        assert command[0]!='pactl'
-        return subprocess.CompletedProcess(command,1)
-    monkeypatch.setattr(audio.subprocess,'run',probe)
-    command,env=audio.playback_command('voice.wav','auto',alsa_cards(tmp_path))
-    assert command==['aplay','-q','-D','sysdefault:CARD=PCH','voice.wav']
+def test_ambiguous_desktop_or_no_server_uses_board_alsa(monkeypatch,tmp_path):
+    assert audio.physical_sink([dict(name='nx_voice_out',properties={})]) is None
+    monkeypatch.setattr(Path,'is_socket',lambda path:False)
+    cmd,_=audio.playback_command('voice.wav',asound=alsa_cards(tmp_path))
+    assert cmd==['aplay','-q','-D','sysdefault:CARD=PCH','voice.wav']
 
 
 @pytest.mark.parametrize('failed',[False,True])
@@ -96,6 +58,7 @@ def test_worker_uses_selected_desktop_route_once_and_does_not_retry_raw_device(m
     calls=[]
     def playback(command,**kwargs):
         calls.append(command)
+        assert len(kwargs['pass_fds'])==1
         assert kwargs['env']=={'XDG_RUNTIME_DIR':'/runtime'} and kwargs['check']
         if failed:raise subprocess.CalledProcessError(1,command)
         return subprocess.CompletedProcess(command,0)
@@ -107,3 +70,61 @@ def test_worker_uses_selected_desktop_route_once_and_does_not_retry_raw_device(m
         worker.main();result=json.loads(capsys.readouterr().out)
         assert result['playback']=='paplay' and result['cache_hit']
     assert calls==[['paplay',str(target)]]
+
+
+def test_cleanup_speech_is_bounded_and_never_preempts_custom_audio(monkeypatch,tmp_path):
+    from PyQt5.QtCore import QObject
+    from unittest.mock import Mock
+    from autolife_shelf_grasp_306 import task_speech as voice
+    root=QObject();root.root=tmp_path
+    model=tmp_path/'models/task_tts/models/hifigan_v2.onnx';model.parent.mkdir(parents=True);model.touch()
+    player=voice.TaskSpeech(root)
+    clock=[10.];monkeypatch.setattr(voice.time,'monotonic',lambda:clock[0]);player.start=Mock()
+    player.announce('step-a','scan');player.announce('step-a','scan')
+    clock[0]=12.;player.announce('step-a','move')
+    assert player.start.call_count==1
+    clock[0]=18.;player.announce('step-a','empty')
+    player.start.assert_called_with('cleanup-cue',voice.CLEANUP_LINES['empty'])
+    player.proc=object();player.token='custom';player.stop=Mock()
+    clock[0]=30.;player.announce('step-b','scan');player.stop_announcement()
+    assert player.start.call_count==2 and not player.stop.called
+    player.token='cleanup-cue';player.stop_announcement();player.stop.assert_called_once()
+
+
+def test_cleanup_cue_failure_does_not_stop_task(monkeypatch,tmp_path):
+    from PyQt5.QtCore import QObject
+    from unittest.mock import Mock
+    from autolife_shelf_grasp_306.task_speech import TaskSpeech
+    root=QObject();root.root=tmp_path
+    model=tmp_path/'models/task_tts/models/hifigan_v2.onnx';model.parent.mkdir(parents=True);model.touch()
+    player=TaskSpeech(root);player.start=Mock(side_effect=OSError('no speaker'))
+    player.announce('step','move')
+    player.announce('step','move')
+    assert player.start.call_count==1
+
+
+def test_result_queue_waits_for_previous_audio_and_deduplicates(monkeypatch):
+    from PyQt5.QtCore import QObject
+    from autolife_shelf_grasp_306.task_speech import ResultSpeech
+    owner=QObject()
+    player=ResultSpeech(owner)
+    calls=[]
+    def play(receipt,text):
+        calls.append(text)
+        player.proc=object()
+    monkeypatch.setattr(player,'start',play)
+    player.enqueue('pick-1','第一件')
+    player.enqueue('pick-1','第一件')
+    player.enqueue('pick-2','第二件')
+    player.enqueue('task','任务完成')
+    assert calls==['第一件']
+    player.proc=None
+    player.completed.emit('pick-1',True,'')
+    assert calls==['第一件','第二件']
+    player.proc=None
+    player.completed.emit('pick-2',False,'仿真播放失败')
+    assert calls==['第一件','第二件','任务完成']
+    player.enqueue('queued','取消后不播')
+    player.proc=None
+    player.clear()
+    assert not player.pending

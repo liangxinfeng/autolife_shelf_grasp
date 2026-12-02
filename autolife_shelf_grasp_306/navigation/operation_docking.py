@@ -90,6 +90,21 @@ def context(run,cmd):
                 samples=api.sample_chain(chain))
 
 
+def approach_goal_tolerance():
+    # ChainTrack selects Nav2's goal_checker. Match its XY and yaw tolerance
+    # when deciding if another pose is distinct from the current one.
+    from .navigation_logic import NAV
+    import yaml
+    try:
+        cfg=yaml.safe_load((NAV/'config/nav2_params.yaml').read_text())
+        checker=cfg['controller_server']['ros__parameters']['goal_checker']
+        values=tuple(float(checker[k]) for k in ('xy_goal_tolerance','yaw_goal_tolerance'))
+        if all(math.isfinite(v) and v>0 for v in values):return values
+    except (OSError,TypeError,ValueError,KeyError,yaml.YAMLError):
+        pass
+    return .05,.05
+
+
 def visited_cleanup_position(pose,visited):
     return any(math.dist(pose[:2],old[:2])<.08 for old in visited)
 
@@ -97,6 +112,8 @@ def visited_cleanup_position(pose,visited):
 def shortlist(ctx,ground,targets,shoulders,view=None,products=None):
     """当前位置不挪；候选至少留6cm链长余量，优先中间工作区而非最小位移。"""
     observation_dock=bool(ctx.get('observation_dock') or ctx.get('cleanup'))
+    xy_tol,yaw_tol=ctx.get('arrival_tolerance',(.05,.05))
+    position_tolerance,heading_tolerance=(xy_tol,yaw_tol) if observation_dock else (.025,.06)
     rows=[];inverse=np.linalg.inv(ground);before=se2(ctx['pose'])
     counts=dict(samples=len(ctx['samples']),current_position=0,not_visible=0,visited=0,
                 insufficient_margin=0,geometric_rows=0,duplicate_rows=0)
@@ -112,7 +129,8 @@ def shortlist(ctx,ground,targets,shoulders,view=None,products=None):
             for chosen,view_score,visibility in options:
                 # 同一位置可换朝向；只有位姿都未改变时才不值得再次停靠。
                 yaw_change=abs(math.atan2(math.sin(chosen['yaw']-ctx['pose'][2]),math.cos(chosen['yaw']-ctx['pose'][2])))
-                if distance<.025 and yaw_change<.06:counts['current_position']+=1;continue
+                if distance<=position_tolerance and yaw_change<=heading_tolerance:
+                    counts['current_position']+=1;continue
                 if any(math.hypot(chosen['x']-p[0],chosen['y']-p[1])<.08 and abs(math.atan2(math.sin(chosen['yaw']-p[2]),math.cos(chosen['yaw']-p[2])))<.35 for p in ctx.get('visited',[])):
                     counts['visited']+=1;continue
                 pose=[chosen[k] for k in ('x','y','yaw')];B=np.linalg.inv(se2(pose))@before;T=inverse@B@ground
@@ -128,9 +146,12 @@ def shortlist(ctx,ground,targets,shoulders,view=None,products=None):
                     # 优先把目标放在肩前，避免侧向伸到底。余量只用于排序。
                     delta=contact-shoulder
                     score+=abs(math.atan2(delta[1],delta[0]))+4.*max(0.,.06-margin)/radius
-                rows.append(dict(candidate=chosen,arm=side,point=moved,T=T,B=B,score=score,margin_m=margin,visibility=visibility))
+                # Arc tracking can leave a target at the very same point relative
+                # to the gripper. Compare both the new contact and viewing angle.
+                effect=max(np.linalg.norm(moved-point)/(2.*xy_tol),yaw_change/(4.*yaw_tol))
+                rows.append(dict(adjustment_effect=float(effect),candidate=chosen,arm=side,point=moved,T=T,B=B,score=score,margin_m=margin,visibility=visibility))
     if observation_dock:
-        rows.sort(key=lambda row:(max(0.,.06-row['margin_m']),row['score']))
+        rows.sort(key=lambda row:(row['adjustment_effect']<1.,max(0.,.06-row['margin_m']),row['score']))
     else:rows.sort(key=lambda row:row['score'])
     counts['geometric_rows']=len(rows)
     # 保留不同朝向；同点另一朝向可能才有底盘净空。导航筛选前不能截断，
@@ -261,7 +282,7 @@ def grasp(run,cmd,pool,q,point,product,cfg,anchor,stopped,on_status,observation,
     from autolife_handeye_calibration_306.core import TORSO
     from .planning_control import PlanningCancelled,PlanningControl,PlanningTimeout
     from .vendor_grasp_trajectory import validate_blocks
-    from .core import atomic_json
+    from .core import diagnostic_json
     ctx=context(run,cmd);ctx['visited']=cmd.get('_operation_visited',[]);ground=pool.fk.fk('Link_Zero_Point',TORSO,q)
     ctx['cleanup_visited']=cmd.get('_cleanup_visited',[])
     if cmd.get('_cleanup_chain_sha') and (cmd['_cleanup_chain_sha']!=ctx['chain_sha256'] or cmd.get('_cleanup_map')!=ctx['map']):
@@ -278,6 +299,7 @@ def grasp(run,cmd,pool,q,point,product,cfg,anchor,stopped,on_status,observation,
     ctx['grasp']=True
     ctx['observation_dock']=True
     ctx['require_grasp_path']=True
+    ctx['arrival_tolerance']=approach_goal_tolerance()
     if view is None:raise ValueError('当前相机视野不可用')
     ctx['cleanup_offsets']={side:np.asarray(configs[side][0].get('target_offset_torso_mm',[0,0,0]))/1000 for side in sides}
     ctx['waist_reach']={side:waist_allowance(pool.fk,q,shoulders[side][0],configs[side][0]) for side in sides}
@@ -298,6 +320,12 @@ def grasp(run,cmd,pool,q,point,product,cfg,anchor,stopped,on_status,observation,
         if stopped():raise PlanningCancelled('用户已停止规划')
         deadline=time.monotonic()+6.
         diag['stage']='grasp_path'
+        fallback=None
+        # Before spending the rest of the budget on another arm at the same
+        # spot, try a different parking pose with a fresh reachable approach.
+        if cleanup and len(rows)>1:
+            alternate=next((i for i,r in enumerate(rows) if r['candidate']['index']!=rows[0]['candidate']['index']),None)
+            if alternate is not None:rows.insert(1,rows.pop(alternate))
         for row in rows:
             if stopped():raise PlanningCancelled('用户已停止规划')
             remaining=deadline-time.monotonic()
@@ -305,10 +333,10 @@ def grasp(run,cmd,pool,q,point,product,cfg,anchor,stopped,on_status,observation,
             side=row['arm'];c,tcp=configs[side]
             center=row['point']+ctx['cleanup_offsets'][side]
             obj=transform_product(products[side],row['T'])
-            check=dict(arm=side,chain_index=row['candidate']['index'])
+            check=dict(arm=side,chain_index=row['candidate']['index'],adjustment_effect=round(row.get('adjustment_effect',0.),3))
             diag['key_pose_checks'].append(check)
             began=time.monotonic()
-            control=PlanningControl(stopped,on_status,timeout_sec=min(4.,remaining))
+            control=PlanningControl(stopped,on_status,timeout_sec=min(3. if cleanup and len(rows)>1 else 4.,remaining))
             try:
                 planner=pool.native_planner(c,control)
                 planner.preferred_grasp_yaw=None
@@ -316,7 +344,11 @@ def grasp(run,cmd,pool,q,point,product,cfg,anchor,stopped,on_status,observation,
                 validate_blocks(dict(path,config=c))
                 control.checkpoint()
             except (ValueError,PlanningTimeout) as exc:
-                check.update(status='unresolved',reason=str(exc))
+                check.update(status='timeout' if isinstance(exc,PlanningTimeout) else 'rejected',reason=str(exc))
+                if stopped():raise PlanningCancelled('用户已停止规划') from exc
+                if (cleanup and fallback is None and isinstance(exc,PlanningTimeout)
+                        and row.get('adjustment_effect',0.)>=1. and (row.get('visibility') or {}).get('pixel')):
+                    fallback=row
                 continue
             finally:
                 check['seconds']=round(time.monotonic()-began,3)
@@ -330,16 +362,41 @@ def grasp(run,cmd,pool,q,point,product,cfg,anchor,stopped,on_status,observation,
             if cleanup:result['cleanup_step']=cmd['cleanup_step']
             diag.update(status='selected',selected_arm=side,selected_pose=result['goal_pose'],chain_index=check['chain_index'])
             return result
-        raise ValueError('当前候选停靠位在本轮预算内未得到完整抓取路径，底盘保持原位')
+        if fallback is not None:
+            if stopped():raise PlanningCancelled('用户已停止规划')
+            side=fallback['arm'];target=(ground@np.r_[targets[side],1.])[:3]
+            result=package('grasp',ctx,fallback,q,anchor,target,time.monotonic()-started,0)
+            result.update(decision_stage='cleanup_observation',cleanup_step=cmd['cleanup_step'],
+                          navigation_screened=True,path_checked=False,reach_checked=False)
+            diag.update(status='selected',stage='cleanup_observation',selected_arm=side,
+                        selected_pose=result['goal_pose'],chain_index=fallback['candidate']['index'])
+            return result
+        checks=diag['key_pose_checks']
+        reasons=list(dict.fromkeys(c['reason'] for c in checks if c['status']=='rejected'))
+        timed=sum(c['status']=='timeout' for c in checks)
+        if timed:reasons.append(f'{timed} 次候选预测达到时限')
+        if len(checks)<len(rows):reasons.append('剩余候选尚未检查')
+        raise ValueError('停靠候选未取得完整抓取路径：'+'；'.join(reasons[:3])+'，底盘保持原位')
     except Exception as exc:
         diag.update(status='failed',reason=str(exc));raise
     finally:
         diag['seconds']=round(time.monotonic()-started,3)
         if cleanup:
             diag['target_by_arm']={s:np.asarray(p).tolist() for s,p in targets.items()}
-        atomic_json(Path(run)/'operation_diagnostics.json',diag)
+        diagnostic_json(Path(run)/'operation_diagnostics.json',diag)
         if type(cmd.get('request_id')) is int:
-            atomic_json(Path(run)/f"operation_diagnostics_{cmd['request_id']}.json",diag)
+            # Retain the real observation BEFORE moving. The live grasp input
+            # is replaced after arrival, which can change both depth and hull.
+            if cleanup:
+                try:
+                    source=json.loads((Path(run)/'grasp_input.json').read_text('utf8'))
+                except (OSError,ValueError):source={}
+                if source.get('request_id')==cmd['request_id']:
+                    source['arm_products']={s:{k:v for k,v in obj.items() if k not in ('features','examples')}
+                                            for s,obj in products.items()}
+                    source['reach_hint']=cmd.get('_operation_reach_hint')
+                    diag['stationary_input']=source
+            diagnostic_json(Path(run)/f"operation_diagnostics_{cmd['request_id']}.json",diag)
 
 
 def place(run,cmd,planner,q,tcp,grasp_plan,points,table,settings,anchor,stopped,on_status):

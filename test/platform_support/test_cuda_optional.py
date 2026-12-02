@@ -19,7 +19,7 @@ def qt():
 def window(qt,tmp_path,monkeypatch):
     (tmp_path/'data').mkdir();run=tmp_path/'run';run.mkdir()
     w=Window(tmp_path,run,start_worker=False)
-    for timer in (w.timer,w.automatic.timer,w.navigation.product_timer,w.studio.timer):timer.stop()
+    for timer in (w.timer,w.automatic.timer,w.studio.timer):timer.stop()
     w.receive_event(dict(event='vision_unavailable',text='CUDA不可用'))
     w.launch_motion=Mock(side_effect=AssertionError('Unexpected physical motion'))
     w.studio.execute=Mock();w.studio.adjust_posture=Mock();w.studio.prepare_posture=Mock()

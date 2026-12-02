@@ -13,7 +13,7 @@ from autolife_handeye_calibration_306.verification_trajectory import JointPath
 from control_center_joint_control.joint_definitions import GROUPS
 
 
-def timed_samples(path, caps, accels, path_speed_limit=None, *, return_progress=False, acceleration_share=.40):
+def timed_samples(path, caps, accels, path_speed_limit=None, *, return_progress=False, acceleration_share=.40, single_peak=False):
     """离线前后扫描定时：只在曲率大的局部减速，不把整段一同拖慢。
 
     q'=dq/ds；关节加速度=q''·路径速度²+q'·路径加速度。
@@ -37,6 +37,12 @@ def timed_samples(path, caps, accels, path_speed_limit=None, *, return_progress=
     for i in range(len(s)-2,-1,-1):
         a=min(acceleration[i+1],acceleration[i])
         speeds[i]=min(speeds[i],np.sqrt(speeds[i+1]**2+2*a*(s[i+1]-s[i])))
+    if single_peak:
+        # Suppress short accelerations between neighbouring bends. The largest
+        # admissible speed remains the peak; no joint or curvature cap is raised.
+        peak = int(np.argmax(speeds))
+        speeds[:peak] = np.minimum.accumulate(speeds[:peak][::-1])[::-1]
+        speeds[peak+1:] = np.minimum.accumulate(speeds[peak+1:])
     intervals=2*np.diff(s)/np.maximum(speeds[:-1]+speeds[1:],1e-9)
     stamps=np.r_[0.,np.cumsum(intervals)]
     duration=max(.3,float(stamps[-1]))
@@ -83,6 +89,19 @@ def entry_speed_profile(planner,plan,pre,entry):
     return np.column_stack((s,caps)).tolist()
 
 
+def return_speed_limit(path, progress):
+    """Reserve tracking room at bends without limiting straight portions."""
+    tangent = path.curve(progress, 1)
+    second = path.curve(progress, 2)
+    norm_sq = np.sum(tangent * tangent, axis=1)
+    parallel = np.sum(tangent * second, axis=1) / np.maximum(norm_sq, 1.e-12)
+    curvature = np.max(np.abs(second - parallel[:, None] * tangent), axis=1)
+    # Local chord error scales with curvature times travel squared / 8.
+    # Leave room inside the runtime 0.5-degree test for sampled feedback.
+    tracking_seconds = .40
+    return np.sqrt(8. * .28 / np.maximum(curvature, 1.e-12)) / tracking_seconds
+
+
 def build_blocks(plan, cfg, *, pregrasp_boundary=None):
     """预抓/抓点连续通过；闭爪后抬起/收回连续通过，不在路径采样点等待。"""
     names = plan['controlled_joints']
@@ -115,6 +134,9 @@ def build_blocks(plan, cfg, *, pregrasp_boundary=None):
             grid,speed_caps=np.asarray(speed_profile,float).T
             if not np.isfinite(grid).all() or np.any(np.diff(grid)<=0):raise ValueError('进爪时序无效')
             limit=lambda s:np.interp(s,grid,speed_caps)
+        smooth_return = bool(blocks) and plan.get('carry_timing_version') == 2
+        if smooth_return:
+            limit = lambda s: return_speed_limit(path, s)
         if pregrasp_boundary is not None and pending[0]['phase']=='pregrasp':
             prefix=JointPath(names,pending[0]['waypoints'])
             sampled,duration,progress=timed_samples(path,caps,accels,limit,return_progress=True,acceleration_share=.48)
@@ -122,7 +144,8 @@ def build_blocks(plan, cfg, *, pregrasp_boundary=None):
             # last interval when the pregrasp knot falls between two samples.
             pregrasp_boundary.append(float(np.interp(prefix.length,progress,np.arange(len(progress)))))
         else:
-            sampled,duration=timed_samples(path,caps,accels,limit,acceleration_share=.48)
+            sampled,duration=timed_samples(path,caps,accels,limit,acceleration_share=.48,
+                                          single_peak=smooth_return)
         blocks.append(dict(name='接近并夹取' if not blocks else '抬起并收回',
             carrying=bool(blocks), close_after=segment['phase']=='grasp',
             duration_sec=float(duration),
@@ -189,19 +212,41 @@ class NativeTrajectoryAdapter:
         self.on_sample=lambda actual,command:None
         self._generation = 0
         self._running = False
+        self.carry_lead = None
+        self.stream_stats = None
+        self.grasp_block = None
+        self.last_write_time = None
 
-    def run(self, trajectory, waypoints, **options):
+    def run(self, trajectory, waypoints, *, continuing_carry=False, grasp_block=False, **options):
         """A synchronous block owns its writes until return, cancellation or failure."""
         if self._running:
             raise RuntimeError('原厂轨迹段仍在执行')
         self._generation += 1
         self._running = True
         try:
+            review = getattr(self.node, 'measured_path', None)
+            if review is not None:
+                if continuing_carry:
+                    from .motion import feedback_lead
+                    self.carry_lead = feedback_lead(self.plan['config'],'carry')
+                self.stream_stats = None
+                review.connect(self, trajectory, waypoints, options)
+                if grasp_block:
+                    from .measured_path import CheckedGraspBlock
+                    actual = self.checked()
+                    self.grasp_block = CheckedGraspBlock(review,self.plan,waypoints,actual,options['rate_hz'])
+                    if self.grasp_block.fixed_changed(actual):
+                        self.grasp_block.validate_remaining(actual,self.checked)
+                    self.stream_stats = dict(writes=0,measured_checks=0,path_rechecks=self.grasp_block.rechecks,
+                                             feedback_sec=0.,geometry_sec=0.,max_write_gap_sec=0.)
+                    self.last_write_time = None
             completed = trajectory(self, waypoints, **options)
             # Older interpolation functions return None on normal completion.
             if completed is False:
                 raise ValueError('原厂轨迹已中止，未进入下一动作')
         finally:
+            self.grasp_block = None
+            self.carry_lead = None
             self._running = False
 
     def _motion_generation(self):
@@ -228,7 +273,10 @@ class NativeTrajectoryAdapter:
         return self.vectors(self.last)
 
     def _set_target_body_joints_deg(self, left, right):
+        stats = self.stream_stats if self.grasp_block is not None else None
+        if stats is not None: started = time.monotonic()
         actual=self.checked()  # 停止在每次原厂写目标之前生效；异常直接退出同步调用。
+        if stats is not None: stats['feedback_sec'] += time.monotonic()-started
         if len(left) != 11 or len(right) != 11 or not np.allclose(left[:4], right[:4], atol=1e-9):
             raise ValueError('原厂轨迹返回的腰腿/手臂顺序无效')
         q = {**self.last, **dict(zip(BODY+ARMS['left']+ARMS['right'],
@@ -238,14 +286,54 @@ class NativeTrajectoryAdapter:
         arms_only=self.plan.get('arms_only_reset') is True
         if arms_only and self.plan.get('controlled_joints')!=ARMS['left']+ARMS['right']:
             raise ValueError('双臂复位关节集合无效')
+        review = getattr(self.node, 'measured_path', None)
         for n in (BODY+NECK if arms_only else BODY[:2]+ARMS['right' if self.side=='left' else 'left']):
-            if abs(q[n]-self.plan['source_q'][n]) > 1e-6:
+            if review is not None:
+                # Never dispatch an interpolated target for an excluded axis.
+                # Keep the design reference in q for drift/geometry comparison.
+                q[n]=self.plan['source_q'][n]
+            elif abs(q[n]-self.plan['source_q'][n]) > 1e-6:
                 raise ValueError('原厂插值意外改变固定关节')
+        policy=self.plan.get('joint_limit_policy')
+        if policy is not None:
+            # Validate the outgoing command independently of feedback used for geometry.
+            from .joint_limits import check_pose
+            check_pose(policy,q)
         payload = {GROUPS[g]['command_key']: [q[n] for n,*_ in GROUPS[g]['joints']]
                    for g in (('left_arm','right_arm') if arms_only else ('leg_waist', self.side+'_arm'))}
+        if review is not None:
+            active = self.plan['controlled_joints']
+            rigid = BODY+NECK+ARMS['left']+ARMS['right']
+            target = {n:q[n] for n in active}
+            if stats is not None: started = time.monotonic()
+            if self.grasp_block is not None:
+                actual = self.grasp_block.before_write(actual,q,self.checked)
+                stats['measured_checks'] += 1
+                stats['path_rechecks'] = self.grasp_block.rechecks
+                stats['fixed_body_rechecks'] = self.grasp_block.fixed_rechecks
+                stats['geometry_sec'] += time.monotonic()-started
+            else:
+                while any(abs(actual[n]-q[n])>.5 for n in rigid):
+                    review.sweep(actual,target)
+                    latest = self.checked()
+                    changed = any(abs(latest[n]-actual[n])>.25 for n in rigid)
+                    actual = latest
+                    if not changed:
+                        break
+            if not arms_only:
+                values = payload[GROUPS['leg_waist']['command_key']]
+                for i,(n,*_) in enumerate(GROUPS['leg_waist']['joints']):
+                    if n not in active:
+                        values[i] = actual[n]
         self.node._publish_vendor(self.node._whole_body_pub, payload)
         self.node._last_operator_activity = time.monotonic()
         self.last = q
+        if stats is not None:
+            now = time.monotonic()
+            if self.last_write_time is not None:
+                stats['max_write_gap_sec'] = max(stats['max_write_gap_sec'],now-self.last_write_time)
+            self.last_write_time = now
+            stats['writes'] += 1
         self.on_sample(actual,q)
 
 
@@ -260,11 +348,26 @@ def load_trajectory_function(cfg):
     return ArmTaskControlBase.move_joints_trajectory
 
 
+def finish_return(endpoint, names, checked, clock, tolerance, max_seconds=0.5):
+    """Keep the last native setpoint active during normal servo tracking lag."""
+    start = clock()
+    while True:
+        actual = checked()  # services stop, pause, heartbeat, faults and fresh feedback
+        error = max(abs(actual[name] - endpoint[name]) for name in names)
+        elapsed = clock() - start
+        if error <= tolerance or elapsed >= max_seconds:
+            return dict(seconds=elapsed, residual_deg=error)
+
+
 def execute_blocks(node, plan, checked, clock, close_gripper, hold, report, trajectory_function=None, entry_samples=None):
     if trajectory_function is None:trajectory_function=load_trajectory_function(plan['config'])
     adapter = NativeTrajectoryAdapter(node, plan, checked, clock)
     names = plan['controlled_joints']; contact = None
+    closed_at = None
     for block in plan['vendor_blocks']:
+        review = getattr(node, 'measured_path', None)
+        if review is not None:
+            review.carrying = bool(block.get('carrying'))
         print('原厂整段轨迹：'+block['name'], flush=True)
         # 回调直接输出原厂位置目标，不创建JointBridge的小目标推进器。
         traj = [[q[n] for n in BODY+ARMS['left']+ARMS['right']] for q in block['waypoints']]
@@ -285,12 +388,18 @@ def execute_blocks(node, plan, checked, clock, close_gripper, hold, report, traj
                 execution_backend='vendor_trajectory_v1',position_sync_active=True))
             last_sample_report[0]=now
         adapter.on_sample=progress
-        adapter.run(trajectory_function, traj,
+        returning = (closed_at is not None and bool(block.get('carrying'))
+                     and all(abs(closed_at[n]-block['waypoints'][0][n])<=1.e-6 for n in names))
+        adapter.run(trajectory_function, traj, continuing_carry=returning, grasp_block=True,
             duration=block['duration_sec'], excluded_joints_name=BODY[:2], rate_hz=60.)
         endpoint = block['waypoints'][-1]
         # 闭爪前必须到抓点；不以仍在追赶的手臂去夹物。中间采样点不等反馈。
         from .phase_arrival import GRASP_ENDPOINT,wait_endpoint
         def arrival_report(value):
+            if adapter.stream_stats is not None:
+                key = 'carry_stream' if returning else 'approach_stream'
+                value = {**value,key:adapter.stream_stats.copy()}
+                print(key,adapter.stream_stats,flush=True)
             report(dict(value,elapsed_sec=clock()-start,planned_sec=block['duration_sec'],
                 execution_backend='vendor_trajectory_v1',position_sync_active=True))
         def checked_endpoint():
@@ -308,5 +417,10 @@ def execute_blocks(node, plan, checked, clock, close_gripper, hold, report, traj
             if entry_samples is not None and isinstance(arrived, dict):
                 entry_samples.append((dict(arrived),dict(endpoint)))
             contact = close_gripper()
-    hold(node, ['leg_waist', plan['config']['arm']+'_arm'])
+            closed_at = endpoint
+    settling = finish_return(endpoint, names, checked, clock, GRASP_ENDPOINT.joint_tolerance_deg)
+    # Keep fixed leg axes at their live positions. Only moving axes inherit the endpoint.
+    hold(node, ['leg_waist', plan['config']['arm']+'_arm'],
+         endpoint={name: endpoint[name] for name in names})
+    print('return_handoff', settling, flush=True)
     return contact

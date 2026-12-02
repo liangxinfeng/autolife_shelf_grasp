@@ -130,6 +130,8 @@ def test_native_interpolation_rejection_tries_next_stationary_approach(monkeypat
     p=VendorGraspPlanner.__new__(VendorGraspPlanner)
     p.cfg={'arm':'left','up_torso':[0.,0.,1.],'T_wrist_tool_quat_xyzw':[0.,0.,0.,1.]};p.guard=SimpleNamespace(begin_fixed_neck=lambda q:None)
     p.configure_source=lambda q:None;p.context=PlanningControl();p.close=lambda:None
+    p.entry_direction_torso=np.array([1.,0.,0.])
+    monkeypatch.setattr(vendor_grasp_trajectory,'entry_speed_profile',lambda *args:{})
     p.candidates=lambda yaws:iter([(0.,False,'direct'),(25.,False,'direct')])
     p.names=['j'];p.bounds=np.zeros((2,2));p.anchor=np.eye(4)
     p.pose=lambda q,tcp:(np.zeros(3),np.eye(3));p.check=lambda *args:None
@@ -148,49 +150,6 @@ def test_native_interpolation_rejection_tries_next_stationary_approach(monkeypat
     monkeypatch.setattr(vendor_grasp_trajectory,'build_blocks',native)
     result=p.plan({'j':0.},np.zeros(3),np.zeros(3),product)
     assert attempts==[0.,25.] and result['yaw']==25. and result['native_checked_states']>=2
-
-
-def test_eccentric_contact_keeps_object_centre_through_native_interpolation(monkeypatch):
-    from autolife_shelf_grasp_306 import local_contact,low_object_grasp,vendor_grasp_trajectory
-    from autolife_shelf_grasp_306.vendor_grasp_planning import VendorGraspPlanner
-    from autolife_shelf_grasp_306.planning_control import PlanningControl
-    p=VendorGraspPlanner.__new__(VendorGraspPlanner)
-    p.cfg={'arm':'left','up_torso':[0.,0.,1.],'approach_yaw_deg':0.,'T_wrist_tool_quat_xyzw':[0.,0.,0.,1.]}
-    p.names=['j'];p.bounds=np.zeros((2,2));p.anchor=np.eye(4);p.context=PlanningControl()
-    p.bounded_seed_recoveries=0;p.candidates=lambda yaws:iter((yaw,False,'direct') for yaw in yaws)
-    physical=np.array([.13,-.008,.02]);contact=np.array([-.023,.010,0.]);centre=np.array([.4,.1,.2])
-    rotation=Rotation.from_euler('z',35.,degrees=True).as_matrix()
-    offset=rotation.T@(-contact)
-    virtual=physical+offset
-    product={'height_m':.15,'diameter_m':.08,'depth_m':.07}
-    source={'j':0.}
-    monkeypatch.setattr(local_contact,'candidates',lambda *args:[dict(yaw=0.,contact=contact,required_opening_m=.05)])
-    monkeypatch.setattr(low_object_grasp,'orientation',lambda *a,**kw:(rotation,))
-    def route(self,q,tcp,target,obj,*unused):
-        np.testing.assert_allclose(tcp,virtual)
-        return dict(segments=[{'phase':ph,'waypoints':[q],'tcp_goal':target} for ph in ('pregrasp','grasp')],tcp=tcp,center=target,product=obj)
-    monkeypatch.setattr(Planner,'_route',route)
-    monkeypatch.setattr('autolife_shelf_grasp_306.pregrasp_clearance.PregraspClearance',
-                        lambda *args:SimpleNamespace(check=lambda q:None,vertices=np.zeros((1,3))))
-    blocks=[dict(carrying=holding,waypoints=[source,{'j':.05}]) for holding in (False,True)]
-    def native(plan,cfg,*,pregrasp_boundary):
-        pregrasp_boundary.append(0.)
-        return blocks
-    monkeypatch.setattr(vendor_grasp_trajectory,'build_blocks',native)
-    p.pose=lambda q,tcp:(centre+rotation@(tcp-virtual),rotation)
-    samples=[]
-    def check(q,tcp,carrying,obj):
-        samples.append(carrying)
-        pos,R=p.pose(q,tcp)
-        np.testing.assert_allclose(pos,centre)
-        np.testing.assert_allclose(pos-R@obj['object_center_offset_wrist'],centre+contact)
-    p.check=check
-    plan=p._local_contact_plan(source,physical,centre,product,0.)
-    assert samples==[False,False,True,True] and plan['native_checked_states']==4
-    assert plan['grasp_contact_mode']=='front_local'
-    np.testing.assert_allclose(plan['physical_tcp'],physical)
-    np.testing.assert_allclose(plan['tcp'],virtual)
-    np.testing.assert_allclose(plan['contact_center'],centre+contact)
 
 
 def test_different_joint_branch_precedes_larger_grasp_angle():

@@ -16,12 +16,12 @@ from autolife_handeye_calibration_306.verification_core import wrist_frame
 from .grasp_collision import CollisionGuard
 from autolife_handeye_calibration_306.verification_trajectory import JointPath
 from control_center_joint_control.joint_definitions import GROUPS
-from .core import departure_clearance,stages,unit,STRAIGHT_ENTRY_SLOPE
+from .core import departure_clearance,stages,unit
 from .bottle import horizontal_basis
 from .motion import configure_grasp_path,configure_reset_path
 from .joint_limits import load_arm_policy,check_pose
 from .carry import carry_goal,departure_gain
-from .object_extent import directional_yaws,projected_width,bbox
+from .object_extent import projected_width,bbox
 
 
 def approach_candidates(yaws=None):
@@ -213,8 +213,9 @@ class Planner:
         if error>.004 or angle>angle_limit+1e-6:raise IKFailure(f'位置误差{error*1000:.1f}mm，方向偏差{np.rad2deg(angle):.1f}°')
         return q
 
-    def check(self,q,tcp,carrying,product):
-        try:check_pose(self.joint_limit_policy,q)
+    def check(self,q,tcp,carrying,product,*,feedback_policy=None):
+        try:check_pose(self.joint_limit_policy if feedback_policy is None else feedback_policy,
+                       q,feedback=feedback_policy is not None)
         except ValueError as exc:raise IKFailure(str(exc)) from exc
         try:self.guard.check(q)
         except ValueError as exc:
@@ -269,12 +270,6 @@ class Planner:
         self.guard.begin_fixed_neck(source)
         started=time.monotonic();failures=[];late_failures=set()
         self.candidate_failures=failures
-        yaws=None
-        if 'bbox_axes_torso' in product:
-            yaws=list(directional_yaws(product,self.cfg))
-            if getattr(self,'front_entry_yaw',None) is not None:
-                yaws=list(dict.fromkeys([self.front_entry_yaw,*yaws]))
-            if not yaws:return self._local_contact_plan(source,tcp,center,product,started)
         if self.cfg.get('fixed_carry_enabled',False) and self.has_common_carry_target():
             # A bad common endpoint cannot be repaired by searching grasp yaws.
             # The precise cylinder orientation is known at contact. Its endpoint
@@ -282,7 +277,7 @@ class Planner:
             self.check(self.carry_target(source),tcp,product.get('carried_shape')!='measured_cylinder',product)
         def ordered_candidates():
             deferred=[]
-            for candidate in self.candidates(yaws):
+            for candidate in self.candidates(None):
                 yaw,flexible,profile=candidate
                 if (yaw,flexible) in late_failures and not profile.startswith('joint_'):
                     deferred.append(candidate)
@@ -309,63 +304,7 @@ class Planner:
                                  'pregrasp_profile':profile,'stage_index':self._candidate_stage,'reason':str(exc),
                                  'pad_contact_only':isinstance(exc,PadContactFailure)})
                 if self._candidate_stage>0 and not profile.startswith('joint_'):late_failures.add((yaw_offset,flexible))
-        if 'measured_footprint_torso' in product:
-            # A feasible whole-width heading does NOT imply a feasible whole
-            # centre path. Retain full held geometry and try measured local
-            # contacts after those centre routes have actually failed.
-            plan=self._local_contact_plan(source,tcp,center,product,started)
-            plan['candidate_failures']=failures+plan.get('candidate_failures',[])
-            plan['contact_fallback_reason']='center_paths_exhausted'
-            return plan
         raise exhausted_paths('多方向路径均未通过：'+failure_summary(failures),failures)
-
-    def _local_contact_plan(self,source,tcp,center,product,started):
-        from .local_contact import candidates
-        from .low_object_grasp import enabled,contact_orientation
-        choices=candidates(product,self.cfg)
-        if not choices:raise exhausted_paths('当前观测中整体及局部夹点均无法容纳物体，或指尖有效插入深度不足',getattr(self,'candidate_failures',[]))
-        toolR=Rotation.from_quat(self.cfg['T_wrist_tool_quat_xyzw']).as_matrix()
-        _,R0=self.pose(source,tcp);failures=[]
-        prior_failures=list(getattr(self,'candidate_failures',[]))
-        self.candidate_failures=prior_failures
-        for choice in choices:
-            f,s,u=horizontal_basis(self.cfg['up_torso'],np.deg2rad(self.cfg['approach_yaw_deg']+choice['yaw']))
-            from .low_object_grasp import orientation
-            yaw_radians=np.deg2rad(self.cfg['approach_yaw_deg']+choice['yaw'])
-            contact=np.asarray(tcp)-np.asarray(product.get('object_center_offset_wrist',[0.,0.,0.]))
-            try:
-                if enabled(product,self.cfg):
-                    contact,result,_=contact_orientation(self,source,contact,[0.,0.,0.],np.asarray(center)+choice['contact'],product,yaw_radians)
-                    desired=result[0]
-                else:
-                    contact=np.asarray(tcp)
-                    desired=orientation(self,source,contact,np.asarray(center)+choice['contact'],product,yaw_radians,adjust_height=True)[0]
-            except IKFailure as exc:
-                failures.append(dict(stage_index=0,reason=str(exc),contact_mode='front_local',
-                                     pad_contact_only=isinstance(exc,PadContactFailure)));continue
-            offset=desired.T@(-choice['contact']);virtual=contact+offset
-            local={**product,'object_center_offset_wrist':offset.tolist(),
-                   'local_contact_torso':choice['contact'].tolist(),
-                   'local_required_opening_m':choice['required_opening_m']}
-            try:
-                if self.cfg.get('fixed_carry_enabled',False) and self.has_common_carry_target():self.check(self.carry_target(source),virtual,True,local)
-            except CollisionFailure as exc:
-                failures.append(dict(stage_index=4,reason=str(exc)));continue
-            # Local geometry is verified with actual IK orientation at every
-            # inserted point; use strict orientation rather than 30deg flex.
-            for yaw,flexible,profile in self.candidates([choice['yaw']]):
-                if flexible:continue
-                self._candidate_stage=0
-                try:
-                    plan=self._route(source,virtual,center,local,False,started,yaw,profile)
-                    plan.update(physical_tcp=plan.get('physical_tcp',np.asarray(tcp).tolist()),grasp_contact_mode='front_local',
-                                contact_center=(np.asarray(center)+choice['contact']).tolist(),candidate_failures=failures)
-                    return plan
-                except (IKFailure,CollisionFailure) as exc:
-                    failure=dict(yaw_offset_deg=yaw,pregrasp_profile=profile,
-                                 stage_index=self._candidate_stage,reason=str(exc),contact_mode='front_local')
-                    failures.append(failure);self.candidate_failures.append(failure)
-        raise exhausted_paths('前端局部开度已通过，但完整路径未通过：'+failure_summary(failures),prior_failures+failures)
 
     def _departure_gain(self,tcp,product,point,rotation,up):
         vertices=None
@@ -373,26 +312,6 @@ class Planner:
             from .low_object_grasp import gripper_vertices
             vertices=gripper_vertices(self)-tcp
         return departure_gain(product,point,rotation,up,vertices)
-
-    def _natural_return(self,source,tcp,product,rotation,started):
-        try:
-            return self._checked_carry_segment(source,tcp,product,rotation,started,[source])
-        except (IKFailure,CollisionFailure):
-            # Raise the natural return curve just where the object clears the
-            # table. This retains the original arm posture progression.
-            goal=self.carry_target(source)
-            up=np.asarray(self.cfg['up_torso'],float)
-            contact,_=self.pose(source,tcp)
-            gain=self._departure_gain(tcp,product,contact,rotation,up)
-            knots=[source]
-            for fraction in (.22,.52):
-                seed={**source,**{n:source[n]+fraction*(goal[n]-source[n]) for n in self.names}}
-                point,attitude=self.pose(seed,tcp)
-                delta=point-contact
-                travel=np.linalg.norm(delta-up*(delta@up))
-                rise=max(0.,departure_clearance(travel)+.006-gain(point,attitude))
-                knots.append(self.solve(seed,tcp,point+up*rise,attitude) if rise else seed)
-            return self._checked_carry_segment(source,tcp,product,rotation,started,knots)
 
     def _carry_segment(self,source,tcp,product,grasp_rotation,started,clearance_waypoints=None):
         return self._checked_carry_segment(source,tcp,product,grasp_rotation,started,clearance_waypoints)
@@ -414,14 +333,15 @@ class Planner:
         up=np.asarray(self.cfg['up_torso'],float)
         start_position,_=self.pose(source,tcp);end_position,_=self.pose(goal,tcp)
         floor=min(float(start_position@up),float(end_position@up))-.005
-        gain=self._departure_gain(tcp,product,start_position,grasp_rotation,up)
+        gain=(self._departure_gain(tcp,product,start_position,grasp_rotation,up)
+              if len(waypoints)>2 else None)
         max_tilt=0.;checked=0
         for values in self.candidate_states(path):
             if time.monotonic()-started>45:raise ValueError('固定持物路径检查超时，请重新规划')
             q={**source,**values};self.check(q,tcp,True,product);checked+=1
             position,rotation=self.pose(q,tcp)
             if float(position@up)<floor:raise IKFailure('持物路径向下绕行，拒绝低位收回')
-            if clearance_waypoints is not None:
+            if gain is not None:
                 delta=position-start_position
                 horizontal=delta-up*float(delta@up)
                 # Without a sensed support surface, do not descend through
@@ -430,7 +350,7 @@ class Planner:
                     raise IKFailure('起瓶区域内路径下降，拒绝压向支撑面')
                 planar = np.linalg.norm(horizontal)
                 if planar < .10 and gain(position,rotation) < departure_clearance(planar) - .002:
-                    raise IKFailure('起瓶区域内物品底部抬离不足，改用连续斜退路径')
+                    raise IKFailure('起瓶区域内物品底部抬离不足')
             tilt=float(np.rad2deg(np.arccos(np.clip(np.dot(rotation.T@up,grasp_rotation.T@up),-1.,1.))))
             if tilt>float(self.cfg.get('carry_max_tilt_deg',45.)):
                 raise IKFailure('持物路径倾斜过大，请调整抓取方向')
@@ -446,10 +366,7 @@ class Planner:
         cfg=self.cfg;self.guard.cache.clear()
         yaw=np.deg2rad(cfg['approach_yaw_deg']+yaw_offset)
         width=product['depth_m'] if product.get('geometry')=='bag_edge' else product['diameter_m']
-        local_contact='local_required_opening_m' in product
-        if local_contact:width=product['local_required_opening_m']-.010
-        elif 'bbox_axes_torso' in product:width=projected_width(product,horizontal_basis(cfg['up_torso'],yaw)[1])
-        if width>cfg['gripper_max_width_m']:raise ContactGeometryFailure('该方向的实测夹取宽度超过夹爪最大开口')
+        has_outline='bbox_axes_torso' in product
         route_cfg=cfg
         from .low_object_grasp import orientation,enabled
         physical_tcp=np.asarray(tcp)-np.asarray(product.get('object_center_offset_wrist',[0.,0.,0.]))
@@ -468,42 +385,14 @@ class Planner:
             tcp=physical_tcp+offset
         if pitch:
             flexible=False  # 低物体不允许柔性朝向退回水平伸入。
-        # Specify the entry line in the stationary chassis frame. Choosing a
-        # wrist yaw, or changing the source waist yaw, must not swing the line.
-        anchor=getattr(self,'anchor',None)
-        if anchor is None and hasattr(getattr(self,'fk',None),'fk'):
-            from autolife_handeye_calibration_306.core import TORSO
-            anchor=self.fk.fk('Link_Zero_Point',TORSO,source)
-        if anchor is None:
-            forward,_,up=horizontal_basis(cfg['up_torso'])
-        else:
-            forward,up=anchor[0,:3],anchor[2,:3]
-        scale=np.hypot(1.,STRAIGHT_ENTRY_SLOPE)
-        standoff=cfg['pregrasp_m']
-        if 'bbox_axes_torso' in product:
-            standoff=(projected_width(product,forward)/2+.04)*scale
-        # Back out of the calibrated contact along the open gripper's own
-        # longitudinal axis. Both endpoints use the same physical TCP and rotation.
+        # Back out along the calibrated gripper axis by the configured distance.
         tool=Rotation.from_quat(cfg['T_wrist_tool_quat_xyzw']).as_matrix()
         direction=unit((desired@tool)[:,0])
-        if not low_contact and product.get('low_object_support'):
-            # The calibrated TCP can be well behind a fingertip. Size the pregrasp
-            # from the actual projected tool, including any off-centre contact.
-            from .low_object_grasp import gripper_vertices
-            relative=(gripper_vertices(self)-np.asarray(tcp))@desired.T
-            outward=-np.asarray(direction)
-            if 'bbox_axes_torso' in product:
-                axes,extent=bbox(product)
-            else:
-                axes=np.column_stack(horizontal_basis(up));w=product['diameter_m']
-                extent=np.array([w,product.get('depth_m',w),product['height_m']])
-            span=np.abs(outward@axes)@extent/2
-            standoff=max(standoff,span-np.min(relative@outward)+.006)
-        route_cfg={**cfg,'pregrasp_m':standoff,'grasp_tool_axis':direction}
+        route_cfg={**cfg,'grasp_tool_axis':direction}
         st=stages(center,yaw,route_cfg)
         continuous=cfg.get('fixed_carry_enabled',False) and cfg.get('carry_return_mode')=='continuous_reset'
         if continuous:st=st[:3]  # No mandatory 20 cm withdrawal detour.
-        return (cfg,yaw,width,local_contact,route_cfg,physical_tcp,low_contact,product,tcp,desired,approach,pitch,low_clearance,height_shift,flexible,st,continuous,contact_fraction)
+        return (cfg,yaw,width,has_outline,route_cfg,physical_tcp,low_contact,product,tcp,desired,approach,pitch,low_clearance,height_shift,flexible,st,continuous,contact_fraction)
 
     def _route(self,source,tcp,center,product,flexible,started,yaw_offset=0.,profile='direct'):
         import copy
@@ -516,28 +405,8 @@ class Planner:
             if isinstance(exc,PadContactFailure):raise
             # A different transit profile cannot change this contact geometry.
             raise ContactGeometryFailure(str(exc)) from exc
-        (cfg,yaw,width,local_contact,route_cfg,physical_tcp,low_contact,product,tcp,desired,approach,pitch,low_clearance,height_shift,flexible,st,continuous,contact_fraction) = geometry
+        (cfg,yaw,width,has_outline,route_cfg,physical_tcp,low_contact,product,tcp,desired,approach,pitch,low_clearance,height_shift,flexible,st,continuous,contact_fraction) = geometry
         toolR=Rotation.from_quat(cfg['T_wrist_tool_quat_xyzw']).as_matrix()
-        minimum_opening=float(width)
-        def check_aperture(q):
-            nonlocal minimum_opening
-            if 'bbox_axes_torso' not in product:return
-            position,rotation=self.pose(q,tcp)
-            if local_contact:
-                from .local_contact import required_opening
-                physical=position-rotation@np.asarray(product['object_center_offset_wrist'])
-                # Before reaching the object, no target material intersects
-                # the jaws; once entering, validate the entire swept prefix.
-                R=rotation@toolR;contact=physical-center
-                required=required_opening(product,contact,R,preopening_margin=0.)
-                minimum_opening=max(minimum_opening,required)
-                if required>cfg['gripper_max_width_m']:raise IKFailure(f'局部伸入路径需要{required*1000:.0f}mm开度')
-                return
-            if np.linalg.norm(position-center)>projected_width(product,horizontal_basis(cfg['up_torso'],yaw)[0])/2+.03:return
-            required=projected_width(product,(rotation@toolR)[:,1])
-            minimum_opening=max(minimum_opening,required)
-            if required>cfg['gripper_max_width_m']:
-                raise IKFailure(f'实测IK夹爪方向需要{required*1000:.0f}mm开度，改试其他方向')
         previous=dict(source);p0,R0=self.pose(source,tcp)
         forward,side,up=horizontal_basis(cfg['up_torso'],yaw)
         # Bias redundancy only, never teleport to a different IK seed. Local
@@ -552,7 +421,6 @@ class Planner:
         route=[];pending_checks=[];checked=0;nominal=desired.copy();max_deviation=0.
         max_grasp_deviation=0.;max_withdraw_tilt=0.
         approach_guard=None
-        natural_return_path=None
         contact_entry=None
         for index,(label,endpoint) in enumerate(st):
             self._candidate_stage=index
@@ -560,13 +428,8 @@ class Planner:
                 contact_rotation=self.pose(previous,tcp)[1]
                 product={**product,'cylinder_axis_wrist':(contact_rotation.T@up).tolist()}
             if continuous and index==2:
-                # A checked natural ascent already clears the table. Avoid solving
-                # an entire Cartesian escape that would then be thrown away.
-                try:
-                    natural_return_path=self._natural_return(previous,tcp,product,desired,started)
-                    break
-                except (IKFailure,CollisionFailure):
-                    pass
+                # Closure is followed by one joint-space return to the carry pose.
+                break
             if time.monotonic()-started>45:raise ValueError('规划超时，请调整物体位置后重试')
             if index==0 and profile.startswith('joint_'):
                 # A straight TCP line from folded reset may hit the torso even
@@ -638,7 +501,6 @@ class Planner:
                 return [q]
             if index==1 and contact_entry is not None:
                 waypoints=contact_entry
-                for knot in waypoints:check_aperture(knot)
                 checked+=len(waypoints)
                 previous=waypoints[-1]
             else:
@@ -646,7 +508,6 @@ class Planner:
                 for t in np.linspace(0,1,count)[1:]:
                     chunk=advance(previous,previous_t,t);previous_t=t
                     for q in chunk:
-                        if index==1:check_aperture(q)
                         self.check(q,tcp,index>=2,product);checked+=1
                         waypoints.append(q)
                     previous=chunk[-1]
@@ -674,7 +535,6 @@ class Planner:
             for v in self.candidate_states(path):
                 if time.monotonic()-started>45:raise ValueError('规划超时，请调整物体位置后重试')
                 q={**source,**v};self.check(q,tcp,index>=2,product);checked+=1
-                if index==1:check_aperture(q)
                 if index==0 and approach_guard is not None:approach_guard.check(q)
                 p,Rcheck=self.pose(q,tcp)
                 if distance_to_polyline(p,reference)>.010:raise IKFailure('平滑轨迹偏离预设路径')
@@ -695,27 +555,23 @@ class Planner:
         if cfg.get('fixed_carry_enabled',False):
             self._candidate_stage=4
             grasp_rotation=self.pose(route[1]['waypoints'][-1],tcp)[1]
-            if natural_return_path is not None:
-                segment,count=natural_return_path
+            if continuous:
+                contact=route[1]['waypoints'][-1]
+                if getattr(self,'context',None):
+                    self.context.set_stage('持物直收',arm=cfg['arm'])
+                segment,count=self._checked_carry_segment(contact,tcp,product,grasp_rotation,started)
             else:
-                clearance=route.pop()['waypoints'] if continuous else None
-                segment,count=self._carry_segment(clearance[0] if continuous else previous,
-                    tcp,product,grasp_rotation,started,clearance)
+                segment,count=self._carry_segment(previous,tcp,product,grasp_rotation,started)
             route.append(segment);checked+=count
             target=self.carry_target(source)
             carry_metadata={'carry_protocol_version':2 if continuous else 1,
                             'carry_pose_deg':[target[n] for n in self.names]}
         grasp_q=next(s for s in route if s.get('phase')=='grasp')['waypoints'][-1]
-        if local_contact:
-            from .local_contact import required_opening
-            position,rotation=self.pose(grasp_q,tcp)
-            contact=position-rotation@np.asarray(product['object_center_offset_wrist'])-center
-            width=max(.001,required_opening(product,contact,rotation@toolR)-.014)
-        elif 'bbox_axes_torso' in product:
+        if has_outline:
             width=projected_width(product,(self.pose(grasp_q,tcp)[1]@toolR)[:,1])
         return {'source_q':source,'segments':route,'tcp':np.asarray(tcp).tolist(),'center':np.asarray(center).tolist(),
                 'grasp_width_m':float(width),
-                'minimum_opening_m':float(minimum_opening),
+                'minimum_opening_m':float(width),
                 'product':{k:v for k,v in product.items() if k not in ('features','examples')},
                 'checked_states':checked,'seconds':round(time.monotonic()-started,2),
                 'self_collision_checked':True,'table_height_checked':False,

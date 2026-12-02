@@ -21,15 +21,15 @@ def dominant_component(mask):
     return mask
 
 
-def rank_box_masks(masks,qualities,box,quality_min=.5):
+def rank_box_masks(masks,qualities,box,quality_min=.5,*,min_pixels=100,min_inside=.8):
     masks=np.asarray(masks,bool);qualities=np.asarray(qualities,float).reshape(-1)
     if masks.ndim!=3 or len(masks)!=len(qualities):raise ValueError('框选分割输出无效')
     x0,y0,x1,y1=box;area=max(1.,(x1-x0)*(y1-y0));candidates=[]
     for mask,q in zip(masks,qualities):
         mask=dominant_component(mask)
-        if not np.isfinite(q) or q<quality_min or mask.sum()<100:continue
+        if not np.isfinite(q) or q<quality_min or mask.sum()<min_pixels:continue
         yy,xx=np.nonzero(mask);inside=(xx>=x0)&(xx<x1)&(yy>=y0)&(yy<y1)
-        if inside.mean()<.8:continue
+        if inside.mean()<min_inside:continue
         b=np.array([xx.min(),yy.min(),xx.max()+1,yy.max()+1]);inter=np.maximum(0,np.minimum(b[2:],box[2:])-np.maximum(b[:2],box[:2])).prod()
         iou=float(inter/max(1.,area+np.prod(b[2:]-b[:2])-inter))
         candidates.append((.55*float(q)+.45*iou,mask,float(q)))

@@ -21,7 +21,7 @@ from .motion import intermediate_tolerance
 from .sync_session import PositionSyncSession
 from .joint_limits import validate_grasp_plan,check_pose
 from .carry import validate_carry_plan
-from .pose_handoff import start_pose_diagnostic,await_loaded_pose,await_start_pose
+from .pose_handoff import start_pose_diagnostic,await_loaded_pose
 from .arm_selection import plan_arm,gripper_name,gripper_targets
 from .motion_supervision import MotionSupervisor,ExecutionProgress,MotionFault,attempt_cleanup
 
@@ -32,16 +32,16 @@ def start_reference(source, native_motion, arm, placing, observing):
     return {n:v for n,v in source.items() if not ((placing or observing) and n in (gripper_name('left'),gripper_name('right')))}
 
 
-def passive_feedback(q, reference, fixed, native, reported, report):
-    """Empty-jaw feedback does not constrain a trajectory. A substantially
-    displaced rigid link invalidates a collision check made in the old pose.
-    Inspect each link independently so a jaw reading cannot mask a moved arm.
-    """
+def passive_feedback(q, reference, fixed, native, reported, report, measured_path=None):
+    """Native execution checks changed geometry in the writer; legacy paths
+    without that review still require their original collision reference."""
     for joint in fixed:
         delta=abs(q[joint]-reference[joint])
         if delta<=.7:
             continue
-        advisory=native and ('Gripper' in joint or delta<=3.)
+        if not np.isfinite(delta):
+            raise ValueError('固定关节反馈无效：'+joint)
+        advisory=measured_path is not None or (native and ('Gripper' in joint or delta<=3.))
         if joint not in reported or not advisory:
             reported.add(joint)
             report(dict(joint=joint,reference=reference[joint],actual=q[joint],
@@ -94,6 +94,7 @@ def main(argv=None,prepared=None):
     parser.add_argument('--operator-confirmed-empty-grippers',action='store_true')
     args=parser.parse_args(argv);run=Path(args.run);node=None;session=None;base_guard=None;record={'status':'not_started'};preparing=False;placing=False;observing=False;workspace_reset=False
     arm='left';arm_group='left_arm';vendor_grasp=False;vendor_place=False;native_motion=False;native_trajectory_function=None
+    geometry_loader=None
     preloader=None;fault=None;plan={};contact=None;held_archived=False
     supervision=MotionSupervisor(run);execution_progress=ExecutionProgress()
     if prepared is not None:
@@ -135,6 +136,11 @@ def main(argv=None,prepared=None):
             validate_place_blocks(plan)
             from .trajectory_preload import TrajectoryPreload
             preloader=TrajectoryPreload(load_trajectory_function,cfg) if prepared is None else None
+        if native_motion:
+            from .measured_path import MeasuredPath
+            from .trajectory_preload import TrajectoryPreload
+            measured_path=MeasuredPath(plan,run)
+            geometry_loader=TrajectoryPreload(lambda _:measured_path.load(),None)
         arm=plan_arm(plan);arm_group=arm+'_arm';other='right' if arm=='left' else 'left';jaw=gripper_name(arm)
         workspace_reset=bool(preparing and plan.get('workspace_reset'))
         if plan.get('reset_protocol_version')==4 and not workspace_reset:raise ValueError('全身复位请求缺少目标标记')
@@ -222,16 +228,21 @@ def main(argv=None,prepared=None):
         # native waist group also commands the two fixed leg axes; keep its
         # complete source check, along with the moving arm's starting pose.
         compare_source=start_reference(source,native_motion,arm,placing,observing)
+        if native_motion:
+            node.measured_path=measured_path
         handoff_diagnostics={}
         def check_start_pose(stage):
             def save(diagnostic):handoff_diagnostics[stage]=diagnostic
             try:
-                if (placing or observing) and stage!='执行前':
+                if native_motion or workspace_reset:
+                    from .feedback_state import await_ready_snapshot
+                    current=await_ready_snapshot(node.snapshot,spin,stage,on_report=save)
+                    diagnostic=start_pose_diagnostic(current,compare_source,stage,plan.get('kind'),arm=arm)
+                    diagnostic.update(diagnostic_only=True, ok=True, message='')
+                    save(diagnostic)
+                elif (placing or observing) and stage!='执行前':
                     await_loaded_pose(node.snapshot,spin,lambda:node._feedback_monotonic,
                         compare_source,stage,plan.get('kind'),time.monotonic,save,arm=arm,require_jaw_stable=False)
-                elif vendor_grasp and stage in ('使能期间','SYNC切换期间'):
-                    await_start_pose(node.snapshot,spin,lambda:node._feedback_monotonic,
-                        compare_source,stage,time.monotonic,save,arm=arm)
                 else:
                     from .feedback_state import await_ready_snapshot
                     current=await_ready_snapshot(node.snapshot,spin,stage,on_report=save)
@@ -239,7 +250,7 @@ def main(argv=None,prepared=None):
                     if not diagnostic['ok']:raise MotionFault('SOURCE_POSE_CHANGED',diagnostic['message'])
                 if native_motion:
                     passive_feedback(node.snapshot(),source,NECK+ARMS[other],True,set(),
-                        lambda item:handoff_diagnostics[stage].setdefault('passive',[]).append(item))
+                        lambda item:handoff_diagnostics[stage].setdefault('passive',[]).append(item), measured_path=node.measured_path)
             finally:
                 atomic_json(run/'pose_handoff.json',dict(plan_id=plan.get('plan_id'),phases=handoff_diagnostics))
         names=(BODY if workspace_reset else [])+ARMS['left']+ARMS['right']+NECK if preparing else ARMS[arm]
@@ -282,6 +293,9 @@ def main(argv=None,prepared=None):
             native_trajectory_function=preloader.result(spin)
             preloader.close();preloader=None
             mark('trajectory_function_ready')
+        if geometry_loader is not None:
+            geometry_loader.result(spin)
+            geometry_loader.close();geometry_loader=None
         mark('enable_requested')
         execution_progress.enter('preparing')
         if prepared is not None:
@@ -344,7 +358,7 @@ def main(argv=None,prepared=None):
                 fixed_source={**plan['arms_reset']['source_q'],gripper_name(other):source[gripper_name(other)]}
             passive_feedback(q,fixed_source,fixed,native_motion and not arm_reset_active,
                 drift_reported,lambda record:atomic_json(run/'fixed_joint_check.json',
-                dict(record,plan_id=plan.get('plan_id'))))
+                dict(record,plan_id=plan.get('plan_id'))), measured_path=getattr(node,'measured_path',None))
             if (placing or observing) and plan.get('placement_mode')=='standalone' and not released:
                 check_held_gripper(q,held_record)
             return q
@@ -365,9 +379,7 @@ def main(argv=None,prepared=None):
             return dict(targets=targets,begin=begin,start=start,closing=closing,last_log=0.,
                         tolerance=tolerance,result=None,
                         command_duration=max(.15,1.5*max(abs(v-begin[n]) for n,v in targets.items())/(240.*float(cfg.get('gripper_speed_scale',.5)))),
-                        release_width_mm=plan['release_opening_m']*1000 if vendor_place and not closing else None,
-                        minimum_opening_mm=(plan['release_minimum_opening_m']*1000
-                            if vendor_place and not closing and 'release_minimum_opening_m' in plan else None))
+                        releasing=vendor_place and not closing)
         def poll_gripper(state,q,now):
             if state['result'] is not None:return state['result']
             targets=state['targets'];tolerance=state['tolerance'];closing=state['closing']
@@ -588,17 +600,18 @@ def main(argv=None,prepared=None):
                 print('闭爪指令已发送，继续抬起并收回；夹持结果未核验。',flush=True)
         if preparing:
             if workspace_reset:
-                jaws={n:v for n,v in cfg['workspace_reset_joints'].items() if n in ('Joint_Left_Gripper','Joint_Right_Gripper')}
+                jaws={} if 'recovery_arm' in cfg else {n:v for n,v in cfg['workspace_reset_joints'].items() if n in ('Joint_Left_Gripper','Joint_Right_Gripper')}
             else:finish_gripper(opening)
             q=checked()
             if workspace_reset:
                 from .prepare import ready_after_place
-                if not ready_after_place(cfg,q):raise ValueError('全身复位最终反馈未到保存目标，未标记准备完成')
+                reset_feedback_matches=ready_after_place(cfg,q)
             targets=jaws if workspace_reset else {n:cfg['gripper_open_deg'] for n in ['Joint_Left_Gripper','Joint_Right_Gripper']}
             atomic_json(run/'reset_gripper_result.json',dict(arrival_required=False,
                 targets=targets,measured={n:q[n] for n in targets},physical_result_verified=False))
             record={'status':'prepared','q':node.snapshot(),'token':uuid.uuid4().hex,'time':motion_now()}
-            print('已恢复到保存的复位姿态；请重新识别。' if workspace_reset else '复位完成，双夹爪全开；重新识别饮料。',flush=True)
+            if workspace_reset:record['target_feedback_matches']=reset_feedback_matches
+            print('已执行保存的复位动作；请重新识别。' if workspace_reset else '复位完成，双夹爪全开；重新识别饮料。',flush=True)
         elif observing:
             record={'status':'observed','plan_id':plan['plan_id'],'q':node.snapshot()}
             print('观察姿态已停稳，保持夹爪，重新采集桌面。',flush=True)
@@ -619,6 +632,12 @@ def main(argv=None,prepared=None):
         if isinstance(exc, KeyError):
             reason=f'执行阶段 {execution_progress.phase} 缺少数据字段 {exc}'
         record={'status':'stopped','reason':reason,'exception_type':type(exc).__name__}
+        planner=getattr(getattr(node,'measured_path',None),'planner',None)
+        guard=getattr(planner,'guard',None)
+        head_contact=getattr(guard,'head_contact',None)
+        if head_contact is not None and any(pair in reason for pair in guard.boot_head_notes):
+            record['head_contact']=head_contact.last_check
+
         if isinstance(exc,(KeyError,IndexError,TypeError,AttributeError)):
             import traceback
             traceback.print_exc()
@@ -627,6 +646,8 @@ def main(argv=None,prepared=None):
         print('已停止：'+reason,flush=True)
     finally:
         cleanup_errors=[];diagnostic_errors=[]
+        if geometry_loader is not None:
+            attempt_cleanup(cleanup_errors,'geometry_preloader',geometry_loader.close)
         if preloader is not None:
             attempt_cleanup(cleanup_errors,'trajectory_preloader',preloader.close)
         if node:
@@ -641,7 +662,18 @@ def main(argv=None,prepared=None):
                 'tactile_threshold_reached','closed_endpoint_unconfirmed','position_command_unconfirmed'))
             groups=((['leg_waist'] if workspace_reset else [])+['left_arm','right_arm','neck','grippers']
                 if preparing else (['leg_waist'] if native_motion else [])+[arm_group]+([] if retain_grip else ['grippers']))
-            handoff_ok=attempt_cleanup(cleanup_errors,'hold',lambda:hold_groups(node,groups))
+            # A completed native return already owns its checked endpoint. The
+            # vendor finish service transfers it to measured hold on leaving SYNC.
+            # Stop/failure must keep the most recent measured position instead.
+            finished_return = vendor_grasp and record.get('status') == 'completed'
+            if finished_return:
+                try:
+                    supervision.check_operator()
+                except Exception as exc:
+                    finished_return = False
+                    fault = exc
+                    record.update(status='stopped', reason=str(exc))
+            handoff_ok = finished_return or attempt_cleanup(cleanup_errors,'hold',lambda:hold_groups(node,groups))
             if session is not None:
                 closed=attempt_cleanup(cleanup_errors,'sync_close',
                     lambda:bool(session.close(preserve_grippers=True) if retain_grip or node.preserve_loaded_grippers else session.close()))

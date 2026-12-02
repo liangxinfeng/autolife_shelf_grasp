@@ -63,3 +63,23 @@ def test_changed_view_requires_local_appearance_and_competes_with_similar_classe
     assert lookup({' wrapper '}) is None
     samples['其他杯']=[example]
     assert lookup({' reusable mug '}) is None
+
+
+@pytest.mark.parametrize('whole,crop,expected',[
+    ('clear','review','CLEAR'),('review','review','REVIEW'),('clear','keep','KEEP')])
+def test_slender_review_preserves_recognized_container(tmp_path,monkeypatch,whole,crop,expected):
+    import io,json
+    from PIL import Image
+    from autolife_shelf_grasp_306 import qwen_rules
+    point=[500,500]
+    replies={'T':{'table':[0,0,1000,1000]},'L':{'remove':[]},
+             'N':{'items':[{'point_2d':point,'name':'wrinkled bag','decision':whole}]},
+             'Q':[{'point_2d':point,'name':'strip','decision':'clear'}],
+             'X':{'decision':crop},'W':{'处置':'待确认'}}
+    monkeypatch.setattr(qwen_rules,'structured',lambda endpoint,prompt,data,rule,notes:replies[rule])
+    rules=tmp_path/'rules.json'
+    rules.write_text(json.dumps(dict.fromkeys(replies,'')))
+    buf=io.BytesIO()
+    Image.new('RGB',(64,64)).save(buf,'JPEG')
+    assert qwen_rules.review_image(buf.getvalue(),'',rules)['items']==[
+        {'name':'wrinkled bag','point':point,'decision':expected}]

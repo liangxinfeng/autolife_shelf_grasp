@@ -92,3 +92,25 @@ def test_modes_share_same_sku_dimensions_and_samples():
         items,_=p.infer(frame,store,mode)
         assert len(items)==1 and items[0]['product'] is product
         assert items[0]['product']['height_m']==.08 and items[0]['name']=='饮料'
+
+
+def test_record_cross_section_preserves_full_object_without_jaw_limit():
+    from autolife_shelf_grasp_306.core import ProductStore
+    for geom,depth in [('solid',205.),('bag_edge',25.),('cylinder',220.)]:
+        p=ProductStore.parameters('大物体',220.,170.,geometry=geom,depth_mm=depth)
+        assert p['diameter_m']==.22 and p['depth_m']==depth/1000
+
+
+def test_editor_roundtrips_wide_existing_product(monkeypatch):
+    monkeypatch.setenv('QT_QPA_PLATFORM','offscreen')
+    from PyQt5.QtWidgets import QApplication
+    app=QApplication.instance() or QApplication([])
+    from autolife_shelf_grasp_306.app import ProductEditor
+    p=dict(name='包装',diameter_m=.26,depth_m=.21,height_m=.17,geometry='solid')
+    editor=ProductEditor(None,product=p)
+    try:
+        assert editor.values()['diameter_mm']==260. and editor.values()['depth_mm']==210.
+        editor.shape.setCurrentIndex(editor.shape.findData('cylinder'))
+        assert editor.values()['diameter_mm']==260. and editor.values()['depth_mm']==260.
+    finally:
+        editor.close()

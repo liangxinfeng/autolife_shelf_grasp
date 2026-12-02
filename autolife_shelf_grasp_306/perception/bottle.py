@@ -73,7 +73,7 @@ def center_from_points(points,up,product,camera):
     p=np.asarray(points,float);u,v,n=horizontal_basis(up)
     if p.ndim!=2 or p.shape[1]!=3 or len(p)<80 or not np.isfinite(p).all():raise ValueError('瓶身点云不足')
     diameter=float(product['diameter_m']);height=float(product['height_m']);r=diameter/2
-    if not .015<=diameter<=.09 or not .04<=height<=.40:raise ValueError('商品尺寸无效')
+    if not np.isfinite(diameter) or diameter<=0 or not .04<=height<=.40:raise ValueError('商品尺寸无效')
     z=p@n;low,high=np.percentile(z,[1,99]);xy=np.column_stack([p@u,p@v])
     body=(z>low+(high-low)*.18)&(z<low+(high-low)*.70)
     if body.sum()<40:raise DepthQualityError('瓶身中央深度不足')
@@ -161,16 +161,24 @@ def foreground_cylinder(points,heights,r,seed,away,low,high,total):
     return best[1],best[2]
 
 
-def cylinder_foreground(points,pixels,up,max_width):
-    """透明瓶身可能透出远处背景。先按竖直瓶身的横向一致性选前景。
+def cylinder_foreground(points,pixels,up,max_width=None):
+    """Select the measured contiguous horizontal surface, retaining its full height.
 
-    保留同一竖直柱内的瓶盖、瓶肩及瓶底，不沿相机深度裁切高度。
-    至少70%的实测点必须支持主体；不填补缺失深度，不修改物品尺寸。
+    max_width remains accepted for older callers. Sampling resolution, not
+    gripper stroke, governs whether neighbouring returns form one surface.
     """
+    if len(points)<80:raise SparseTargetDepth('瓶身有效深度不足')
     u,v,_=horizontal_basis(up)
     xy=np.asarray(points)@np.column_stack([u,v])
-    middle=np.median(xy,axis=0)
-    keep=np.linalg.norm(xy-middle,axis=1)<=float(max_width)
+    # Use the same centimetre scale as local RGB-D surface connectivity.
+    # Projecting out height preserves cap/shoulder returns at different depths.
+    cells=np.floor((xy-xy.min(axis=0))/.012).astype(np.int32)
+    x,y=cells.T
+    occupied=np.zeros((int(y.max())+1,int(x.max())+1),np.uint8)
+    occupied[y,x]=1
+    _,labels=cv2.connectedComponents(occupied,connectivity=8)
+    ids=labels[y,x]
+    keep=ids==np.argmax(np.bincount(ids))
     if keep.sum()<max(80,len(points)*.70):
         raise DepthQualityError('瓶身深度缺少一致主体，反光或背景占比过高')
     return keep
@@ -179,7 +187,7 @@ def cylinder_foreground(points,pixels,up,max_width):
 def estimate(frame,mask,T,up,product,cfg,observed=None):
     if observed is None:
         points,pixels,bounds=object_points(frame,mask,T,cfg,dense=False)
-        keep=cylinder_foreground(points,pixels,up,cfg.get('gripper_max_width_m',.09))
+        keep=cylinder_foreground(points,pixels,up)
         points,pixels=points[keep],pixels[keep];ratio=float(keep.mean())
     else:
         points,pixels,bounds,ratio=observed
@@ -187,8 +195,9 @@ def estimate(frame,mask,T,up,product,cfg,observed=None):
     # Reject a mask whose only returns describe a flat background.
     if not measured_relief(points):
         raise SparseTargetDepth('分割区域的深度仅覆盖一个平面，需从周围背景或轮廓复核')
-    center,stats=front_contact(points,up,float(product['diameter_m']),T[:3,3])
-    stats.update(radius_m=float(product['diameter_m'])/2,height_source='measured_body_contact',
+    lateral_crop=bool(np.any(mask[:,:2]) or np.any(mask[:,-2:]))
+    center,stats=front_contact(points,up,T[:3,3],round_body=not lateral_crop)
+    stats.update(height_source='measured_body_contact',
                  center_source='front_depth_and_cross_section')
     ys=pixels[:,1];y0,y1=bounds;span=max(1,y1-y0)
     top,bottom=np.percentile(ys,[1,99])
@@ -280,6 +289,9 @@ def combine(samples, indices=None):
         # Use the observed plane nearest the median at this object's position.
         heights=[np.dot(center,p['normal'])-p['offset'] for p in planes]
         sparse_stats['measured_support']=planes[int(np.argmin(np.abs(heights-np.median(heights))))]
+    sources={stats.get('center_source') for _,stats in samples}
+    if len(sources)==1 and None not in sources:
+        sparse_stats['center_source']=sources.pop()
     return center,{'source':'bottle_only_rgbd' if shape=='cylinder' else shape+'_rgbd','frames':len(samples),
                   'observed_frames':observed,'fusion_inlier_indices':indices,'center_spread_mm':spread*1000,
                   'observed_height_mm':float(np.median([s[1]['observed_height_mm'] for s in samples])),

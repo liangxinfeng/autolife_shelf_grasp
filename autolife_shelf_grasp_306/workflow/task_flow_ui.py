@@ -51,9 +51,10 @@ class FlowDialog(Q.QDialog):
             capability.setWordWrap(True);layout.addWidget(capability)
         refresh=Q.QPushButton('刷新航点');refresh.clicked.connect(self.refresh_waypoints);nav_row.addWidget(refresh)
         types_button=Q.QPushButton('垃圾种类清单');types_button.clicked.connect(self.edit_cleanup_types);nav_row.addWidget(types_button)
+        records=Q.QPushButton('桌面清理记录');records.clicked.connect(self.show_table_records);nav_row.addWidget(records)
         self.enroll_trash=Q.QPushButton('点选录入垃圾');self.enroll_trash.clicked.connect(self.pick_cleanup_sample);nav_row.addWidget(self.enroll_trash)
         self.navigation_button=Q.QPushButton('导航地图 / 定位');self.navigation_button.clicked.connect(self.navigation_map);nav_row.addWidget(self.navigation_button)
-        self.table = Q.QTableWidget(0, 7); self.table.setHorizontalHeaderLabels(['步骤类型', '航点 / 物品 / 动作名称 / 播报文字','身体高度方式','下降高度(cm)','头部俯仰(°)','执行手臂','动作速度 / 播报策略'])
+        self.table = Q.QTableWidget(0, 7); self.table.setHorizontalHeaderLabels(['步骤类型', '航点 / 物品 / 动作名称 / 播报文字','身体高度 / 丢弃地点','下降高度(cm)','头部俯仰(°)','执行手臂','动作速度 / 播报策略'])
         for col,width in ((0,105),(2,150),(3,125),(4,155)):self.table.setColumnWidth(col,width)
         self.table.horizontalHeader().setSectionResizeMode(1, Q.QHeaderView.Stretch)
         layout.addWidget(self.table, 1)
@@ -66,6 +67,7 @@ class FlowDialog(Q.QDialog):
         note = Q.QLabel('高度为从最高站姿下降：正向0～56cm，反向0～53cm。头部0°正前方，正数俯视，负数仰视。\n导航途中调姿，二者完成后继续；抓取复位后调姿再识别；放置/示教动作开始前调姿。示教动作默认沿用记录的身体高度及其全过程变化，不额外插入单独升降。')
         note.setWordWrap(True); layout.addWidget(note)
         row = Q.QHBoxLayout(); layout.addLayout(row)
+        self.auto_loop=Q.QCheckBox('自动循环');row.addWidget(self.auto_loop)
         for label, fn in [('保存流程', self.save), ('删除流程', self.delete), ('试听选中语音',self.preview_voice), ('开始流程', self.start)]:
             button = Q.QPushButton(label); row.addWidget(button); button.clicked.connect(fn)
         self.continue_button=Q.QPushButton('手动继续');row.addWidget(self.continue_button)
@@ -118,6 +120,13 @@ class FlowDialog(Q.QDialog):
         self.nav_note.setText(f'{label} · {len(names)}个航点 · {suffix}' if names else
             '尚未读取到航点，请在控制中心选择有航点的地图后刷新')
 
+    def show_table_records(self):
+        from .table_visits import latest_text
+        try:text=latest_text(self.owner.root)
+        except (ValueError,OSError) as exc:text='无法读取桌面清理记录：'+str(exc)
+        dlg=Q.QDialog(self);dlg.setWindowTitle('各桌最近一次清理记录');dlg.resize(660,420)
+        layout=Q.QVBoxLayout(dlg);view=Q.QPlainTextEdit();view.setReadOnly(True);view.setPlainText(text);layout.addWidget(view);dlg.exec_()
+
     def continue_task(self):
         self.owner.workflow.retry_current()
         if self.owner.workflow.active:self.accept()
@@ -165,7 +174,7 @@ class FlowDialog(Q.QDialog):
         if kind=='tts':return []
         return ['当前桌面']
 
-    def add(self, kind, target, posture=None, base=None, execution_arm="original", action_speed_percent=None, required=False, missing_target='required',candidates=None,pick_source='either'):
+    def add(self, kind, target, posture=None, base=None, execution_arm="original", action_speed_percent=None, required=False, missing_target='required',candidates=None,pick_source='either',tables=None,bin_waypoint=None,navigation_map=None):
         row = self.table.rowCount(); self.table.insertRow(row)
         item = Q.QTableWidgetItem(KINDS[kind]); item.setData(C.Qt.UserRole, kind)
         item.setFlags(item.flags() & ~C.Qt.ItemIsEditable); self.table.setItem(row, 0, item)
@@ -177,6 +186,9 @@ class FlowDialog(Q.QDialog):
         if target: box.setCurrentText(target)
         if kind=='dispose':
             box.deleteLater();box=DisposalActionsButton(self.table,self.owner.studio.records,candidates)
+        if kind=='cleanup':
+            from .table_locations_ui import LocationButton
+            box.deleteLater();box=LocationButton(self.owner,tables or [],navigation_map)
         if kind=='base':
             from .base_sequence_ui import BaseCell
             box.deleteLater();box=BaseCell(self.table,base)
@@ -234,6 +246,9 @@ class FlowDialog(Q.QDialog):
         for col in ([2,3,4,5] if kind in ('tts','dispose') else [5] if kind!='action' else []):
             blank=Q.QLabel('—');blank.setAlignment(C.Qt.AlignCenter);blank.setEnabled(False)
             self.table.setCellWidget(row,col,blank)
+        if kind=='dispose':
+            from .table_locations_ui import LocationButton
+            self.table.setCellWidget(row,2,LocationButton(self.owner,[bin_waypoint] if bin_waypoint else [],navigation_map,True))
         self.table.setRowHeight(row,76)
 
     def record(self):
@@ -241,11 +256,15 @@ class FlowDialog(Q.QDialog):
         for i in range(self.table.rowCount()):
             kind=self.table.item(i,0).data(C.Qt.UserRole)
             if kind=='dispose':
+                site=self.table.cellWidget(i,2)
                 rows.append(dict(kind=kind,target='自动丢垃圾',candidates=list(self.table.cellWidget(i,1).selected),
-                                 pick_source=self.table.cellWidget(i,6).currentData()))
+                                 pick_source=self.table.cellWidget(i,6).currentData(),bin_waypoint=next(iter(site.selected),None),
+                                 navigation_map=site.map_name))
                 continue
-            target='底盘定量动作' if kind=='base' else self.table.cellWidget(i,1).currentText()
+            target='当前桌面' if kind=='cleanup' else '底盘定量动作' if kind=='base' else self.table.cellWidget(i,1).currentText()
             row=dict(kind=kind,target=target)
+            if kind=='cleanup':
+                site=self.table.cellWidget(i,1);row.update(tables=site.selected,navigation_map=site.map_name)
             if kind=='grasp':row['missing_target']=self.table.cellWidget(i,6).currentData()
             if kind=='tts':row['required']=self.table.cellWidget(i,6).isChecked()
             if kind!='tts':
@@ -258,11 +277,12 @@ class FlowDialog(Q.QDialog):
                 speed=self.table.cellWidget(i,6).value()
                 if speed is not None:row['action_speed_percent']=speed
             rows.append(row)
-        return validate(dict(steps=rows))
+        return validate(dict(steps=rows,auto_loop=self.auto_loop.isChecked()))
 
     def load(self, name):
+        self.auto_loop.setChecked(self.library.get(name,{}).get('auto_loop') is True)
         self.table.setRowCount(0); self.name.setText('' if name == '新建流程' else name)
-        for row in self.library.get(name, {}).get('steps', []): self.add(row['kind'], row['target'],row.get('posture'),row.get('base'),row.get('execution_arm','original'),row.get('action_speed_percent'),row.get('required',False),row.get('missing_target','required'),row.get('candidates'),row.get('pick_source','either'))
+        for row in self.library.get(name, {}).get('steps', []): self.add(row['kind'], row['target'],row.get('posture'),row.get('base'),row.get('execution_arm','original'),row.get('action_speed_percent'),row.get('required',False),row.get('missing_target','required'),row.get('candidates'),row.get('pick_source','either'),row.get('tables'),row.get('bin_waypoint'),row.get('navigation_map'))
 
     def remove(self):
         if self.table.currentRow() >= 0: self.table.removeRow(self.table.currentRow())
@@ -273,7 +293,7 @@ class FlowDialog(Q.QDialog):
         try: rows = self.record()['steps']
         except ValueError: return
         rows[i], rows[j] = rows[j], rows[i]; self.table.setRowCount(0)
-        for row in rows: self.add(row['kind'], row['target'],row.get('posture'),row.get('base'),row.get('execution_arm','original'),row.get('action_speed_percent'),row.get('required',False),row.get('missing_target','required'),row.get('candidates'),row.get('pick_source','either'))
+        for row in rows: self.add(row['kind'], row['target'],row.get('posture'),row.get('base'),row.get('execution_arm','original'),row.get('action_speed_percent'),row.get('required',False),row.get('missing_target','required'),row.get('candidates'),row.get('pick_source','either'),row.get('tables'),row.get('bin_waypoint'),row.get('navigation_map'))
         self.table.selectRow(j)
 
     def save(self):
@@ -306,9 +326,13 @@ class FlowDialog(Q.QDialog):
         except Exception as exc:Q.QMessageBox.warning(self,'语音试听',str(exc))
 
     def start(self):
-        try: self.owner.workflow.start(self.record())
+        try:
+            record=self.record()
+            if self.auto_loop.isChecked():
+                self.owner.automatic.start('loop',editor_record=record,editor_name=self.name.text().strip() or '当前流程')
+            else:self.owner.workflow.start(record)
         except Exception as exc: Q.QMessageBox.warning(self, '不能开始', str(exc)); return
-        if self.owner.workflow.active: self.accept()
+        if self.owner.workflow.active or self.owner.automatic.active:self.accept()
 
 
 class Workflow(C.QObject):
@@ -324,7 +348,8 @@ class Workflow(C.QObject):
         owner.studio.completed.connect(self.action_done)
         from .base_sequence_ui import BaseRunner
         self.base=BaseRunner(owner);self.base.completed.connect(self.base_done)
-        from .task_speech import TaskSpeech
+        from .task_speech import ResultSpeech, TaskSpeech
+        self.results=ResultSpeech(owner)
         self.speech=TaskSpeech(owner);self.speech.completed.connect(self.speech_done)
         self.store=TaskStore(owner.root/'data/task_runtime.json')
         self.worker_request=None
@@ -364,7 +389,7 @@ class Workflow(C.QObject):
         atomic_json(self.owner.run/'task_flow.json',dict(run_id=self.cursor.run_id,
             task_id=self.cursor.task_id,cycle_index=self.cursor.cycle_index,
             attempt_id=self.cursor.attempt_id,map=self.map,record=self.cursor.record,
-            actions=self.actions,retry_index=self.cursor.index))
+            actions=self.actions,retry_index=self.cursor.index,site_navigation=self.cursor.metadata.get('site_navigation')))
 
     def restore_pending(self):
         if self.cursor is not None:return
@@ -389,7 +414,16 @@ class Workflow(C.QObject):
         if not self.waiting or self.cursor.resume!='automatic':return
         auto=getattr(self.owner,'automatic',None)
         if auto and auto.paused:return
-        if time.monotonic()<self.cursor.retry_at or not self.channels_idle():return
+        now=time.monotonic()
+        if now<self.cursor.retry_at:return
+        if (self.failed_phase=='vision_ready' and self.cursor.step['kind']=='cleanup'
+                and auto and auto.active and not self.owner.ready and self.cursor.effect=='none'
+                and now>=getattr(self,'cleanup_vision_deadline',float('inf')) and self.channels_idle()):
+            self.cursor.retry();self.worker_request=None
+            self.cleanup_items=[];self.cleanup_failures={}
+            self.finish_cleanup(None,'本桌视觉服务未恢复，已跳过本次清理；剩余项未知。')
+            return
+        if not self.channels_idle():return
         if self.cursor.step['kind'] in ('grasp','place','cleanup') and not self.owner.ready:
             if self.failed_phase=='vision_ready':self.owner.retry_vision_backend()
             return
@@ -397,6 +431,7 @@ class Workflow(C.QObject):
         self.retry_current(automatic=True)
 
     def cancel(self,reason='用户取消任务'):
+        self.results.clear()
         if not self.pending:return
         try:self.cursor.cancel(reason)
         except OSError as exc:self.owner.flow_label.setText('任务已取消；状态保存失败：'+str(exc))
@@ -409,6 +444,7 @@ class Workflow(C.QObject):
                     0<=self.cursor.index<len(self.cursor.record['steps']))
 
     def stopped(self,reason):
+        self.results.clear()
         if not self.pending:return
         if hasattr(self,'speech'):self.speech.stop()
         if self.phase!='waiting':self.failed_phase=self.phase
@@ -526,7 +562,11 @@ class Workflow(C.QObject):
         if auto and auto.active:
             metadata['automatic']=dict(task_name=auto.task_name,mode=auto.mode,limit=auto.limit,
                 interval_s=auto.interval_s,completed=auto.completed)
-        o.studio.release(); o.demo.setChecked(False)
+        prior=self.cursor
+        if auto and auto.active and prior and prior.task_id==auto.task_id:
+            metadata['table_visits']=deepcopy(prior.metadata.get('table_visits',{}))
+            metadata['map']=prior.metadata.get('map') or metadata['map']
+        o.studio.release()
         self.cursor=Cursor(record,store=self.store,task_id=getattr(auto,'task_id',None) if auto and auto.active else None,
             cycle_index=auto.completed if auto and auto.active else 0,metadata=metadata)
         self.map=metadata['map'];self.failed_phase='';self.worker_request=None
@@ -555,6 +595,10 @@ class Workflow(C.QObject):
                 if not row['base']['enabled']:self.advance();return
                 self.adjust_posture(self.start_base)
             elif row['kind']=='navigate':
+                from .disposal import empty_disposal_trip
+                if empty_disposal_trip(self.cursor):
+                    self.cursor.warn('本轮清理未抓到物品，跳过丢垃圾航点')
+                    self.advance();return
                 if not self.navigation_available():
                     self.await_service('navigation_ready','等待本步导航定位就绪');return
                 data=o.navigation.data
@@ -584,7 +628,7 @@ class Workflow(C.QObject):
                 (o.run/'prepare_result.json').unlink(missing_ok=True)
                 self.adjust_posture(self.start_fixed_action)
             elif row['kind']=='cleanup':
-                self.adjust_posture(self.start_scan)
+                self.start_table()
             elif row['kind']=='grasp':
                 from .grasp_start import requires_reset
                 if requires_reset(o.root) and not has_held(o.run):
@@ -595,6 +639,54 @@ class Workflow(C.QObject):
             o.controls()
         except Exception as exc: self.fail(str(exc))
 
+    def start_table(self):
+        from .table_visits import CURRENT,POSE_GOAL,state,active_site,needs_anchor,valid_pose
+        if defer_call(self.owner,self.start_table):return
+        c=self.cursor; visit=state(c); site=active_site(visit)
+        if site is None:
+            c.metadata['pick_empty']=True
+            c.metadata['cleanup_result']=dict(step_id=c.step_id,index=c.index,picked=None,items=[],remaining=0,text='该清理步骤的地点已处理')
+            self.advance_empty_pick();return
+        if c.metadata.get('table_arrival')==c.step_id:
+            self.adjust_posture(self.start_scan);return
+        if site!=CURRENT:
+            self.site_navigation(site);return
+        if needs_anchor(c):
+            if not self.navigation_available():
+                self.await_service('navigation_ready','等待定位以记录桌前返程位置');return
+            data=self.owner.navigation.data
+            if self.map and data['active_map']!=self.map:raise ValueError('桌前记录与当前地图不一致')
+            self.map=data['active_map']
+            if 'anchor' in visit:
+                self.site_navigation(POSE_GOAL,visit['anchor']);return
+            if not valid_pose(data['pose']):raise ValueError('桌前返程位置无效')
+            visit['anchor']=list(data['pose'])
+        c.metadata['table_arrival']=c.step_id;self.write_context()
+        self.adjust_posture(self.start_scan)
+
+    def site_navigation(self,name,pose=None):
+        c=self.cursor;o=self.owner
+        if not self.navigation_available():
+            self.await_service('navigation_ready','等待本步地点导航就绪');return
+        data=o.navigation.data
+        if any(m and m!=data['active_map'] for m in (self.map,c.step.get('navigation_map'))):
+            raise ValueError('任务地点与当前地图不一致')
+        if pose is None and name not in data.get('names',[]):raise ValueError('当前地图没有地点：'+name)
+        self.map=data['active_map'];self.phase='site_navigation'
+        from .table_visits import state
+        visit=str(state(c)['index']) if c.step['kind']=='cleanup' else 'bin'
+        intent=dict(name=name,leg=c.token+'@'+visit)
+        if pose is not None:intent['return_pose']=list(pose)
+        c.metadata['site_navigation']=intent
+        self.mark_dispatch(self.phase);self.write_context()
+        o.navigation.command('navigate',map=self.map,run_id=c.run_id,workflow=True,**intent)
+        o.flow_label.setText('正在返回当前桌面' if pose is not None else '正在前往 '+name)
+
+    def navigation_leg(self):
+        if self.phase=='site_navigation':
+            return (self.cursor.metadata.get('site_navigation') or {}).get('leg')
+        return self.cursor.token
+
     def navigation_available(self):
         nav=self.owner.navigation;data=nav.data
         return bool(nav.proc and nav.proc.state()==C.QProcess.Running and data.get('ready')
@@ -602,6 +694,9 @@ class Workflow(C.QObject):
                     and time.time()-data.get('snapshot_time',0)<=2)
 
     def await_service(self,phase,reason):
+        if phase=='vision_ready' and self.cursor.step['kind']=='cleanup':
+            # Auto cleanup may be skipped empty after one backend recovery window.
+            self.cleanup_vision_deadline=time.monotonic()+8.
         self.failed_phase=phase;self.phase='waiting';self.worker_request=None
         self.cursor.wait(reason,await_input=True)
         self.write_context();self.owner.flow_label.setText(reason);self.owner.controls()
@@ -670,22 +765,30 @@ class Workflow(C.QObject):
         self.cursor.effect='none';self.write_context()
         o.placement_active=True;o.demo_phase='planning';o.send('standalone_place')
 
+    def announce_cleanup(self,step,event):
+        if self.cursor and self.cursor.active and self.cursor.step_id==step and self.cursor.step['kind']=='cleanup':
+            self.speech.announce(step,event)
+
     def start_scan(self):
         if getattr(self.owner,'automatic',None) and defer_call(self.owner,self.start_scan):return
         if self.cursor.step['kind']=='cleanup':
             from .cleanup_catalog import library
-            self.cleanup_items=[];self.cleanup_failures={};self.cleanup_rescanned=False
+            self.cleanup_items=[];self.cleanup_failures={};self.cleanup_rescanned=False;self.cleanup_partial=False
+            if not getattr(self.owner,'ready',True):
+                self.await_service('vision_ready','本次桌面识别等待视觉后台恢复')
+                return
             catalog=library(self.owner.root);names=catalog['types']
             if not names and not catalog.get('open_waste',False):
                 self.finish_cleanup(None,'垃圾种类清单为空，未扫描桌面。')
                 return
             self.phase='scan';self.cursor.effect='none';self.write_context()
             self.owner.send('scan_task',cleanup=True,types=names)
+            self.announce_cleanup(self.cursor.step_id,'scan')
             return
         o=self.owner;path=o.root/'data/products.json'
         products=json.loads(path.read_text()).get('products',[]) if path.exists() else []
         from .task_recognition import task_detection_request
-        target=self.cursor.step['target'];request=task_detection_request(target,products)
+        target=self.cursor.step['target'];request=task_detection_request(target,products,getattr(o,'active_recognition_model',None))
         self.semantic_target=request['semantic']
         self.phase='scan';self.cursor.effect='none';self.write_context();o.send('scan_task',target=target)
 
@@ -737,7 +840,10 @@ class Workflow(C.QObject):
             history=self.cleanup_dock_history()
             options.update(cleanup_step=self.cursor.step_id,_cleanup_visited=history.get('poses',[]),
                          _cleanup_chain_sha=history.get('fingerprint'),_cleanup_map=history.get('map'))
-        self.phase='plan';o.send('plan',id=instance,stationary_only=self.stationary_only,**options)
+        if self.phase != 'plan':
+            self.phase='plan'
+            self.write_context()
+        o.send('plan',id=instance,stationary_only=self.stationary_only,**options)
         o.flow_label.setText(f'自动选择 {self.cursor.step["target"]} · 候选 {self.candidate_index}/{len(self.candidates)} · 正在规划')
         diagnostic_json(o.run/'task_candidate_selection.json',dict(token=self.cursor.token,
             candidates=self.candidates,selected=instance,failures=self.candidate_failures))
@@ -747,6 +853,8 @@ class Workflow(C.QObject):
         if picked is not None:self.cleanup_failures.pop(picked,None)
         result=report(self.cleanup_items,self.cleanup_failures,picked)
         if note:result.update(text=note,remaining=None)
+        elif getattr(self,'cleanup_partial',False):
+            result.update(text=result['text']+'（仅统计已识别项）',remaining_known=False)
         result.update(index=self.cursor.index,step_id=self.cursor.step_id)
         if picked is None:
             diagnostic_json(self.owner.run/'task_candidate_selection.json',dict(token=self.cursor.token,
@@ -754,17 +862,37 @@ class Workflow(C.QObject):
                 selected=None,items=result['items'],note=note))
         self.cursor.metadata['pick_empty']=picked is None
         self.cursor.metadata['cleanup_result']=result
+        from .table_visits import record_result,state,active_site,save_latest
+        visit=state(self.cursor);site=active_site(visit)
+        record_result(self.cursor,result,bool(note or self.cleanup_failures or getattr(self,'cleanup_partial',False)
+            or any(info.get('decision')!='KEEP' and (info.get('decision')=='REVIEW' or info.get('reason') or info.get('kind')=='疑似垃圾')
+                   for info in (item.get('cleanup',{}) for item in self.cleanup_items) if info.get('on_table'))))
+        if site is not None:
+            try:save_latest(self.owner.root,self.map,visit,site,self.cursor.task_id)
+            except (ValueError,OSError) as exc:self.cursor.warn('桌面记录保存失败：'+str(exc))
         self.owner.status.setText(result['text'])
-        if picked is not None:self.advance()
-        else:self.advance_empty_pick()
+        if picked is not None:
+            self.results.enqueue(self.cursor.step_id, '已从桌上取走一件物品。')
+            self.advance()
+        else:
+            self.announce_cleanup(self.cursor.step_id,'empty')
+            from .table_visits import active_site,state
+            if active_site(state(self.cursor)) is not None:
+                # The next table is still this cleanup step; don't visit the bin empty.
+                self.cursor.metadata.pop('table_arrival',None)
+                self.cursor.metadata.pop('cleanup_docks',None)
+                self.write_context()
+                self.advance_empty_pick(self.start_table)
+            else:self.advance_empty_pick()
 
-    def advance_empty_pick(self):
+    def advance_empty_pick(self,resume=None):
+        resume=resume or self.advance
         preparation=getattr(self.owner,'parallel_prepare',None)
         if preparation is not None:
             self.phase='cleanup_release'
             token=self.cursor.token
-            preparation.release_idle(lambda:self.advance() if self.active and self.cursor.token==token else None)
-        else:self.advance()
+            preparation.release_idle(lambda:resume() if self.active and self.cursor.token==token else None)
+        else:resume()
 
     def navigation_started(self,data):
         if AB_NAVIGATION:
@@ -802,6 +930,8 @@ class Workflow(C.QObject):
             C.QTimer.singleShot(0,lambda:self.next() if self.active and self.cursor.token==token else None)
         else:
             summary=self.cursor.metadata.get('cleanup_result',{}).get('text','')
+            from .table_visits import summary as table_summary
+            summary=table_summary(self.cursor.metadata) or summary
             self.phase=''; self.owner.flow_label.setText('任务流程已完成'+('\n'+summary if summary else '')); self.owner.controls()
             self.completed.emit(self.cursor.run_id)
 
@@ -847,30 +977,21 @@ class Workflow(C.QObject):
                     from .table_cleanup import candidates
                     if not (data.get('task_recognition') or {}).get('cleanup'):
                         raise ValueError('清理识别回执与当前步骤不一致')
+                    self.cleanup_partial=bool(data['task_recognition'].get('recognition_partial'))
                     if not data['task_recognition'].get('table_confirmed'):
-                        self.finish_cleanup(None,'本轮未确认桌面，已跳过清理。桌上剩余项未知。')
+                        why=('本轮识别服务不可用' if data['task_recognition'].get('recognition_unavailable')
+                             else '本轮未确认桌面')
+                        self.finish_cleanup(None,why+'，已跳过清理。桌上剩余项未知。')
                         return
                     if getattr(self,'cleanup_rescanned',False):
                         from .table_cleanup import previous_failures
                         self.cleanup_failures=previous_failures(self.cleanup_items,self.cleanup_failures,o.items)
                     self.cleanup_items=deepcopy(o.items)
                     self.candidates=[i for i in candidates(self.cleanup_items) if i not in self.cleanup_failures];self.candidate_index=0
-                    # This only orders arm/heading seeds. The sole fresh
-                    # tabletop candidate is always fully replanned at arrival.
-                    self.cleanup_hint_id=self.candidates[0] if len(self.candidates)==1 else None
-                    pixel=self.cleanup_dock_history().get('pixel')
-                    if pixel:
-                        # 预测落点仅用于排序；所有候选仍须通过本幅画面的桌面垃圾识别。
-                        boxes={item['id']:item['box'] for item in self.cleanup_items}
-                        def distance(ident):
-                            x,y,right,bottom=boxes[ident]
-                            return ((x+right)/2-pixel[0])**2+((y+bottom)/2-pixel[1])**2
-                        self.candidates.sort(key=distance)
-                        if self.candidates:
-                            first=self.candidates[0];x,y,right,bottom=boxes[first]
-                            # 只把姿态偏好交给靠近预测投影的本帧目标；新图仍须完整规划。
-                            if distance(first)<=((right-x)**2+(bottom-y)**2)/4:
-                                self.cleanup_hint_id=first
+                    from .table_cleanup import prioritize_dock_target
+                    self.cleanup_hint_id=prioritize_dock_target(self.candidates,self.cleanup_items,self.cleanup_dock_history())
+                    if self.cleanup_hint_id is None and len(self.candidates)==1:
+                        self.cleanup_hint_id=self.candidates[0]
                     self.stationary_only=len(self.candidates)!=1 or not self.cleanup_can_dock()
                     self.dock_candidates=[];self.reposition_candidates=set();self.candidate_failures=[]
                     self.plan_next_candidate();return
@@ -911,11 +1032,20 @@ class Workflow(C.QObject):
         history=self.cursor.metadata.get('cleanup_docks',{})
         return history if history.get('step')==self.cursor.step_id else {}
 
+    def selected_table_chain(self):
+        if not self.active or self.cursor.step['kind']!='cleanup' or not self.cursor.step.get('tables'):
+            return None
+        from .table_visits import state,active_site
+        site=active_site(state(self.cursor))
+        return site if site in self.owner.navigation.data.get('parking_chains',{}) else ''
+
     def cleanup_can_dock(self):
         o=self.owner
         from .operation_docking import grasp_chain
         chain=grasp_chain(o.operation_chain.currentData(),getattr(o.navigation,'last_chain',''),
             getattr(o.navigation,'data',{}).get('parking_chains',{}))
+        selected=self.selected_table_chain()
+        if selected is not None:chain=selected
         history=self.cleanup_dock_history()
         return o.mobile_reach_enabled.isChecked() and bool(chain) and history.get('chain',chain)==chain
 
@@ -928,9 +1058,37 @@ class Workflow(C.QObject):
                 or visited_cleanup_position(proposal['goal_pose'],poses)):
             raise ValueError('本轮已尝试该停靠位置，或停靠链已变化')
         poses.extend([proposal['source_map_pose'],proposal['goal_pose']])
-        self.cursor.metadata['cleanup_docks']=dict(step=self.cursor.step_id,chain=proposal['chain_name'],
+        selected_id=(proposal.get('resume') or {}).get('id')
+        original=next((item for item in getattr(self,'cleanup_items',()) if item['id']==selected_id),{})
+        self.cursor.metadata['cleanup_docks']=dict(appearance=original.get('cleanup_feature'),step=self.cursor.step_id,chain=proposal['chain_name'],
             map=proposal['map'],fingerprint=proposal['chain_sha256'],poses=poses,
             pixel=(proposal.get('visibility') or {}).get('pixel'),hint=proposal.get('arrival_hint'))
+
+    def recover_empty_grasp(self,result):
+        """Recover once at this step, only before the first closing command."""
+        o=self.owner;cursor=self.cursor
+        if not (getattr(o.automatic,'active',False) and self.plan_id and result.get('plan_id')==self.plan_id
+                and result.get('execution_id') and result.get('status')=='stopped'
+                and cursor.metadata.get('recovered_grasp_step')!=cursor.step_id):return False
+        code=result.get('reason_code');effects=result.get('effects')
+        if not isinstance(effects,list) or set(effects)-{'hold_command_started','opening_command_started','motion_started'}:
+            return False
+        reset=(code is None and result.get('exception_type')=='CollisionFailure' and 'motion_started' in effects
+               and result.get('arm') in ('left','right') and result.get('execution_phase')=='moving' and result.get('effect_certainty')=='may_have_executed')
+        rescan=(code in ('SOURCE_POSE_CHANGED','PLAN_EXPIRED') and result.get('safe_to_retry') is True
+                and result.get('effect_certainty')=='not_dispatched' and not effects)
+        if not (reset or rescan) or has_held(o.run) or (o.run/'stop').exists() or result.get('receipt_errors'):
+            return False
+        if defer_call(o,self.recover_empty_grasp,result):return True
+        cursor.metadata['recovered_grasp_step']=cursor.step_id
+        cursor.warn('本步自动恢复：'+str(result.get('reason') or code))
+        self.plan_id=None
+        if reset:
+            self.phase='prepare';self.mark_dispatch('prepare')
+            o.flow_label.setText('进爪中止，正在按实测姿态规划复位，完成后重新识别')
+            o.send('prepare',recovery_arm=result['arm'])
+        else:self.start_scan()
+        return True
 
     def motion_done(self, result):
         if not self.active: return False
@@ -955,6 +1113,7 @@ class Workflow(C.QObject):
                     self.finish_cleanup(self.candidates[self.candidate_index-1])
                 else:
                     self.cursor.metadata['pick_empty']=False;self.advance()
+            elif self.recover_empty_grasp(result):return True
             else:
                 safe=(result.get('plan_id')==self.plan_id and result.get('safe_to_retry') is True
                       and result.get('effect_certainty')=='not_dispatched')
@@ -969,7 +1128,19 @@ class Workflow(C.QObject):
         return False
 
     def navigation_done(self, data):
-        if not self.active or self.phase!='navigate' or data.get('run_id')!=self.cursor.run_id or data.get('leg')!=self.cursor.token: return
+        if not self.active or data.get('run_id')!=self.cursor.run_id or data.get('leg')!=self.navigation_leg():return
+        if self.phase=='site_navigation':
+            c=self.cursor;intent=c.metadata.get('site_navigation') or {}
+            if not data.get('success') or data.get('map')!=self.map or data.get('name')!=intent.get('name'):
+                self.fail(data.get('text','本步地点导航未确认到达'));return
+            c.metadata.pop('site_navigation',None)
+            self.phase='arrived'
+            if c.step['kind']=='dispose':
+                c.metadata['bin_arrival']=c.step_id;self.write_context();self.start_disposal()
+            else:
+                c.metadata['table_arrival']=c.step_id;self.write_context();self.adjust_posture(self.start_scan)
+            return
+        if self.phase!='navigate':return
         if data.get('success') and data.get('map')==self.map:
             self.nav_arrived=True
             if self.nav_posture_done:self.advance()

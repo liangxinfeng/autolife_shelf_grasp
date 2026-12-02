@@ -8,23 +8,6 @@ from .navigation_logic import select_product
 
 
 class DemoNavigation:
-    def start_navigation_demo(self):
-        if self.busy or self.motion or self.demo_active:return
-        try:
-            route=self.navigation.selection();settings=load(self.root)
-        except Exception as exc:self.status.setText(str(exc));return
-        if Q.QMessageBox.question(self,'确认演示抓取',
-            f'前往{route["shelf"]} → 抓取{route["product_name"]} → {route["front"]} → 放置到桌面。\n'
-            '请确认机器人在前台附近，抓取用的夹爪可用。到货架后重新识别规划。\n'
-            '底盘使用控制中心避障；机械臂抓取仍需您确认货架及周围空间安全，全程准备实体急停。',
-            defaultButton=Q.QMessageBox.No)!=Q.QMessageBox.Yes:return
-        self.demo_context={**route,'settings':settings,'run_id':uuid.uuid4().hex}
-        atomic_json(self.run/'demo_run.json',self.demo_context)
-        for name in ('stop','demo_base_result.json','demo_grasp_result.json','demo_shelf_result.json','observation_attempt.json','demo_observe_result.json'):(self.run/name).unlink(missing_ok=True)
-        self.demo_active=True
-        if has_held(self.run):self.navigate_demo('to_shelf')
-        else:self.demo_phase='prepare';self.send('prepare')
-
     def navigate_demo(self,leg):
         if not self.demo_active or (self.run/'stop').exists():return
         self.demo_phase=leg;self.live();self.busy=True;self.controls()

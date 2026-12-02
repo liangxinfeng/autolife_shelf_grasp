@@ -87,18 +87,6 @@ def contact_bounds(tcp,product,config):
                 tip=swept[np.linalg.norm(swept,axis=1).argmax()]
                 longest=max((longest,tip),key=np.linalg.norm)
         extra+=float(product['height_m'])/2  # 允许物体内上移接触点。
-    if 'measured_footprint_torso' in product:
-        # The near-side search cannot extend beyond this object's near edge.
-        # Lateral centering uses the swept prism, including any tilt and
-        # asymmetry. Bound these orthogonal components separately.
-        from .local_contact import prism,MAX_CONTACT_OFFSET_M
-        hull,_=prism(product)
-        up=np.asarray(config.get('up_torso',np.asarray(product['bbox_axes_torso'])[:,2]),float)
-        up=up/np.linalg.norm(up)
-        def planar_radius(points):
-            return np.linalg.norm(points-np.outer(points@up,up),axis=1).max()
-        near=planar_radius(np.asarray(product['measured_footprint_torso']))
-        extra+=np.hypot(min(MAX_CONTACT_OFFSET_M,near)+1e-8,planar_radius(hull))
     return longest,extra
 
 
@@ -131,7 +119,7 @@ def horizontal_docking_height(pool,source,cfg,observation):
 
 
 def orientation_envelope(planner,source,tcp,center,product,yaws):
-    """抓取方向约束下的腕部外包络，包含局部接触可能产生的位置偏移。
+    """抓取方向约束下的腕部外包络，以选定的物体中心为目标。
 
     不能把完整指长加到任意方向：斜抓时手指向下，水平够取距离变短。
     这里只排除所有允许朝向都在包络外的目标，不生成可执行逆解。
@@ -141,11 +129,6 @@ def orientation_envelope(planner,source,tcp,center,product,yaws):
     from .vendor_grasp_planning import VendorGraspPlanner
     if not enabled(product,planner.cfg):return None
     positions,radius=shoulder_envelope(planner.fk,source,np.zeros(3),planner.cfg['arm'],planner.cfg,1.)
-    # 前端局部夹取可移到物体内部任意点；用物体外接球覆盖，不能漏算。
-    if 'measured_footprint_torso' in product:
-        radius+=float(np.linalg.norm(np.asarray(product['bbox_extents_m']))/2) if 'bbox_extents_m' in product else max(float(product.get(k,0)) for k in ('diameter_m','height_m','depth_m'))
-        product={**product,'local_required_opening_m':min(float(product['diameter_m']),float(planner.cfg['gripper_max_width_m']))}
-        yaws=sorted(set(yaws)|set(map(float,range(-90,91,5))),key=lambda x:(abs(x),x))
     tested=[]
     class Envelope(VendorGraspPlanner):
         def grasp_attitude_feasible(self,q,tool,point,R,obj):
@@ -168,7 +151,7 @@ def orientation_envelope(planner,source,tcp,center,product,yaws):
 @grasp_scope
 def check_key_poses(planner,source,tcp,center,product,source_ready=False,stationary=False):
     import copy
-    from .object_extent import coarse_yaws,directional_yaws
+    from .object_extent import coarse_yaws
     from .planning import IKFailure,CollisionFailure
     from .grasp_candidate_hint import request_key,joint_transit
     planner._reach_candidate_hint=None
@@ -181,7 +164,7 @@ def check_key_poses(planner,source,tcp,center,product,source_ready=False,station
     except (IKFailure,CollisionFailure) as exc:
         return dict(status='unresolved',reason=str(exc),failure_stage='source')
     key=request_key(source,tcp,center,product,planner.cfg)
-    yaws=list(directional_yaws(product,planner.cfg)) if 'bbox_axes_torso' in product else [0.,-10.,10.,-20.,20.,-35.,35.,-50.,50.,-60.,60.]
+    yaws=[0.,-10.,10.,-20.,20.,-35.,35.,-50.,50.,-60.,60.]
     preferred=getattr(planner,'preferred_grasp_yaw',None)
     # Previously a fractional predicted yaw was silently discarded when a
     # fresh segmentation rotated the object's measured principal axes.

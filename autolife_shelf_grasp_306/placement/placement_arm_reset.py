@@ -62,6 +62,18 @@ def validate(plan):
 
 def execute(node,plan,checked,clock,report,trajectory_function):
     reset=validate(plan)
+    review = getattr(node,'measured_path',None)
+    if review is not None:
+        review.resetting=True
+        review.carrying=False
+        actual=checked()
+        if any(abs(actual[n]-reset['source_q'][n])>.5 for n in NAMES):
+            reset=trajectory(plan['config'],actual)
+            # This path was generated at execution time. Validate it in full
+            # before sending the first two-arm command.
+            for left,right in zip(reset['waypoints'],reset['waypoints'][1:]):
+                checked()
+                review.sweep(left,{n:right[n] for n in NAMES})
     if reset['duration_sec']==0:return
     command=dict(source_q=reset['source_q'],config=plan['config'],controlled_joints=NAMES,arms_only_reset=True)
     adapter=NativeTrajectoryAdapter(node,command,checked,clock)

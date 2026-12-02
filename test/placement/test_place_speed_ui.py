@@ -66,7 +66,7 @@ def test_wheel_ignored_focused_unfocused_and_direct_edit_preserved(tmp_path):
     app=Q.QApplication.instance() or Q.QApplication([])
     (tmp_path/'data').mkdir();run=tmp_path/'run';run.mkdir()
     w=Window(tmp_path,run,start_worker=False)
-    w.timer.stop();w.navigation.product_timer.stop();w.studio.timer.stop()
+    w.timer.stop();w.studio.timer.stop()
     w.ready=True;w.blockers=[];w.controls();w.show();app.processEvents()
     widgets=[w.grip_margin,*w.target_offsets.spins,w.target_offsets.arm]
     try:

@@ -9,6 +9,8 @@ from .core import atomic_json
 class ParallelPrepare(C.QObject):
     def __init__(self,owner,kind,side=None,token=None):
         super().__init__(owner);self.owner=owner;self.kind=kind;self.side=side;self.token=token or uuid.uuid4().hex;self.handed=False;self._finished=False
+        workflow = getattr(owner, 'workflow', None)
+        self.workflow_token = workflow.cursor.token if workflow and workflow.active else None
         self.proc=C.QProcess(self);self.proc.setProcessChannelMode(C.QProcess.MergedChannels)
         self.proc.readyReadStandardOutput.connect(self.output);self.proc.finished.connect(self.finished)
         self.proc.errorOccurred.connect(self.error)
@@ -44,7 +46,9 @@ class ParallelPrepare(C.QObject):
                 if state.get('token')==self.token and state.get('status')=='released_idle':
                     self.on_idle_release()
                 else:o.workflow.fail(state.get('reason','清理准备未确认释放'))
-            elif getattr(self,'side',None):
+            elif getattr(self,'side',None) and (
+                    getattr(self,'cancelled',False) or not o.workflow.active
+                    or getattr(self,'workflow_token',None) != o.workflow.cursor.token):
                 callback=getattr(self,'after_release',None)
                 if callback:C.QTimer.singleShot(0,callback)
             elif o.workflow.active:

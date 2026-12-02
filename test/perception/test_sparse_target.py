@@ -83,15 +83,16 @@ def test_sparse_real_foreground_among_table_returns_and_stuck_pixel():
     c,s=samples[0]
     with pytest.raises(ValueError,match='孤立'):combine([(c,s),(c,dict(s,frame_id=101))])
 
-def test_depth_anchor_with_registered_dimensions_and_no_table():
+@pytest.mark.parametrize('width,thickness',[(.05,.035),(.25,.18)])
+def test_depth_anchor_with_registered_dimensions_and_no_table(width,thickness):
     f,m,T=scene(9)
     # Frontal view: the mask is on an object in front of a vertical wall.
     T=np.eye(4)
-    p=dict(geometry='solid',diameter_m=.05,height_m=.065,depth_m=.035)
+    p=dict(geometry='solid',diameter_m=width,height_m=.065,depth_m=thickness)
     f['depth'][~m]=900
     c,s=measure(f,m,T,[0,-1,0],p,CFG,temporary=False)
     assert s['center_source']=='sparse_foreground_reference'
-    assert abs(c[2]-.6275)<.003
+    assert abs(c[2]-.61)<.003
 
 @pytest.mark.parametrize('through_table',[False,True])
 def test_archived_paper_to_native_trajectory(through_table):
@@ -186,3 +187,13 @@ def test_measured_top_without_dense_bottle_sides_is_localizable():
     np.testing.assert_allclose(c,[0,0,.02],atol=.004)
     assert s['center_source']=='sparse_foreground_outline'
 
+
+
+def test_consistent_center_is_independent_of_view_width_spread():
+    center=np.array([.4,.1,.17])
+    template=dict(id='box',geometry='solid',temporary=True)
+    samples=[(center,dict(temporary_product=dict(template,diameter_m=w,height_m=.13,depth_m=d)))
+             for w,d in [(.055,.081),(.22,.18)]]
+    fused=combine_product(template,samples)
+    assert fused['dimension_inlier_indices']==[0,1]
+    np.testing.assert_allclose(fused['dimension_spread_mm'],[165.,0.,99.],atol=1e-8)

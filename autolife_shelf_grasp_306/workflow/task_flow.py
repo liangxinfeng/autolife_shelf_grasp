@@ -74,6 +74,15 @@ def validate(record):
         if len(target) > (500 if kind=='tts' else 160): raise ValueError('名称过长')
         from .step_posture import normalize
         item=dict(kind=kind,target=target);posture=normalize(row.get('posture'))
+        if kind=='cleanup' and row.get('tables'):
+            from .table_visits import locations
+            item['tables']=locations(row)
+        if kind=='dispose' and row.get('bin_waypoint'):
+            name=row['bin_waypoint']
+            if not isinstance(name,str) or not name.strip() or len(name)>160:raise ValueError('丢垃圾航点无效')
+            item['bin_waypoint']=name
+        if (item.get('tables') or item.get('bin_waypoint')) and row.get('navigation_map'):
+            item['navigation_map']=str(row['navigation_map'])
         if kind=='dispose':
             from .disposal import options
             item.update(options(row));posture=None
@@ -99,7 +108,9 @@ def validate(record):
             item['base']=base_normalize(row.get('base'));item['target']='底盘定量动作'
         if posture is not None:item['posture']=posture
         result.append(item)
-    return dict(version=1, steps=result)
+    value=dict(version=1,steps=result)
+    if record.get('auto_loop') is True:value['auto_loop']=True
+    return value
 
 
 class Cursor(TaskRuntime):
@@ -135,12 +146,23 @@ def validate_navigation_step(command, context):
     """Bind a base navigation request to the selected task step and map."""
     run_id = context.get('run_id', '')
     try:
-        prefix, index = command['leg'].split(':'); index = int(index)
+        base_leg,separator,_=command['leg'].partition('@')
+        prefix, index = base_leg.split(':'); index = int(index)
         rows = validate(context['record'])['steps']
         if not 0 <= index < len(rows): raise ValueError()
         row = rows[index]
         if (prefix != run_id or command.get('run_id') != run_id or
-                command.get('map') != context.get('map') or row['kind'] != 'navigate' or
-                row['target'] != command.get('name')): raise ValueError()
+                command.get('map') != context.get('map')): raise ValueError()
+        name=command.get('name');pose=command.get('return_pose')
+        if row['kind']=='navigate' and not separator and name==row['target'] and pose is None:return
+        intent=context.get('site_navigation') or {}
+        if (context.get('retry_index')!=index or intent.get('leg')!=command['leg']
+                or intent.get('name')!=name or intent.get('return_pose')!=pose):raise ValueError()
+        from .table_visits import POSE_GOAL,valid_pose
+        if row['kind']=='cleanup':
+            if pose is None and name in row.get('tables',[]):return
+            if not row.get('tables') and name==POSE_GOAL and valid_pose(pose):return
+        if row['kind']=='dispose' and name==row.get('bin_waypoint') and name and pose is None:return
+        raise ValueError()
     except (KeyError, ValueError, TypeError) as exc:
         raise ValueError('导航请求与本轮任务快照不一致') from exc

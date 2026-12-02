@@ -39,3 +39,15 @@ def test_foreground_preserves_full_vertical_extent_and_rejects_background():
     # 不能将大多数杂乱数据当成稳定瓶身。
     with pytest.raises(DepthQualityError):
         cylinder_foreground(rng.uniform(-1,1,(1000,3)),None,[0,0,1],.09)
+
+
+def test_wide_observed_surface_survives_gripper_width_change():
+    from autolife_shelf_grasp_306.bottle import cylinder_foreground
+    angle,height=np.meshgrid(np.linspace(-1.4,1.4,80),np.linspace(-.1,.15,50))
+    theta=angle.ravel()
+    body=np.column_stack([.14*np.sin(theta),.55+.14*np.cos(theta),height.ravel()])
+    stray=body[::15]+[.6,0,0]
+    cloud=np.r_[body,stray]
+    for aperture in (.03,.09,.18):
+        keep=cylinder_foreground(cloud,None,[0,0,1],aperture)
+        assert keep[:len(body)].all() and not keep[len(body):].any()

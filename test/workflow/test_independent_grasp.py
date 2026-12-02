@@ -59,3 +59,18 @@ def test_static_boot_overlap_is_scoped_to_initial_pair(known,initial_pitch,obser
     guard.begin_fixed_neck(q);moved={**q,GROUPS['leg_waist'][-1]:12.}
     assert guard.blocking_pairs([head,arm],moved)==([arm] if known and initial_pitch>15 and observed else [head,arm])
     assert head in guard.blocking_pairs([head],{**moved,NECK[-1]:.01})
+
+
+def test_measured_native_head_noise_only_reuses_original_static_pair():
+    from autolife_handeye_calibration_306.core import NECK
+    head='Link_Waist_Yaw_to_Shoulder_Inner_0 <-> Link_Neck_Yaw_to_Head_0'
+    wrist='Link_Right_Wrist <-> Link_Neck_Yaw_to_Head_0'
+    guard=WaistAwareCollisionGuard.__new__(WaistAwareCollisionGuard)
+    guard.measured_fixed_neck=True
+    guard.fixed_neck_source={n:0. for n in NECK}
+    guard.static_neck_pairs=[head]
+    measured={**guard.fixed_neck_source,NECK[-1]:.0218566}
+    assert guard.blocking_pairs([head,wrist],measured)==[wrist]
+    assert guard.blocking_pairs([head],{**measured,NECK[-1]:.08})==[head]
+    guard.static_neck_pairs=[]
+    assert guard.blocking_pairs([head],measured)==[head]

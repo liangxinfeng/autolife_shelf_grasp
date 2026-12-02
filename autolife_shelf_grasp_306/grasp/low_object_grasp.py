@@ -19,6 +19,10 @@ def grasp_scope(method):
     return wrapped
 
 
+def needs_downward_grasp(product):
+    return 0 < float(product.get('height_m') or 0) < .080
+
+
 def enabled(product,cfg):
     # 可见局部瓶身不能冒充完整矮物体；部分观测使用已有保守高度。
     h=max(float(product.get('height_m',0)),float(product.get('collision_height_m',0)))
@@ -136,17 +140,6 @@ def contact_orientation(planner,source,physical_tcp,offset,center,product,yaw):
         for fraction in (.85,.90,.95):
             if fraction>preferred+1e-9:
                 yield contact_tcp(planner,physical_tcp,fraction),fraction
-        if not planner.cfg.get('urdf_path'):return
-        from .gripper_contact_geometry import opposed_pad_contacts
-        from .object_extent import projected_width
-        side=horizontal_basis(planner.cfg['up_torso'],yaw)[1]
-        if 'measured_footprint_torso' in product:
-            width=float(np.ptp(np.asarray(product['measured_footprint_torso'])@side))
-        elif 'bbox_axes_torso' in product:
-            width=projected_width(product,side)
-        else:width=float(product.get('diameter_m',0.))
-        for pad in opposed_pad_contacts(planner,width):
-            yield pad,None
     last=None;reach_failure=None
     for physical,fraction in contacts():
         try:
@@ -193,6 +186,9 @@ def orientation(planner,source,tcp,center,product,yaw,adjust_height=False):
     level=getattr(planner,'_level_hand',False)
     if level:angles=[0.]
     if getattr(planner,'_frontal_pad_entry',False):angles=[25.]
+    downward=needs_downward_grasp(product)
+    if downward:
+        angles=list(dict.fromkeys([20.,15.,25.,*(a for a in angles if a>=12.)]))
     check_surface=short or tilted
     vertices=gripper_vertices(planner)-np.asarray(tcp) if check_surface else None
     if short and surface is None:surface=support(product,center,u)['low_object_support']
@@ -219,6 +215,7 @@ def orientation(planner,source,tcp,center,product,yaw,adjust_height=False):
         normal=np.asarray(surface['normal']);plane_height=float(np.asarray(center)@normal)-surface['offset']
     geometry_available=False
     for pitch,B,R in attitudes:
+        if downward and pitch<12.:continue
         clearance=None if not check_surface else float(np.min(vertices@(R.T@normal))+plane_height)
         shift=getattr(planner,'_contact_rise',0.)
         if short and adjust_height:

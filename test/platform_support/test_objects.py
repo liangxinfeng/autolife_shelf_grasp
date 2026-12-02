@@ -11,17 +11,18 @@ def test_old_cylinder_and_new_shapes_share_product_store(tmp_path):
     bag=store.add('袋子',130,260,[0,0,1],image,'bag_edge',3)
     assert can['geometry']=='cylinder' and solid['depth_m']==.03 and bag['diameter_m']==.13
     assert len(ProductStore(tmp_path).products)==3
-    with pytest.raises(ValueError):store.add('宽物体',130,100,[1,0,0],image,'solid',30)
+    assert store.add('宽物体',130,100,[1,0,0],image,'solid',30)['diameter_m']==pytest.approx(.13)
     changed=store.add('西瓜模型',45,120,[0,1,0],image,'solid',40)
     assert changed['id']==solid['id'] and changed['depth_m']==.04
 
 
 @pytest.mark.parametrize('reference_height',[.04,.12,.4])
-def test_non_cylinder_center_uses_user_thickness_not_radius_fit(reference_height):
+@pytest.mark.parametrize('depth',[.003,.03,.19])
+def test_non_cylinder_center_uses_observed_surface(reference_height,depth):
     y,z=np.meshgrid(np.linspace(-.025,.025,30),np.linspace(0,.12,60))
     p=np.column_stack([np.full(y.size,.6),y.ravel(),z.ravel()])
-    c,stats=solid_center(p,[0,0,1],{'height_m':reference_height,'depth_m':.03},np.zeros(3))
-    np.testing.assert_allclose(c,[.615,0,.06],atol=.002)
+    c,stats=solid_center(p,[0,0,1],{'height_m':reference_height,'depth_m':depth},np.zeros(3))
+    np.testing.assert_allclose(c,[.6,0,.06],atol=.002)
     assert stats['geometry']=='solid'
 
 

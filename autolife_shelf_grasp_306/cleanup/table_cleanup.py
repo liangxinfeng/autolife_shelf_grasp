@@ -205,6 +205,8 @@ def skip_reason(item):
     info=item.get('cleanup') or {}
     if not info.get('on_table'):
         return info.get('reason') or '未确认物品与桌面重叠'
+    if info.get('decision') in ('KEEP','REVIEW'):
+        return info.get('reason') or '未确认是垃圾'
     return info.get('reason','未确认是垃圾')
 
 
@@ -230,6 +232,34 @@ def candidates(items):
     return ids
 
 
+def prioritize_dock_target(ids, items, history):
+    """Promote one fresh eligible item. The remaining random order stays intact."""
+    if not ids or not history:
+        return None
+    pixel = history.get('pixel')
+    old = np.asarray(history.get('appearance') or [], dtype=float)
+    by_id = {item['id']: item for item in items}
+    def cost(ident):
+        item = by_id[ident]
+        left, top, right, bottom = item['box']
+        distance = 0.
+        if pixel is not None:
+            center = np.array([(left + right)/2, (top + bottom)/2])
+            diagonal = max(1., np.hypot(right-left, bottom-top))
+            distance = .20 * np.log1p(np.linalg.norm(center-pixel)/diagonal)
+        current = np.asarray(item.get('cleanup_feature') or [], dtype=float)
+        if old.size and current.shape == old.shape:
+            similarity = old @ current / max(1.e-12, np.linalg.norm(old)*np.linalg.norm(current))
+            return distance + 1. - similarity
+        return distance + (1. if old.size else 0.)
+    if pixel is None and not old.size:
+        return None
+    best = min(ids, key=cost)
+    ids.remove(best)
+    ids.insert(0, best)
+    return best
+
+
 def reobserve_target(perception,frame,store,chosen,scene_items):
     """Use the scan as an RGB prompt. Only a fresh, matched mask can supply grasp geometry."""
     from .point_selection import NoPointMask,reobserve
@@ -253,7 +283,8 @@ def reobserve_target(perception,frame,store,chosen,scene_items):
         detail['nearby']=reverse['candidates']
         if origin is None or reverse['detector_id']!=chosen['id']:
             return None,dict(detail,reason='局部轮廓与邻近物体重叠，无法唯一确认原目标')
-    selected.update(cleanup=chosen['cleanup'],semantic_label=chosen.get('semantic_label',''))
+    selected['semantic_label']=chosen.get('semantic_label','')
+    if 'cleanup' in chosen:selected['cleanup']=chosen['cleanup']
     return selected,detail
 
 
@@ -261,6 +292,9 @@ def grasp_shape(perception,frame,selected):
     """Trash is a disposal decision. Recover the physical shape of this specific mask for planning."""
     if not selected.get('cleanup'):return ''
     mask=selected['mask']
+    if selected['cleanup'].get('source')=='qwen':
+        words=set(selected.get('semantic_label','').lower().split())
+        return 'cylinder' if words & {'bottle','can'} else ''
     for proposal in perception.segmenter.proposals(frame,'all',prompt='bottle. beverage can.'):
         other=proposal['mask']
         words=set(proposal['semantic_label'].lower().split())

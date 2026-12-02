@@ -5,8 +5,8 @@ from .demo_config import load,save,LIMITS
 
 def edit_settings(owner):
     try:values=load(owner.root)
-    except Exception as exc:Q.QMessageBox.warning(owner,'演示参数',str(exc));return
-    dialog=Q.QDialog(owner);dialog.setWindowTitle('演示模式参数');form=Q.QFormLayout(dialog);fields={}
+    except Exception as exc:Q.QMessageBox.warning(owner,'放置参数',str(exc));return
+    dialog=Q.QDialog(owner);dialog.setWindowTitle('放置参数');form=Q.QFormLayout(dialog);fields={}
     labels=[('edge_margin_m','首选桌边余量（cm）',100),
             ('minimum_edge_margin_m','最小桌边余量（cm，不含瓶底半径）',100),
             ('approach_height_m','桌面上方接近余量（cm）',100),('place_speed_m_s','放下饮料速度（cm/s）',100)]

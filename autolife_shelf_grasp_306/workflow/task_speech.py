@@ -1,27 +1,69 @@
 """Qt异步语音步骤：不阻塞界面；完成才推进，停止取消本次音频。"""
 import sys
-import json,os,signal
+import logging
+from collections import deque
+import json,os,signal,time
 from pathlib import Path
 from PyQt5 import QtCore as C
+
+CLEANUP_LINES={
+    'scan':'我来看看桌上有哪些东西需要收拾。',
+    'move':'我换个角度，再试着夹取。',
+    'empty':'这次没有取走物品。',
+}
 
 class TaskSpeech(C.QObject):
     completed=C.pyqtSignal(str,bool,str)
     def __init__(self,owner):
         super().__init__(owner);self.owner=owner;self.proc=None;self.token=None
+        self.cue_step=None;self.cues=set();self.last_cue=float('-inf')
+    def announce(self,step,event):
+        if self.cue_step!=step:
+            self.cue_step=step;self.cues.clear()
+        if event in self.cues:return
+        self.cues.add(event)
+        now=time.monotonic()
+        if self.proc is not None or now-self.last_cue<5.:return
+        from .task_tts_worker import cache_key
+        text=CLEANUP_LINES[event]
+        if not ((self.owner.root/'data/voices'/(cache_key(text)+'.wav')).is_file() or
+                (self.owner.root/'models/task_tts/models/hifigan_v2.onnx').is_file()):
+            return
+        try:self.start('cleanup-cue',text)
+        except (OSError,ValueError,RuntimeError):return
+        self.last_cue=now
+    def stop_announcement(self):
+        if self.token=='cleanup-cue':self.stop()
     def start(self,token,text):
         self.stop();self.token=token
         from .task_tts_worker import cache_key
         cache_key(text)
         p=C.QProcess(self);self.proc=p
-        p.finished.connect(lambda code,status:self.finish(p,token,code))
-        p.errorOccurred.connect(lambda error:self.finish(p,token,-1) if error==C.QProcess.FailedToStart else None)
+        p.setProperty('speech_request',json.dumps(dict(text=text,kind='cue' if token=='cleanup-cue' else 'custom'),ensure_ascii=False).encode())
+        p.finished.connect(self._finished)
+        p.errorOccurred.connect(self._error)
+        p.started.connect(self._started)
         p.setProgram('/usr/bin/setsid');p.setArguments([sys.executable,str(Path(__file__).with_name('task_tts_worker.py')),'--root',str(self.owner.root)])
-        def started():
-            if p is not self.proc:
-                self.terminate(p);return
-            p.write(json.dumps(dict(text=text),ensure_ascii=False).encode());p.closeWriteChannel()
-        p.started.connect(started)
         p.start()
+
+    def _started(self):
+        p=self.sender()
+        if p is not self.proc:
+            self.terminate(p)
+            return
+        p.write(p.property('speech_request'));p.closeWriteChannel()
+
+    def _finished(self,code,status):
+        p=self.sender()
+        if p is self.proc:self.finish(p,self.token,code)
+        else:p.deleteLater()
+
+    def _error(self,error):
+        p=self.sender()
+        if error==C.QProcess.FailedToStart:
+            if p is self.proc:self.finish(p,self.token,-1)
+            else:p.deleteLater()
+
     def finish(self,p,token,code):
         if p is not self.proc:return
         self.proc=None;self.token=None
@@ -31,10 +73,43 @@ class TaskSpeech(C.QObject):
         p=self.proc;self.proc=None;self.token=None
         if p is not None:
             self.terminate(p)
-            p.finished.connect(p.deleteLater)
+
     @staticmethod
     def terminate(p):
         pid=int(p.processId())
         if pid>0:
             try:os.killpg(pid,signal.SIGTERM)
             except ProcessLookupError:p.kill()  # setsid尚未建组时，只结束自己的子进程
+
+
+class ResultSpeech(TaskSpeech):
+    """Deliver confirmed workflow results in order through the shared body speaker."""
+    def __init__(self,owner):
+        super().__init__(owner)
+        self.pending=deque()
+        self.last_receipt=None
+        self.completed.connect(self._next_result)
+
+    def enqueue(self,receipt,text):
+        if receipt==self.last_receipt:
+            return
+        self.last_receipt=receipt
+        self.pending.append((receipt,text))
+        self._play_next()
+
+    def _play_next(self):
+        while self.pending and self.proc is None:
+            receipt,text=self.pending.popleft()
+            try:
+                self.start(receipt,text)
+            except (OSError,RuntimeError,ValueError) as exc:
+                logging.getLogger(__name__).warning('结果播报未启动：%s',exc)
+
+    def _next_result(self,receipt,ok,detail):
+        if not ok:
+            logging.getLogger(__name__).warning('结果播报失败：%s',detail)
+        self._play_next()
+
+    def clear(self):
+        self.pending.clear()
+        self.stop()

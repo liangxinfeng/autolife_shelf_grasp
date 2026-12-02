@@ -12,7 +12,7 @@ def qt():return Q.QApplication.instance() or Q.QApplication([])
 def window(qt,tmp_path):
     (tmp_path/'data').mkdir();run=tmp_path/'run';run.mkdir()
     w=Window(tmp_path,run,start_worker=False)
-    for timer in (w.timer,w.automatic.timer,w.navigation.product_timer,w.studio.timer):timer.stop()
+    for timer in (w.timer,w.automatic.timer,w.studio.timer):timer.stop()
     w.launch_motion=Mock(side_effect=AssertionError('No motion permitted'))
     yield w
     w.hide();w.deleteLater();qt.processEvents()

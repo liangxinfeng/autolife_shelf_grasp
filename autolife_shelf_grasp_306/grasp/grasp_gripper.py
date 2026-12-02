@@ -50,16 +50,9 @@ def execute(node,cfg,arm,state,checked,clock,hold,report,object_width_m):
     duration=max(.15,1.5*abs(goal-start[jaw])/rate)
     widths,positions,_=load_curve(cfg)
     evidence=ClosingEvidence(start[jaw],goal,object_width_m*1000,widths,positions) if closing else None
-    release_width=state.get('release_width_mm')
-    minimum=None
-    if release_width is not None:
-        target_width=float(np.interp(goal,positions[::-1],widths[::-1]))
-        if closing or not math.isfinite(release_width) or not 0<release_width<=target_width:
-            raise ValueError('物品释放所需开口超出夹爪范围，请重新规划')
-        minimum=state.get('minimum_opening_mm')
-        if minimum is None:minimum=object_width_m*1000 if object_width_m>0 else release_width
-        if not math.isfinite(minimum) or not 0<minimum<=release_width or minimum+1e-6<object_width_m*1000:
-            raise ValueError('放置路径所需释放开口无效，请重新规划')
+    releasing=state.get('releasing',state.get('release_width_mm') is not None)
+    if releasing and closing:raise ValueError('释放动作不能发送闭合指令')
+    release_width=float(np.interp(goal,positions[::-1],widths[::-1])) if releasing else None
     last_send=-float('inf');last_report=-float('inf');command=start[jaw]
     # 本执行器独占夹爪指令。其他手的夹爪保持本段开始时的实际开度。
     node._active_goals.pop('grippers',None);node.progress_watch.pop('grippers',None)
@@ -80,7 +73,6 @@ def execute(node,cfg,arm,state,checked,clock,hold,report,object_width_m):
             report(dict(targets_deg=targets,commanded_deg=command,measured_deg={n:q[n] for n in targets},
                 nominal_width_mm=float(np.interp(q[jaw],positions[::-1],widths[::-1])),
                 release_width_mm=release_width,
-                minimum_opening_mm=minimum,
                 closing=closing,time=now,phase='command_complete' if issued else 'ramping',
                 arrival_required=False,position_error=float(q[jaw]-goal),physical_grip_verified=False))
             last_report=now
@@ -89,7 +81,7 @@ def execute(node,cfg,arm,state,checked,clock,hold,report,object_width_m):
                 # Keep driving the commanded open target during withdrawal.
                 # Nominal width is interpolated from joint feedback, not an object sensor.
                 actual_width=float(np.interp(q[jaw],positions[::-1],widths[::-1]))
-                if minimum is not None and opening_clears_path(actual_width,minimum):
+                if releasing and opening_clears_path(actual_width,release_width):
                     return 'released'
                 return 'opening_command_complete_unverified'
             # 闭合后的原目标必须继续保持，不能用受物体阻挡的实际开口改写。

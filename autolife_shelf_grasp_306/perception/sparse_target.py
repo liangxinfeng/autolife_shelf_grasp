@@ -90,13 +90,13 @@ def reference_contact(frame,mask,T,up,points,uv,ring,product,reference):
     if not reference or not len(points) or not len(ring) or reference.get('geometry','cylinder')!=product.get('geometry','cylinder'):
         raise DepthQualityError('缺少实测桌面和可核对的目标前景，无法确定夹取深度')
     w,h,d=(float(reference[k]) for k in ('diameter_m','height_m','depth_m'))
-    if not all(np.isfinite([w,h,d])) or not 0<min(w,h,d)<=max(w,h,d)<=.4:
+    if not all(np.isfinite([w,h,d])) or min(w,h,d)<=0 or h>.4:
         raise DepthQualityError('参考物体尺寸无效')
     z=(points-T[:3,3])@T[:3,2];background=(ring-T[:3,3])@T[:3,2]
     fg=z<np.percentile(background,20)-.015
     if not np.any(fg):raise DepthQualityError('目标与周围背景没有可核对的深度差')
     depth=float(np.median(z[fg]))
-    if np.percentile(np.abs(z[fg]-depth),75)>max(.008,d/2):
+    if np.percentile(np.abs(z[fg]-depth),75)>max(.008,.025*depth):
         raise DepthQualityError('稀疏前景存在多个不一致的深度')
     y,x=np.where(mask);pixel=np.median(np.column_stack([x,y]),axis=0)
     i,j=np.rint(pixel).astype(int)
@@ -107,10 +107,10 @@ def reference_contact(frame,mask,T,up,points,uv,ring,product,reference):
     if np.linalg.norm(vertical)<.6:raise DepthQualityError('俯视时无法仅凭前表面确认参考物体高度')
     vertical=vertical/np.linalg.norm(vertical);across=np.array([-vertical[1],vertical[0]])
     span=np.ptp((rays[:,:2]*depth)@np.column_stack([across,vertical]),axis=0)
-    if not np.allclose(span,[w,h],rtol=.3,atol=.012):
+    if not np.isclose(span[1],h,rtol=.3,atol=.012):
         raise DepthQualityError('当前稀疏前景轮廓与可用参考尺寸不符')
     ray=_rays(frame,[pixel],T[:3,:3])[0]
-    center=T[:3,3]+ray*(depth+d/(2*np.linalg.norm(ray)))
+    center=T[:3,3]+ray*depth
     model=dict(product,diameter_m=w,depth_m=d,height_m=h)
     return center,dict(temporary_product=model,geometry=product.get('geometry','cylinder'),observed_height_mm=h*1000,
         height_source='matched_reference',center_source='sparse_foreground_reference',image_cropped=False,
@@ -231,7 +231,7 @@ def sparse_position(frame,mask,T,up,product,cfg,reference=None,dense_error=None,
     projected=camera+rays*z[:,None]
     u,v,_=horizontal_basis(normal);basis=np.column_stack([u,v]);xy=projected@basis
     middle_xy,sides,angle=cv2.minAreaRect(xy.astype('float32'))
-    if min(sides)<=0 or max(sides)>.45:raise DepthQualityError('投影轮廓无法形成可用抓取包络')
+    if not np.isfinite(sides).all() or min(sides)<=0:raise DepthQualityError('投影轮廓无法形成可用抓取包络')
     reference_agrees=False
     if reference and reference.get('geometry','cylinder')==product.get('geometry','cylinder'):
         dims=sorted([float(reference['diameter_m']),float(reference['depth_m'])])

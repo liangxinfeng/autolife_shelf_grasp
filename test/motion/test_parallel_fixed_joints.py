@@ -64,3 +64,54 @@ def test_control_loss_with_drift(tmp_path):
     def blocked():raise e.MotionFault('BASE','base unavailable')
     env['node']._hardware_ready=True;env['spin']=blocked
     with pytest.raises(e.MotionFault,match='base unavailable'):env['checked']()
+
+
+@pytest.mark.parametrize('arm',['left','right'])
+def test_measured_path_handles_fixed_waist_drift_after_release(tmp_path,arm):
+    env,q,reports=callback(tmp_path,arm,reset=True)
+    env['node'].measured_path=object()
+    joint='Joint_Waist_Yaw'
+    env['plan']['arms_reset']['source_q']={**env['source'],joint:4.4474663734436035}
+    q[joint]=3.70025897026062
+    assert env['checked']()==q
+    assert reports[-1]['diagnostic_only']
+    assert reports[-1]['delta']==pytest.approx(.7472074031829834)
+    q[joint]=float('nan')
+    with pytest.raises(ValueError,match='反馈无效'):env['checked']()
+
+
+def test_only_registered_passive_head_overlap_is_reused():
+    from autolife_shelf_grasp_306.vendor_grasp_planning import WaistAwareCollisionGuard
+    from autolife_handeye_calibration_306.core import NECK
+    head='Link_Waist_Yaw_to_Shoulder_Inner_0 <-> Link_Neck_Yaw_to_Head_0'
+    wrist='wrist <-> torso'
+    guard=WaistAwareCollisionGuard.__new__(WaistAwareCollisionGuard)
+    guard.fixed_neck_source=dict.fromkeys(NECK,0.)
+    guard.boot_head_notes={head}
+    guard.head_contact=SimpleNamespace(matches=lambda q:True)
+    guard.measured_fixed_neck=True
+    actual={**guard.fixed_neck_source,NECK[1]:-.087}
+    assert guard.blocking_pairs([head,wrist],actual)==[wrist]
+    guard.head_contact.matches=lambda q:False
+    assert guard.blocking_pairs([head,wrist],actual)==[head,wrist]
+    guard.head_contact.matches=lambda q:True
+    guard.measured_fixed_neck=False
+    assert guard.blocking_pairs([head],actual)==[head]
+
+
+def test_fixed_housing_overlap_uses_relative_motion_inside_sensor_jitter():
+    from autolife_shelf_grasp_306.static_head_contact import StaticHeadContact
+    from autolife_handeye_calibration_306.core import NECK
+    c=StaticHeadContact.__new__(StaticHeadContact)
+    c.neck=(0.,35.,0.);c.depth=.006035;c.noise_m=.000430
+    c.faces={(1,7):.001560}
+    c.placement=lambda neck:neck
+    q=dict(zip(NECK,(-.02,35.066,0.)))
+    c.cache={};c.displacement=lambda _: .000347
+    c.profile=lambda _:pytest.fail('triangle enumeration during passive jitter')
+    assert c.matches(q)
+    c.cache={};c.displacement=lambda _: .0008
+    c.profile=lambda _: {(2,9):.006356}
+    assert not c.matches(q)
+    c.cache={};c.placement=lambda _:None
+    assert not c.matches(q)

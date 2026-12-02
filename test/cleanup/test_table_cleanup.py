@@ -266,3 +266,14 @@ def test_incomplete_item_decision_skips_only_that_item():
     assert cleanup.candidates(items)==[3]
     receipt=cleanup.report(items,{},3)
     assert [v['state'] for v in receipt['items']]==['skipped','skipped','picked']
+
+
+def test_dock_promotes_same_appearance_despite_new_id_without_reordering_others():
+    from autolife_shelf_grasp_306.table_cleanup import prioritize_dock_target
+    ids=[7,9,11]
+    items=[dict(id=i,box=[x,10,x+20,30],cleanup_feature=f)
+           for i,x,f in [(7,10,[0,1]),(9,70,[1,0]),(11,30,[0,1])]]
+    assert prioritize_dock_target(ids,items,dict(appearance=[1,0],pixel=[20,20]))==9
+    assert ids==[9,7,11]
+    assert prioritize_dock_target(ids,items,{}) is None
+    assert prioritize_dock_target([],items,dict(appearance=[1,0])) is None

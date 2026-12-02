@@ -95,12 +95,12 @@ class AutomaticTaskPage(Q.QWidget):
         o = self.owner
         return not o.workflow.pending and o.workflow.channels_idle() and o.chassis_dialog is None
 
-    def start(self, mode, *, confirmed=False, repeat=False):
+    def start(self, mode, *, confirmed=False, repeat=False, editor_record=None, editor_name=None):
         if self.active: return
         try:
             if not self.available(): raise ValueError('请等待当前操作停止、后台就绪后再启动')
-            record = deepcopy(self.record) if repeat else validate(self.library[self.names.currentText()])
-            name = self.task_name if repeat else self.names.currentText()
+            record = deepcopy(self.record) if repeat else validate(editor_record if editor_record is not None else self.library[self.names.currentText()])
+            name = self.task_name if repeat else editor_name or self.names.currentText()
             if mode not in ('single', 'loop'): raise ValueError('运行模式无效')
             if not confirmed:
                 preparation=('请确保抓取使用的夹爪可用。放置使用最近完成的抓取记录。' if needs_grasp_preparation(record) else '按已编排步骤执行。')
@@ -110,7 +110,7 @@ class AutomaticTaskPage(Q.QWidget):
             self.owner.invalidate_plan(); self.owner.studio.release()
             self.record = deepcopy(record); self.task_name = name; self.mode = mode; self.completed = 0
             self.task_id=uuid.uuid4().hex
-            self.limit = 1 if mode == 'single' else self.cycles.value(); self.interval_s = self.interval.value()
+            self.limit = 1 if mode == 'single' else (0 if editor_record is not None else self.cycles.value()); self.interval_s = self.interval.value()
             # Freeze fixed actions along with the task definition for this session.
             if not repeat:
                 self.actions = self.owner.workflow.snapshot_actions(record)
@@ -126,7 +126,9 @@ class AutomaticTaskPage(Q.QWidget):
             (self.owner.run/'task_pause').unlink(missing_ok=True)
             self.active = True; self.phase = 'waiting'; self.last_error = ''; self.run_id = None
             self.deadline = time.monotonic(); self.settle_since = None
-            self.show_display(); self.tick()
+            if editor_record is None:
+                self.show_display()
+            self.tick()
         except Exception as exc:
             if self.active: self.owner.stop_motion(reason=str(exc), source='automatic_task')
             self.phase = 'stopped'; self.last_error = '未启动：'+str(exc); self.update_view()
@@ -146,8 +148,12 @@ class AutomaticTaskPage(Q.QWidget):
     def workflow_completed(self, run_id):
         if not self.active or self.phase != 'running' or run_id != self.run_id: return
         self.completed += 1; self.run_id = None
-        if self.limit and self.completed >= self.limit:
+        from .table_visits import finished
+        cursor=self.owner.workflow.cursor
+        if (self.limit and self.completed >= self.limit) or finished(cursor.record,cursor.metadata):
             self.active = False; self.phase = 'completed'
+            if self.mode == 'loop':
+                self.owner.workflow.results.enqueue(cursor.task_id, '循环任务已完成。')
         else:
             self.phase = 'waiting'; self.round_prepared=False; self.deadline = time.monotonic()+self.interval_s; self.settle_since = None
             # Preserve the NEXT round before releasing this completed cursor.
@@ -238,7 +244,8 @@ class AutomaticTaskPage(Q.QWidget):
         else: text = '选择已保存的任务流程，启动单次或自动循环。'
         cursor=self.owner.workflow.cursor
         if cursor and self.phase in ('running','waiting','completed') and cursor.metadata.get('cleanup_result'):
-            summary=cursor.metadata['cleanup_result']['text']
+            from .table_visits import summary as table_summary
+            summary=table_summary(cursor.metadata) or cursor.metadata['cleanup_result']['text']
             if summary not in text:text+='\n'+summary
         if self.paused:text='已请求暂停 · 保持当前步骤\n'+text
         self.state.setText(text)
@@ -255,7 +262,9 @@ class AutomaticTaskPage(Q.QWidget):
             self.paused=True;self.paused_at=time.monotonic()
             try:
                 (self.owner.run/'task_pause').touch()
-                if self.owner.workflow.active:self.owner.workflow.cursor.pause()
+                if self.owner.workflow.active:
+                    self.owner.workflow.cursor.pause()
+                    self.owner.workflow.speech.stop_announcement()
             except OSError as exc:
                 self.owner.stop_motion(reason='暂停状态保存失败：'+str(exc),source='automatic_task')
         else:
@@ -312,4 +321,5 @@ class AutomaticTaskPage(Q.QWidget):
 
     def shutdown(self):
         self.timer.stop(); self.abort('关闭抓取窗口')
+        self.owner.workflow.results.clear()
         if self.display: self.display.close()

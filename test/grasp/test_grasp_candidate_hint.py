@@ -120,8 +120,9 @@ def test_full_prechecked_route_uses_saved_geometry_and_still_checks_transit(monk
         p._route(source,tcp,center,product,False,time.monotonic(),profile='joint_prechecked')
     assert not seeds and checked==[0.,2.]
 
+@pytest.mark.parametrize('extent_m',[.035,.18])
 @pytest.mark.parametrize('offset_mm', [[30,0,30], [10,-10,30], [-65,15,-10], [0,0,0]])
-def test_pregrasp_and_contact_share_torso_translation(monkeypatch,offset_mm):
+def test_pregrasp_and_contact_share_torso_translation(monkeypatch,offset_mm,extent_m):
     from autolife_shelf_grasp_306 import pregrasp_clearance as descent
     monkeypatch.setattr(descent,'gripper_vertices',lambda p:np.array([[0,0,-.08]]))
     p=planning.Planner.__new__(planning.Planner)
@@ -129,7 +130,8 @@ def test_pregrasp_and_contact_share_torso_translation(monkeypatch,offset_mm):
            'T_wrist_tool_quat_xyzw':[0,0,0,1],'pregrasp_m':.1,'lift_m':.03,'withdraw_m':.15}
     p.guard=NS(cache=set());p.validate_native_join=True
     p.pose=lambda q,tcp:(np.array([0.,0.,.22])+tcp,np.eye(3))
-    source={};tcp=np.zeros(3);raw=np.array([.3,.05,.18]);product={'diameter_m':.07}
+    source={};tcp=np.zeros(3);raw=np.array([.3,.05,.18]);product={'diameter_m':extent_m,
+        'bbox_axes_torso':np.eye(3).tolist(),'bbox_extents_m':[extent_m,extent_m,.05]}
     from scipy.spatial.transform import Rotation
     p.anchor=np.eye(4)
     p.anchor[:3,:3]=Rotation.from_euler('zyx',[28,12,-6],degrees=True).as_matrix()

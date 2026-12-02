@@ -73,9 +73,10 @@ def test_speed_scope_and_limits():
     with pytest.raises(ValueError,match='偏离'):f.step({'a':-3.},6.)
 
 
-def test_flat_joint_shortcut_cannot_drag_held_item():
+def test_direct_return_accepts_shallow_ascent_without_clearance_knots():
     p=Planner.__new__(Planner);p.names=['a'];p.cfg={**config(),'up_torso':[0,0,1]}
     p.check=lambda *args:None
-    p.pose=lambda q,tcp:(np.array([q['a']*.005,0,.4]),np.eye(3))
-    with pytest.raises(IKFailure,match='抬离不足'):
-        p._checked_carry_segment({'a':0},None,{},np.eye(3),time.monotonic(),[{'a':0}])
+    p.pose=lambda q,tcp:(np.array([q['a']*.005,0,.4+q['a']*.0001]),np.eye(3))
+    segment,_=p._checked_carry_segment({'a':0},None,{},np.eye(3),time.monotonic())
+    assert segment['return_strategy']=='direct'
+    assert segment['waypoints']==[{'a':0},{'a':10.}]

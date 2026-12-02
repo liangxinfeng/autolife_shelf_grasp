@@ -87,7 +87,7 @@ def window(qt,tmp_path):
     (tmp_path/'data').mkdir();run=tmp_path/'run';run.mkdir()
     (tmp_path/'data/task_flows.json').write_text(json.dumps({'测试':{'steps':[dict(kind='grasp',target='盒子')]}}))
     w=Window(tmp_path,run,start_worker=False)
-    for timer in (w.timer,w.automatic.timer,w.navigation.product_timer,w.studio.timer):timer.stop()
+    for timer in (w.timer,w.automatic.timer,w.studio.timer):timer.stop()
     w.busy=False;w.ready=True;w.module_tabs.setCurrentIndex(2)
     commands=[];w.send=lambda a,**k:commands.append((a,k));w.test_commands=commands
     w.workflow.next=lambda:None

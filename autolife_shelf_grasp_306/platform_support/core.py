@@ -80,11 +80,10 @@ class ProductStore:
         if not 1<=len(name)<=60: raise ValueError('请输入1～60字的商品名称')
         if geometry not in ('cylinder','solid','bag_edge'):raise ValueError('物品类型无效')
         if category not in ('beverage','general'):raise ValueError('商品分类无效')
-        if not 15<=diameter_mm<=(350 if geometry=='bag_edge' else 90) or not 40<=height_mm<=400:
-            raise ValueError('实体夹取宽度15～90mm；袋子整体宽度15～350mm；高度40～400mm')
         depth_mm=diameter_mm if geometry=='cylinder' else float(depth_mm or 0)
-        if not np.isfinite(depth_mm) or not (1 if geometry=='bag_edge' else 5)<=depth_mm<=(20 if geometry=='bag_edge' else 150):
-            raise ValueError('实体厚度5～150mm；袋口局部厚度1～20mm')
+        if not np.isfinite([diameter_mm,depth_mm]).all() or min(diameter_mm,depth_mm)<=0:
+            raise ValueError('请填写实际物体宽度和厚度，单位为毫米，数值须为有限正数')
+        if not 40<=height_mm<=400:raise ValueError('物体高度应为40～400毫米')
         return dict(name=name,diameter_m=diameter_mm/1000.,height_m=height_mm/1000.,
                     geometry=geometry,depth_m=depth_mm/1000.,category=category)
 

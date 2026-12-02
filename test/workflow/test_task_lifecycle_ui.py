@@ -17,7 +17,7 @@ def window(qt,tmp_path):
     flow={'steps':[{'kind':'grasp','target':'纸巾'},{'kind':'tts','target':'完成'}]}
     (tmp_path/'data/task_flows.json').write_text(json.dumps({'任务':flow}),encoding='utf8')
     w=Window(tmp_path,run,start_worker=False)
-    for timer in (w.timer,w.automatic.timer,w.navigation.product_timer,w.studio.timer,w.workflow.recovery_timer):
+    for timer in (w.timer,w.automatic.timer,w.studio.timer,w.workflow.recovery_timer):
         timer.stop()
     w.ready=True;w.busy=False;w.blockers=[]
     w.workflow.next=lambda:None
@@ -195,3 +195,68 @@ def test_restart_between_steps_can_resume_the_next_step(window):
     f.restore_pending()
     assert f.waiting and f.retry_available and f.cursor.index==1
     assert f.cursor.metadata['session_name']==w.run.name
+
+
+def empty_collision():
+    return dict(status='stopped',arm='left',plan_id='plan',execution_id='exec',reason='机器人自碰撞：腰部与前臂',
+                exception_type='CollisionFailure',execution_phase='moving',reason_code=None,
+                effects=['hold_command_started','opening_command_started','motion_started'],
+                effect_certainty='may_have_executed',safe_to_retry=False)
+
+
+def test_preclose_collision_resets_once_then_reobserves(window):
+    w=window;start(w);f=w.workflow;f.phase='grasp';f.plan_id='plan';index=f.cursor.index
+    assert f.motion_done(empty_collision()) and f.phase=='prepare'
+    assert [a for a,_ in w.commands]==['prepare'] and f.cursor.index==index
+    f.motion_done(dict(status='prepared'));assert w.commands[-1][0]=='scan_task'
+    f.phase='grasp';f.plan_id='plan';f.motion_done(empty_collision())
+    assert f.waiting and [a for a,_ in w.commands].count('prepare')==1
+
+
+@pytest.mark.parametrize('change', [dict(effects=['motion_started','grip_command_started']),dict(reason_code='OPERATOR_STOPPED'),
+    dict(reason_code='CLEANUP_FAILED'),dict(reason_code='RECEIPT_MISMATCH'),dict(plan_id='other'),dict(execution_id=None)])
+def test_uncertain_or_cancelled_execution_is_not_reset(window,change):
+    w=window;start(w);f=w.workflow;f.phase='grasp';f.plan_id='plan'
+    assert not f.recover_empty_grasp({**empty_collision(),**change}) and not w.commands
+
+
+def test_expired_undispatched_plan_goes_to_fresh_scan(window):
+    w=window;start(w);f=w.workflow;f.phase='grasp';f.plan_id='plan'
+    f.motion_done({**empty_collision(),'reason_code':'PLAN_EXPIRED','effects':[], 'safe_to_retry':True,'effect_certainty':'not_dispatched'})
+    assert [a for a,_ in w.commands]==['scan_task']
+
+
+@pytest.mark.parametrize('side',['left','right'])
+def test_recovery_goal_uses_only_selected_arm_and_preserves_jaws(side):
+    from autolife_shelf_grasp_306.workspace_reset import reset_target
+    from control_center_joint_control.joint_definitions import BODY_JOINTS,GRIPPER_JOINTS,group_joint_names
+    from autolife_shelf_grasp_306.teaching_motion import JOINT_LIMITS
+    source={n:sum(JOINT_LIMITS[n])/2 for n in BODY_JOINTS};source.update({n:50. for n in GRIPPER_JOINTS});saved=dict(source)
+    for group in ('left_arm','right_arm','neck'):
+        for n in group_joint_names(group):saved[n]+=1.
+    for n in GRIPPER_JOINTS:saved[n]=150.
+    cfg=dict(workspace_reset_joints=saved)
+    assert reset_target(cfg,source)==saved
+    got=reset_target({**cfg,'recovery_arm':side},source);assert set(got)==set(BODY_JOINTS)
+    assert {n for n,v in got.items() if v!=source[n]}==set(group_joint_names(side+'_arm'))
+
+
+@pytest.mark.parametrize('guard',['stop','held_object.json'])
+def test_no_recovery_when_stopped_or_possibly_holding(window,guard):
+    w=window;start(w);f=w.workflow;f.phase='grasp';f.plan_id='plan'
+    (w.run/guard).write_text('{"status":"uncertain","plan_id":"prior"}')
+    assert not f.recover_empty_grasp(empty_collision()) and not w.commands
+
+
+def test_cleanup_recovery_stays_on_table_before_disposal(window):
+    w=window;start(w);f=w.workflow;f.cursor.step.update(kind='cleanup',target='当前桌面');step=f.cursor.step_id
+    f.phase='grasp';f.plan_id='plan';f.motion_done(empty_collision())
+    assert w.commands[-1]==('prepare',{'recovery_arm':'left'})
+    f.motion_done(dict(status='prepared'));assert f.phase=='scan' and f.cursor.step_id==step
+    assert w.commands[-1][0]=='scan_task' and w.commands[-1][1]['cleanup'] is True
+
+
+def test_rejected_recovery_path_does_not_dispatch_again(window):
+    w=window;start(w);f=w.workflow;f.phase='grasp';f.plan_id='plan';f.motion_done(empty_collision())
+    f.motion_done(dict(status='stopped',reason='复位路径未通过'))
+    assert f.waiting and [a for a,_ in w.commands]==['prepare']

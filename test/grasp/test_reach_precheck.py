@@ -105,9 +105,11 @@ def test_fast_envelope_includes_native_ik_residual(monkeypatch):
     assert r.broad_margin(NS(fk=None),{},np.zeros(3),np.zeros(3),{},dict(arm='left'))>0
 
 
-def test_offset_hull_is_covered_even_when_trimmed_box_is_narrow(monkeypatch):
+def test_extended_outline_does_not_make_unreachable_center_appear_reachable(monkeypatch):
     from autolife_shelf_grasp_306 import reach_envelope
     monkeypatch.setattr(reach_envelope,'current_margin',lambda *args:-.12)
     product=dict(bbox_axes_torso=np.eye(3),bbox_extents_m=[.06,.04,.15],
                  measured_footprint_torso=[[-.02,-.02,0],[.18,-.02,0],[.18,.02,0]])
-    assert r.broad_margin(NS(fk=None),{},np.zeros(3),np.zeros(3),product,dict(arm='left'))>0
+    cfg=dict(arm='left')
+    center_margin=r.broad_margin(NS(fk=None),{},np.zeros(3),np.zeros(3),{},cfg)
+    assert r.broad_margin(NS(fk=None),{},np.zeros(3),np.zeros(3),product,cfg)==center_margin<0.

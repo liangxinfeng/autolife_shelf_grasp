@@ -169,7 +169,8 @@ class TaskRuntime:
         if data.get('state') == 'completed':
             automatic = data.get('metadata', {}).get('automatic')
             next_cycle = data['cycle_index'] + 1
-            if not automatic or (automatic['limit'] and next_cycle >= automatic['limit']):
+            from .table_visits import finished
+            if not automatic or finished(data['record'],data['metadata']) or (automatic['limit'] and next_cycle >= automatic['limit']):
                 return None
             # Completion and the next interval are two UI callbacks. Recover
             # their crash window without replaying the completed round.

@@ -18,10 +18,19 @@ def point_pixel(x,y,shape):
         raise ValueError('请点在图像内部的物体上')
     return min(w-1,int(x*w)),min(h-1,int(y*h))
 
-def choose_mask(masks,qualities,pixel,quality_min=.5):
+def choose_mask(masks,qualities,pixel,quality_min=.5,*,reference_box=None):
     masks=np.asarray(masks,bool);quality=np.asarray(qualities,float).reshape(-1)
     if masks.ndim!=3 or len(masks)!=len(quality):raise ValueError('点选分割输出尺寸无效')
     x,y=pixel;candidates=[]
+    if reference_box is not None:
+        from .visual_box_selection import rank_box_masks
+        contains=masks[:,y,x]
+        try:
+            _,mask,q=rank_box_masks(masks[contains],quality[contains],reference_box,
+                                    quality_min=-np.inf,min_pixels=1,min_inside=.5)[0]
+            if mask[y,x]:return mask,q
+        except ValueError:
+            pass
     for mask,q in zip(masks,quality):
         if not np.isfinite(q) or q<quality_min or not mask[y,x]:continue
         # Keep only the connected component containing the actual clicked pixel.
@@ -69,7 +78,7 @@ def _name_candidates(segmenter,image,mask):
     extra={'trash can':'垃圾桶','detergent bottle':'洗涤剂瓶','sponge':'海绵'}
     return (cn or extra.get(label,label)),ranked[0][2]
 
-def segment(perception,frame,store,x,y,*,describe=True,box=None):
+def segment(perception,frame,store,x,y,*,describe=True,box=None,whole_instance=False):
     from .core import crop_object,match
     segmenter=perception.segmenter
     if segmenter is None:raise ValueError('点选分割需要SAM2模型')
@@ -81,7 +90,8 @@ def segment(perception,frame,store,x,y,*,describe=True,box=None):
     with torch.inference_mode():outputs=segmenter.sam(**inputs,multimask_output=True)
     masks=segmenter.sam_processor.post_process_masks(outputs.pred_masks.detach().cpu(),inputs['original_sizes'])[0]
     masks=masks.numpy().reshape(-1,*image.shape[:2])
-    mask,quality=choose_mask(masks,outputs.iou_scores.detach().cpu().numpy(),pixel,float(perception.cfg.get('sam2_mask_quality',.5)))
+    mask,quality=choose_mask(masks,outputs.iou_scores.detach().cpu().numpy(),pixel,float(perception.cfg.get('sam2_mask_quality',.5)),
+                             reference_box=box if whole_instance else None)
     crop=crop_object(image,mask);feature=perception.embed([crop])[0]
     m=match(feature,store.products,perception.cfg['match_threshold'],perception.cfg['match_margin'])
     product=next((p for p in store.products if p['id']==m['id']),None)
@@ -106,6 +116,9 @@ def reobserve(perception,frame,store,chosen,**prompt):
     """
     mask=np.asarray(chosen['mask'],np.uint8)
     dist=cv2.distanceTransform(mask,cv2.DIST_L2,5);y,x=np.unravel_index(np.argmax(dist),dist.shape)
+    if chosen.get('source')=='qwen_sam2' or (chosen.get('cleanup') or {}).get('source')=='qwen':
+        prompt.setdefault('box',chosen['box'])
+        prompt['whole_instance']=True
     item=segment(perception,frame,store,(x+.5)/mask.shape[1],(y+.5)/mask.shape[0],describe=False,**prompt)
     item.update(name=chosen['name'],suggested_name=chosen.get('suggested_name',''),
                 visual_description=chosen.get('visual_description',''))

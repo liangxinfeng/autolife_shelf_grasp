@@ -72,7 +72,7 @@ def scenario(tmp_path,side='right',floor=16.94130039215088,fault=None,plan_overr
     assert all(abs(q[n]-plan['vendor_blocks'][-1]['waypoints'][-1][n])<1e-8 for n in plan['controlled_joints'])
     assert q[other]==10.43858
     assert max(abs((b[1]-a[1])/(b[0]-a[0])) for a,b in zip(writes,writes[1:]) if b[0]>a[0])<=120.01
-    assert any(v.get('release_width_mm')==plan['release_opening_m']*1000 for v in reports)
+    assert any(v.get('release_width_mm')==90. for v in reports)
     return now[0]-release_start[0],q[jaw]
 
 

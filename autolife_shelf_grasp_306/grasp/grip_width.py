@@ -54,26 +54,31 @@ def checked_margin(value):
 
 def closing_command(width_m,margin_mm,cfg):
     widths,positions,sha,mapping=_load_curve(cfg)
-    width=float(width_m);margin=checked_margin(margin_mm)
-    if not math.isfinite(width) or not widths[0]<width*1000<=widths[-1]:
-        raise ValueError(f'夹取部位应大于{widths[0]:g}毫米且不超过{widths[-1]:g}毫米；不能用最小开口夹紧更薄物品')
-    requested=max(float(widths[0]),width*1000-margin)
+    margin=checked_margin(margin_mm)
+    estimate=float(width_m)*1000 if width_m is not None else None
+    if estimate is not None and (not math.isfinite(estimate) or estimate<0):
+        estimate=None
+    # The estimate is informational. Only the device command is bounded.
+    command_width=widths[-1] if estimate is None else np.clip(estimate,widths[0],widths[-1])
+    requested=max(float(widths[0]),float(command_width)-margin)
     maximum=float(cfg.get('gripper_closed_deg',330.));minimum=float(cfg.get('gripper_open_deg',10.))
     if not 10<=minimum<=maximum<=360:raise ValueError('DM夹爪位置端点无效')
     angle=max(minimum,min(maximum,float(np.interp(requested,widths,positions))))
     actual=float(np.interp(angle,positions[::-1],widths[::-1]))
-    return dict(estimated_width_mm=width*1000,tightening_mm=margin,
+    return dict(estimated_width_mm=estimate,tightening_mm=margin,
                 requested_width_mm=requested,nominal_target_width_mm=actual,
                 target_deg=angle,mapping=mapping,calibration_sha256=sha)
 
 def command_from_plan(plan):
     command=plan.get('grip_command')
     if command is None:raise ValueError('旧抓取计划缺少本机DM夹爪曲线信息，请重新规划')
-    expected=closing_command(plan['grasp_width_m'],command['tightening_mm'],plan['config'])
+    expected=closing_command(plan.get('grasp_width_m'),command['tightening_mm'],plan['config'])
     for key in ('mapping','calibration_sha256'):
         if command.get(key)!=expected[key]:raise ValueError('夹爪标定已变化，请重新规划')
     for key in ('estimated_width_mm','requested_width_mm','nominal_target_width_mm','target_deg'):
-        if not math.isclose(float(command[key]),expected[key],abs_tol=1e-6):raise ValueError('夹爪宽度计划不一致，请重新规划')
+        if key=='estimated_width_mm' and command.get(key) is None and expected[key] is None:
+            continue
+        if command.get(key) is None or expected[key] is None or not math.isclose(float(command[key]),expected[key],abs_tol=1e-6):raise ValueError('夹爪宽度计划不一致，请重新规划')
     return expected['target_deg']
 
 

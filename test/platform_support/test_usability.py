@@ -28,8 +28,12 @@ def test_measured_curve_and_plan_integrity(tmp_path,arm):
     command=closing_command(.045,4,cfg)
     plan=dict(grip_command=command,grasp_width_m=.045,config=cfg)
     assert command_from_plan(plan)==195
-    for width in [0,.003,.005,.096,float('nan')]:
-        with pytest.raises(ValueError):closing_command(width,0,cfg)
+    for width,expected_deg in [(0,330.),(.003,330.),(.005,330.),(.2,10.),(None,10.),(float('nan'),10.)]:
+        cmd=closing_command(width,0,cfg)
+        assert command_from_plan(dict(grasp_width_m=width,grip_command=cmd,config=cfg))==expected_deg
+    wide=closing_command(.4,10,cfg)
+    assert wide['estimated_width_mm']==400 and wide['requested_width_mm']==85
+    assert wide['target_deg']>10
     path.write_text(path.read_text()+' ')
     with pytest.raises(ValueError,match='标定已变化'):command_from_plan(plan)
 

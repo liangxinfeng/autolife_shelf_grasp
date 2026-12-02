@@ -44,7 +44,7 @@ def qt():
 def window(qt,tmp_path):
     (tmp_path/'data').mkdir();run=tmp_path/'run';run.mkdir()
     w=Window(tmp_path,run,start_worker=False)
-    w.timer.stop();w.navigation.product_timer.stop();w.studio.timer.stop()
+    w.timer.stop();w.studio.timer.stop()
     w.ready=True;w.blockers=[]
     class Process:
         def __init__(self):self.commands=[]

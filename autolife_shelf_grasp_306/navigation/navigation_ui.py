@@ -166,17 +166,16 @@ class NavigationPanel(Q.QWidget):
         row=Q.QHBoxLayout();layout.addLayout(row);self.maps=Q.QComboBox();row.addWidget(self.maps,1)
         self.load=Q.QPushButton('换图');self.load.clicked.connect(self.change_map);row.addWidget(self.load)
         form=Q.QFormLayout();layout.addLayout(form)
-        self.front=Q.QComboBox();self.shelf=Q.QComboBox();self.product=Q.QComboBox()
-        form.addRow('前台航点',self.front);form.addRow('货架航点',self.shelf);form.addRow('演示饮料',self.product)
+        self.recognition_model=Q.QComboBox()
+        self.recognition_model.addItem('Grounding DINO + SAM2','grounded_sam2')
+        self.recognition_model.addItem('Qwen + SAM2','qwen_sam2')
+        form.addRow('识别模型',self.recognition_model)
+        self.recognition_model.currentIndexChanged.connect(
+            lambda _:owner.send('set_model',model=self.recognition_model.currentData()))
         row=Q.QHBoxLayout();layout.addLayout(row)
         self.list_button=Q.QPushButton('航点列表');row.addWidget(self.list_button);self.list_button.clicked.connect(self.show_waypoints)
         self.locate=Q.QPushButton('全局重定位');row.addWidget(self.locate);self.locate.clicked.connect(self.relocalize)
         self.info=Q.QLabel('连接共享导航后台…');self.info.setWordWrap(True);self.info.setStyleSheet('font-size:12px;color:#91a4b5');layout.addWidget(self.info)
-        self.saved={}
-        try:self.saved=json.loads((owner.root/'data/demo_route.json').read_text())
-        except (ValueError,OSError):pass
-        self.refresh_products()
-        self.product_timer=C.QTimer(self);self.product_timer.timeout.connect(self.refresh_products);self.product_timer.start(2000)
         if start:
             self.proc=C.QProcess(self);self.proc.readyReadStandardOutput.connect(self.read)
             self.proc.readyReadStandardError.connect(self.log)
@@ -188,18 +187,13 @@ class NavigationPanel(Q.QWidget):
         box.blockSignals(True);box.clear()
         for label,value in entries:box.addItem(label,value)
         box.setCurrentIndex(max(0,box.findData(selected)));box.blockSignals(False)
-    def refresh_products(self):
-        if self.owner.demo_active:return
-        try:
-            products=json.loads((self.owner.root/'data/products.json').read_text())['products']
-            self.refill(self.product,[(p['name'],p['id']) for p in products if p.get('geometry','cylinder')=='cylinder' and .08<=p['height_m']<=.4],self.saved.get('product_id'))
-        except (ValueError,OSError,KeyError):pass
     def controls(self,idle):
         # 导航初始化等待定位时，仍必须允许手动定位/换图，不能互相锁死。
         allowed=idle and not self.data.get('busy',False)
         self.operator_idle=idle
         self.edit_allowed=allowed
-        for widget in (self.maps,self.load,self.front,self.shelf,self.product):widget.setEnabled(allowed)
+        self.maps.setEnabled(allowed)
+        self.recognition_model.setEnabled(idle and self.owner.ready)
         self.load.setEnabled(allowed and self.data.get('service_ready',False))
         self.locate.setEnabled(allowed and self.data.get('localization_ready',False))
         self.start_button.setEnabled(allowed and not self.data.get('ready',False) and not self.data.get('starting',False))
@@ -219,17 +213,6 @@ class NavigationPanel(Q.QWidget):
     def show_notice(self,text):
         self.notice=text;self.notice_until=time.monotonic()+8;self.info.setText(text)
         if self.dialog:self.dialog.refresh()
-    def selection(self):
-        if time.time()-self.data.get('snapshot_time',0)>2.:raise ValueError('抓取窗口的导航状态更新中断，请重开抓取窗口')
-        if self.data.get('map_fault'):raise ValueError('地图切换尚未完整确认，请重新加载地图')
-        if not self.data.get('ready'):raise ValueError(navigation_summary(self.data))
-        if not self.data.get('pose'):raise ValueError(self.data.get('pose_reason') or '尚未收到有效定位坐标')
-        front=self.front.currentData();shelf=self.shelf.currentData();pid=self.product.currentData()
-        if not front or not shelf or front==shelf or not pid:raise ValueError('请选择不同的前台、货架航点和饮料')
-        record=dict(map=self.data['active_map'],front=front,shelf=shelf,product_id=pid,product_name=self.product.currentText())
-        from .core import atomic_json
-        atomic_json(self.owner.root/'data/demo_route.json',record)
-        return record
     def command(self,action,**data):
         packet=(json.dumps(dict(action=action,**data),ensure_ascii=False)+'\n').encode()
         if not self.proc or self.proc.state()!=C.QProcess.Running or self.proc.write(packet)!=len(packet):
@@ -270,10 +253,6 @@ class NavigationPanel(Q.QWidget):
                         combo.setCurrentIndex(max(0,combo.findData(choice)));combo.blockSignals(False)
                 if previous and previous!=data['active_map']:self.last_chain=''
                 self.refill(self.maps,[(('当前 · ' if m['path']==data['active_map'] else '')+m['name'],m['path']) for m in data['maps']],data['active_map'])
-                if previous and previous!=data['active_map']:
-                    self.front.clear();self.shelf.clear();self.saved={}
-                entries=[(n,n) for n in (data['names'] or data.get('library',{}))]
-                self.refill(self.front,entries,self.saved.get('front'));self.refill(self.shelf,entries,self.saved.get('shelf'))
                 text=navigation_summary(data,self.inflight)
                 self.info.setText(self.notice if time.monotonic()<self.notice_until else text)
                 self.owner.controls()
@@ -290,7 +269,7 @@ class NavigationPanel(Q.QWidget):
                 if self.owner.mobile_reach.navigation_event(data):continue
                 self.show_notice(data['text'])
                 workflow=getattr(self.owner,'workflow',None)
-                if scoped and workflow and workflow.active and data.get('leg')==workflow.cursor.token:
+                if scoped and workflow and workflow.active and data.get('leg')==workflow.navigation_leg():
                     workflow.fail(data['text'])
                 if self.owner.demo_context and data.get('run_id')==self.owner.demo_context.get('run_id'):
                     self.inflight=False
@@ -308,7 +287,6 @@ class NavigationPanel(Q.QWidget):
         workflow=getattr(self.owner,'workflow',None)
         if was_moving and workflow and workflow.active:workflow.fail('导航连接中断，请确认底盘已停止')
     def shutdown(self):
-        self.product_timer.stop()
         if self.proc and self.proc.state()!=C.QProcess.NotRunning:
             self.command('quit')
             return self.proc.waitForFinished(1000)

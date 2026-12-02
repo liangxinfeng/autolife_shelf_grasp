@@ -16,7 +16,7 @@ def synthesis_environment(assets):
 def cache_key(text,speed=1.):
     text=str(text).strip()
     if not text or len(text)>500:raise ValueError('播报文字应为1～500字')
-    return hashlib.sha256(json.dumps([text,float(speed),'matcha-steps3-hifigan-v2'],ensure_ascii=False).encode()).hexdigest()
+    return hashlib.sha256(json.dumps([text,float(speed),'matcha-steps3-hifigan-v2-body1'],ensure_ascii=False).encode()).hexdigest()
 
 
 def voice_duration(path):
@@ -69,9 +69,16 @@ def main():
     if not args.synthesize_only:
         sys.path.insert(0,str(Path(__file__).parent))
         from task_tts_audio import playback_command
-        command,env=playback_command(path,payload.get('audio_device','auto'))
-        subprocess.run(command,env=env,check=True,timeout=duration+8)
-        playback=command[0]
+        from autolife_s3_support.speech_channel import speaker_turn,scan_turn
+        kind='cue' if payload.get('kind')=='cue' else 'custom'
+        if kind=='cue' and text=='我来看看桌上有哪些东西需要收拾。':
+            kind=scan_turn()
+        from contextlib import nullcontext
+        with (speaker_turn(text,kind) if kind else nullcontext(None)) as turn:
+            if turn is not None:
+                command,env=playback_command(path,payload.get('audio_device','auto'))
+                subprocess.run(command,env=env,check=True,timeout=duration+8,pass_fds=(turn,))
+                playback=command[0]
     print(json.dumps(dict(ok=True,path=str(path),duration=duration,cache_hit=cached,playback=playback)))
 
 if __name__=='__main__':main()

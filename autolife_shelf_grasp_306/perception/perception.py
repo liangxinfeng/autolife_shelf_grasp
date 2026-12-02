@@ -52,6 +52,9 @@ def duplicate_mask(mask,box,previous):
 class Perception:
     def __init__(self,cfg,root):
         import torch
+        from .qwen_recognition import LocalQwen
+        self.root=Path(root)
+        self.qwen=LocalQwen(self.root)
         self.torch=torch;self.cfg=cfg
         self.device=cfg['device'];torch.set_num_threads(2)
         if self.device.startswith('cuda') and not torch.cuda.is_available():raise ValueError('CUDA不可用')
@@ -142,12 +145,19 @@ class Perception:
                 if len(items)>=12:break
         return items
 
-    def infer(self,frame,store,mode='all',prompt=None):
+    def infer(self,frame,store,mode='all',prompt=None,*,cleanup=None):
         if mode not in ('beverages','all'):raise ValueError('识别模式无效')
         start=time.monotonic()
         segmenter=getattr(self,'segmenter',None)
         if prompt is not None and segmenter is None:raise ValueError('任务按名称识别需要文字分割模型')
-        items=(segmenter.proposals(frame,mode,prompt=prompt) if prompt is not None else segmenter.proposals(frame,mode)) if segmenter is not None else self._legacy_items(frame,mode)
+        if self.cfg.get('recognition_model')=='qwen_sam2':
+            items=self.qwen.proposals(self,frame,mode,prompt,cleanup)
+            segmenter.timings=dict(model='qwen_sam2',prompt=prompt or '',candidates=len(items),reply_notes=list(self.qwen.notes))
+            if cleanup is not None:
+                cleanup['recognition_partial']=bool(self.qwen.notes)
+                cleanup['recognition_unavailable']=any(n.get('finish')=='service_unavailable' for n in self.qwen.notes)
+        else:
+            items=(segmenter.proposals(frame,mode,prompt=prompt) if prompt is not None else segmenter.proposals(frame,mode)) if segmenter is not None else self._legacy_items(frame,mode)
         products=store.products
         if items:
             features=self.embed([v['crop'] for v in items]);used=set()
@@ -165,5 +175,8 @@ class Perception:
                 p=next((v for v in store.products if v['id']==m['id']),None)
                 item.update(id=candidate,feature=feature,product=p,match=m,
                             name=p['name'] if p else ('未录入 · '+semantic_display_name(item['semantic_label']) if item.get('semantic_label') else '未录入 / 待确认'))
+                if item.get('source')=='qwen_sam2' and (not p or cleanup is not None):
+                    item['name']=semantic_display_name(item['semantic_label'])
+                    if cleanup:item['cleanup']['kind']=item['name']
         self.previous=[{'id':v['id'],'box':v['box']} for v in items]
         return items,round((time.monotonic()-start)*1000,1)

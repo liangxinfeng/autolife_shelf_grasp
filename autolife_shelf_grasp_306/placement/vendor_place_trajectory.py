@@ -5,6 +5,7 @@
 """
 import time
 import numpy as np
+from autolife_handeye_calibration_306.core import NECK
 from autolife_handeye_calibration_306.core import BODY, ARMS
 from autolife_handeye_calibration_306.verification_trajectory import JointPath
 from .vendor_grasp_trajectory import timed_samples, NativeTrajectoryAdapter, validate_reset_reference
@@ -58,9 +59,6 @@ def validate_blocks(plan):
             plan.get('ik_backend')!='autolife_robot_sdk.KdlSolver.nr_jl' or
             not plan.get('native_checked_states') or not plan.get('table_height_checked')):
         raise ValueError('放置缺少原厂腰臂轨迹及桌面预检')
-    width=float(plan.get('release_opening_m',0.))
-    if not np.isfinite(width) or not 0<width<=float(plan['config'].get('gripper_max_width_m',.09)):
-        raise ValueError('放置计划缺少物品释放开口，请重新规划')
     if plan.get('placement_completion')!='withdraw_hold':
         validate_reset_reference(plan['config'])
     names=BODY[2:]+ARMS[plan['config']['arm']];source=plan['source_q']
@@ -94,6 +92,9 @@ def execute_blocks(node,plan,checked,clock,release_gripper,hold,report,endpoint_
     adapter=NativeTrajectoryAdapter(node,plan,checked,clock)
     names=plan['controlled_joints']
     for block in plan['vendor_blocks']:
+        review = getattr(node, 'measured_path', None)
+        if review is not None:
+            review.carrying = bool(block.get('carrying'))
         start=clock();last_report=[-float('inf')]
         def progress(actual,command):
             now=clock()
@@ -112,9 +113,14 @@ def execute_blocks(node,plan,checked,clock,release_gripper,hold,report,endpoint_
         def arrival_report(value):
             report(dict(value,planned_sec=block['duration_sec'],elapsed_sec=clock()-start,
                 execution_backend='vendor_place_trajectory_v1',position_sync_active=True))
-        wait_endpoint(checked,clock,endpoint,names,policy,label=block['name'],
+        reached=wait_endpoint(checked,clock,endpoint,names,policy,label=block['name'],
             geometry_ok=lambda q:endpoint_ok(q,endpoint,block['release_after']),report=arrival_report)
         if block['release_after']:
             # 唯一松爪边界；取消、通信失败、未到位均不能越过这里。
+            if (review is not None and review.table_guard is not None and
+                    any(abs(reached[n]-endpoint[n])>.5 for n in BODY+NECK+ARMS['left']+ARMS['right'])):
+                if not review.loaded_frame_ready:
+                    review.sweep(reached,{n:reached[n] for n in names})
+                review.table_guard.check_support(reached)
             release_gripper()
     hold(node,['leg_waist',plan['config']['arm']+'_arm'])

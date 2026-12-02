@@ -73,10 +73,10 @@ def test_workflow_keeps_only_owned_session_between_actions_and_navigation(tmp_pa
     calls=[];label=NS(setText=lambda *a:None)
     studio=NS(release=lambda:calls.append('release'))
     owner=NS(run=tmp_path,root=tmp_path,ready=True,studio=studio,flow_label=label,
-        navigation=NS(proc=NS(state=lambda:C.QProcess.Running)),controls=lambda:None)
+        navigation=NS(proc=NS(state=lambda:C.QProcess.Running),data={'active_map':'map','names':['A']}),controls=lambda:None)
     monkeypatch.setattr('autolife_shelf_grasp_306.task_flow_ui.require_perception',lambda *a:None)
     steps=[dict(kind='navigate',target='A'),dict(kind='action',target='one'),dict(kind='grasp',target='bottle')]
-    w=NS(owner=owner,active=True,cursor=Cursor({'steps':steps}),send_navigation=lambda:calls.append('nav'),
+    w=NS(owner=owner,active=True,cursor=Cursor({'steps':steps}),map='map',navigation_available=lambda:True,send_navigation=lambda:calls.append('nav'),
         adjust_posture=lambda fn:fn(),start_fixed_action=lambda:calls.append('action'),
         start_scan=lambda:calls.append('scan'),fail=lambda e:pytest.fail(str(e)))
     monkeypatch.setattr('autolife_shelf_grasp_306.grasp_start.requires_reset',lambda _:False)

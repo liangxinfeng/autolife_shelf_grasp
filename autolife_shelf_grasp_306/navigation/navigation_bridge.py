@@ -22,6 +22,23 @@ def emit(event,**data):
         print(json.dumps(record,ensure_ascii=False),flush=True)
 
 
+def navigation_request(command):
+    from control_center_navigation.srv import NavigateToWaypoint,NavigateToPoseRefined
+    pose=command.get('return_pose')
+    if pose is None:
+        req=NavigateToWaypoint.Request()
+        req.name=command['name']
+        return 'navigate',req,req.name
+    from .table_visits import POSE_GOAL,valid_pose
+    if command.get('workflow') is not True or command['name']!=POSE_GOAL or not valid_pose(pose):
+        raise ValueError('本轮桌前坐标无效')
+    req=NavigateToPoseRefined.Request()
+    req.x,req.y,req.yaw=map(float,pose)
+    req.frame_id='map'
+    # The waypoint manager publishes this public label for transient coordinates.
+    return 'return_pose',req,'地图指定位置'
+
+
 def transport_reference(command,run,operation,arm):
     """Only a manipulation handoff has a transport posture to supervise."""
     if operation is not None:
@@ -73,7 +90,7 @@ def main():
     from action_msgs.msg import GoalStatusArray
     from nav2_msgs.srv import LoadMap
     from nav2_msgs.msg import Costmap
-    from control_center_navigation.srv import ListWaypoints,NavigateToWaypoint,SwitchWaypointMap
+    from control_center_navigation.srv import ListWaypoints,NavigateToWaypoint,NavigateToPoseRefined,SwitchWaypointMap
     rclpy.init();node=rclpy.create_node('grasp306_navigation_client')
     from .navigation_runtime import NavigationRuntime
     runtime=NavigationRuntime(run,emit,lambda:[i.node_name for i in node.get_publishers_info_by_topic('/map')])
@@ -86,7 +103,7 @@ def main():
         commands.put({'action':'quit'})
     threading.Thread(target=reader,daemon=True).start()
     clients={key:node.create_client(kind,topic) for key,kind,topic in [
-        ('list',ListWaypoints,'/list_waypoints'),('navigate',NavigateToWaypoint,'/navigate_to_waypoint'),
+        ('return_pose',NavigateToPoseRefined,'/navigate_to_pose_refined'),('list',ListWaypoints,'/list_waypoints'),('navigate',NavigateToWaypoint,'/navigate_to_waypoint'),
         ('pause',Trigger,'/pause_navigation'),('resume',Trigger,'/resume_navigation'),
         ('stop_ready',Trigger,'/navigation_stop_ready'),
         ('rearm',Trigger,'/control_center/rearm_vr_navigation'),
@@ -341,7 +358,9 @@ def main():
                     if map_fault:raise ValueError('地图切换尚未完整确认，请重新加载地图后再开始')
                     if goal or pending or map_op or busy():raise ValueError('其他导航或地图操作仍在进行，未接管')
                     if not still() or pose() is None:raise ValueError('底盘尚未停稳或定位未就绪')
-                    if cmd['map']!=active_map() or cmd['name'] not in names:raise ValueError('地图或航点已改变，请重新选择')
+                    return_pose=cmd.get('return_pose')
+                    if return_pose is not None and (cmd.get('workflow') is not True or cmd.get('operation_token')):raise ValueError('桌前返程请求无效')
+                    if cmd['map']!=active_map() or (return_pose is None and cmd['name'] not in names):raise ValueError('地图或航点已改变，请重新选择')
                     ab_navigation=AB_NAVIGATION and cmd.get('workflow') is True and not cmd.get('operation_token')
                     operation=None
                     if cmd.get('operation_token'):
@@ -367,8 +386,8 @@ def main():
                     expected=transport_reference(cmd,run,operation,arm)
                     check_transport(expected,arm,now)
                     if not navigation_ready():raise ValueError(nav2_readiness.get('reason','导航正在初始化，请等待定位与控制器激活'))
-                    req=NavigateToWaypoint.Request();req.name=cmd['name']
-                    goal={**cmd,'ab_navigation':ab_navigation,'expected_q':expected,'progress':GoalProgress(req.name,node.get_clock().now().nanoseconds/1e9)}
+                    service,req,status_name=navigation_request(cmd)
+                    goal={**cmd,'ab_navigation':ab_navigation,'expected_q':expected,'progress':GoalProgress(status_name,node.get_clock().now().nanoseconds/1e9)}
                     ack=False;arrived=False;stationary.reset();cancel_reason=None;cancel_sent=False;sent_at=now
                     if operation:
                         chain_publisher.publish(String(data=json.dumps(dict(action='navigate_operation',map_key=cmd['map'],name=cmd['name'],
@@ -376,7 +395,7 @@ def main():
                                        'cleanup_token':cmd['operation_token'] if operation.get('resume',{}).get('cleanup_step') and cmd.get('workflow') and operation.get('kind')=='grasp' else None}),ensure_ascii=False)))
                         ack=True;emit('nav_started',run_id=goal['run_id'],leg=goal['leg'])
                     else:
-                        try:pending=call('navigate',req)
+                        try:pending=call(service,req)
                         except Exception:goal=None;raise
                         pending_kind='navigate';pending_time=now
                 elif action=='map':
@@ -493,7 +512,7 @@ def main():
                 except Exception:cancel_reason='当前地图配置不可读，演示停止'
                 if cancel_reason and pending is None and not cancel_sent:
                     # Never cancel a replacement target belonging to another operator.
-                    if latest.get('active_waypoint') not in (None,'',goal['name']):
+                    if latest.get('active_waypoint') not in (None,'',goal['progress'].name):
                         emit('nav_done',success=False,leg=goal['leg'],run_id=goal['run_id'],text=cancel_reason);goal=None
                     else:
                         try:
@@ -549,7 +568,7 @@ def main():
                 atomic_json(run/'navigation_state.json',snapshot)
     finally:
         images.close()
-        if goal and latest.get('active_waypoint') in (None,'',goal['name']) and clients['cancel'].service_is_ready():
+        if goal and latest.get('active_waypoint') in (None,'',goal['progress'].name) and clients['cancel'].service_is_ready():
             try:
                 future=clients['cancel'].call_async(Trigger.Request())
                 deadline=time.monotonic()+3

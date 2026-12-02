@@ -38,11 +38,21 @@ def resolve(root,cfg):
     result.update(workspace_reset_joints=q,workspace_reset_path=str(path),workspace_reset_sha256=hashlib.sha256(raw).hexdigest(),use_position_sync_session=True)
     return result
 
+def reset_target(cfg,source):
+    target=checked_pose(cfg['workspace_reset_joints'])
+    if 'recovery_arm' not in cfg:return target
+    from control_center_joint_control.joint_definitions import BODY_JOINTS,group_joint_names
+    arm=cfg['recovery_arm']
+    if arm not in ('left','right'):raise ValueError('恢复手臂无效')
+    joints=group_joint_names(arm+'_arm')
+    return {n:target[n] if n in joints else source[n] for n in BODY_JOINTS}
+
+
 def reset_record(cfg,source):
     """直接用一条全身姿态轨迹复位；不添加低速抬头或颈部归正阶段。"""
     from .pose_execution_profile import pose_record
-    goal=checked_pose(cfg['workspace_reset_joints']);source=measured_joints(source)
-    return pose_record(goal,source,cfg['workspace_pose_speed_percent'],'全身复位')
+    source=measured_joints(source);goal=reset_target(cfg,source)
+    return pose_record(goal,source,cfg['workspace_pose_speed_percent'],'单臂恢复' if 'recovery_arm' in cfg else '全身复位')
 
 
 def validate_plan(plan):
@@ -50,7 +60,7 @@ def validate_plan(plan):
     if hashlib.sha256(path.read_bytes()).hexdigest()!=cfg['workspace_reset_sha256']:raise ValueError('复位姿态已经改变，请重新点击复位')
     expected=checked_pose(json.loads(path.read_text())['joints_deg'])
     if expected!=cfg['workspace_reset_joints'] or plan.get('reset_protocol_version')!=4 or not cfg.get('use_position_sync_session'):raise ValueError('全身复位数据不一致')
-    expected=resolve_pose(expected,plan['pose_source_q'])
+    expected=resolve_pose(reset_target(cfg,plan['pose_source_q']),plan['pose_source_q'])
     if plan['segments'][-1]['waypoints'][-1]!=expected:raise ValueError('全身复位终点不匹配')
     if plan.get('pose_execution_version')!=1 or plan.get('pose_action')!=reset_record(cfg,plan['pose_source_q']):
         raise ValueError('全身复位执行轨迹不一致，请重新点击复位')
@@ -60,8 +70,9 @@ def build_plan(planner,source):
     from control_center_joint_control.joint_definitions import BODY_JOINTS
     from autolife_handeye_calibration_306.verification_trajectory import JointPath
     from .teaching_trajectory import plan
-    cfg=planner.cfg;source=measured_joints(source);goal=resolve_pose(cfg['workspace_reset_joints'],source)
-    planner.guard.begin_fixed_neck(source,goal)
+    cfg=planner.cfg;source=measured_joints(source);goal=resolve_pose(reset_target(cfg,source),source)
+    # A single-arm recovery keeps the torso and neck fixed as in normal grasping.
+    planner.guard.begin_fixed_neck(source,None if 'recovery_arm' in cfg else goal)
     record=reset_record(cfg,source)
     staged,curves,_=plan(record,source,None)
     # 单姿态的五次曲线在关节空间是一条直线；逐段检查同一几何路径，
@@ -77,7 +88,7 @@ def build_plan(planner,source):
             planner.guard.check(curve['target']);count+=1
             neck_notes.extend(p for p in notes if p not in neck_notes)
     return dict(kind='prepare',source_q=source,pose_source_q=source,end_q=goal,checked_states=count,
-                segments=[dict(name='执行工作区全身复位姿态',waypoints=[source]+[f['joints_deg'] for f in record['keyframes']])],
+                segments=[dict(name='故障侧手臂恢复' if 'recovery_arm' in cfg else '执行工作区全身复位姿态',waypoints=[source]+[f['joints_deg'] for f in record['keyframes']])],
                 reset_protocol_version=4,workspace_reset=True,pose_execution_version=1,pose_action=record,
                 pose_expected_sec=sum(f['transition_sec']+f['hold_sec'] for f in staged['keyframes']),
                 urdf_sha256=planner.fk.sha,self_collision_checked=True,table_height_checked=False,
