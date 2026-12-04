@@ -2,7 +2,7 @@
 from copy import deepcopy
 import pytest
 from test.motion.test_full_open_arrival import fixture,stable
-from autolife_shelf_grasp_306.action_arrival import settled_full_open_arrival
+from autolife_atlas_operations.action_arrival import settled_full_open_arrival
 
 @pytest.mark.parametrize('target',[10.,11.4331,12.8869,14.9])
 @pytest.mark.parametrize('actual',[10.,11.4331,12.8869,14.9])
@@ -40,9 +40,9 @@ def test_no_success_from_reused_sample_or_drifting_encoder():
 def test_final_confirmation_never_extends_motion_stream(tmp_path,monkeypatch,fault):
  import numpy as np
  from test.teaching.test_recorded_timing import fixture as track_fixture,Controller
- from autolife_shelf_grasp_306.teaching_track import NAMES,make_draft
- from autolife_shelf_grasp_306.teaching_motion import compile_action
- from autolife_shelf_grasp_306.teaching_replay import plan,advance
+ from autolife_atlas_operations.teaching_track import NAMES,make_draft
+ from autolife_atlas_operations.teaching_motion import compile_action
+ from autolife_atlas_operations.teaching_replay import plan,advance
  d,t,q,entry=track_fixture(tmp_path,seconds=2.)
  q[:]=q[0];q[:,NAMES.index('Joint_Right_Gripper')]=12.8869
  entry=dict(zip(NAMES,map(float,q[0])))

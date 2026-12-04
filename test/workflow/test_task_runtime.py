@@ -2,7 +2,7 @@
 from copy import deepcopy
 import json
 import pytest
-from autolife_shelf_grasp_306.task_runtime import TaskRuntime, TaskStore
+from autolife_atlas_operations.task_runtime import TaskRuntime, TaskStore
 
 
 def record():

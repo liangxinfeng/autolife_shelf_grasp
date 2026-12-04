@@ -1,8 +1,8 @@
 """Observed support, not a convex hull or blind plane extension."""
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.demo_config import DEFAULTS,validate
-from autolife_shelf_grasp_306.demo_surface import surfaces,obstacle_boxes,retryable_surface_error
+from autolife_atlas_operations.demo_config import DEFAULTS,validate
+from autolife_atlas_operations.demo_surface import surfaces,obstacle_boxes,retryable_surface_error
 
 
 def strip(width=.11):

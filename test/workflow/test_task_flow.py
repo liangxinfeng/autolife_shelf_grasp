@@ -1,6 +1,6 @@
 import unittest
-from autolife_shelf_grasp_306.task_flow import Cursor, validate, select_instance, validate_navigation_step
-from autolife_shelf_grasp_306.task_flow import full_record
+from autolife_atlas_operations.task_flow import Cursor, validate, select_instance, validate_navigation_step
+from autolife_atlas_operations.task_flow import full_record
 from control_center_joint_control.joint_definitions import GROUP_ORDER, ALL_JOINTS, JOINT_LIMITS
 
 

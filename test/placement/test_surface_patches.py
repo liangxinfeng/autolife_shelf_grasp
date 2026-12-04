@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.unregistered import visible_surface,upper_surface_support
-from autolife_shelf_grasp_306.bottle import DepthQualityError
+from autolife_atlas_operations.unregistered import visible_surface,upper_surface_support
+from autolife_atlas_operations.bottle import DepthQualityError
 
 
 def cloud(angle=0):

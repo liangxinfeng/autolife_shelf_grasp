@@ -1,7 +1,7 @@
 from types import SimpleNamespace as S
 import pytest
-from autolife_shelf_grasp_306.feedback_state import NAMES,FeedbackNotReady,checked_snapshot,await_ready_snapshot
-from autolife_shelf_grasp_306.pose_handoff import await_loaded_pose
+from autolife_atlas_operations.feedback_state import NAMES,FeedbackNotReady,checked_snapshot,await_ready_snapshot
+from autolife_atlas_operations.pose_handoff import await_loaded_pose
 
 
 def state(lost=(),fresh=True):
@@ -70,7 +70,7 @@ def test_prepare_only_waits_for_typed_feedback_error():
 
 @pytest.mark.parametrize('transient',[True,False])
 def test_sync_transition_uses_same_offline_contract(monkeypatch,transient):
-    import autolife_shelf_grasp_306.sync_session as module
+    import autolife_atlas_operations.sync_session as module
     ticks=[10.];reports=[]
     class Client:
         def service_is_ready(self):return True

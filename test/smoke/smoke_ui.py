@@ -1,13 +1,14 @@
+from autolife_atlas_operations.bundle_layout import bundle_root, location
 import tempfile
 import sys
 from pathlib import Path
 from PyQt5 import QtWidgets as Q
-from autolife_shelf_grasp_306.app import Window,STYLE,ProductEditor,CatalogDialog
+from autolife_atlas_operations.app import Window,STYLE,ProductEditor,CatalogDialog
 
 app=Q.QApplication([]);app.setStyleSheet(STYLE)
 errors=[]
 sys.excepthook=lambda *args:errors.append(str(args[1]))
-root=Path('/home/ubuntu/ros2_ws/src/autolife_shelf_grasp_306')
+root=bundle_root()
 run=Path(tempfile.mkdtemp(prefix='shelf_ui_test_'))
 window=Window(root,run,start_worker=False)
 window.receive_event({'event':'ready','blockers':['相机/TCP待实测验证'],'products':0})

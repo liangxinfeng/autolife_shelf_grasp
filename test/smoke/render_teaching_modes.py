@@ -1,3 +1,5 @@
+from autolife_atlas_operations.bundle_layout import location
+from autolife_atlas_operations.bundle_layout import bundle_root, location
 
 if __name__ == '__main__' and not __package__:
     import sys
@@ -9,13 +11,13 @@ from pathlib import Path
 from types import SimpleNamespace
 import numpy as np
 from PyQt5 import QtCore as C,QtWidgets as Q
-from autolife_shelf_grasp_306.app import STYLE
-from autolife_shelf_grasp_306.teaching_studio import TeachingStudio
-from autolife_shelf_grasp_306.teaching_track import make_draft,NAMES
+from autolife_atlas_operations.app import STYLE
+from autolife_atlas_operations.teaching_studio import TeachingStudio
+from autolife_atlas_operations.teaching_track import make_draft,NAMES
 from test.teaching.test_teaching import pose,payload
 app=Q.QApplication([]);app.setStyleSheet(STYLE)
-root=Path(tempfile.mkdtemp(prefix='teaching-modes-ui-'));(root/'config').mkdir();(root/'run').mkdir()
-shutil.copy('/home/ubuntu/ros2_ws/src/autolife_shelf_grasp_306/config/grasp.yaml',root/'config/grasp.yaml')
+root=Path(tempfile.mkdtemp(prefix='teaching-modes-ui-'));(location(root, 'config')).mkdir();(root/'run').mkdir()
+shutil.copy(location(bundle_root(), 'config/grasp.yaml'),location(root, 'config/grasp.yaml'))
 w=TeachingStudio(SimpleNamespace(root=root,run=root/'run'));w.runtime.timer.stop();w.ensure();w.resize(1060,1010);w.show()
 q=pose(Joint_Right_Elbow=-70,Joint_Left_Elbow=-70,Joint_Left_Shoulder_Outer=20,Joint_Right_Shoulder_Outer=-20)
 t=np.arange(0.,6.001,.02);values=np.array([[q[n] for n in NAMES]]*len(t))

@@ -4,8 +4,8 @@ os.environ['ROS_DOMAIN_ID']='217'
 import cv2
 import numpy as np
 from PyQt5 import QtWidgets as Q
-from autolife_shelf_grasp_306.app import Window
-from autolife_shelf_grasp_306.live_overlay import encode_packet
+from autolife_atlas_operations.app import Window
+from autolife_atlas_operations.live_overlay import encode_packet
 
 
 def test_live_frame_changes_even_with_selected_plan_and_keeps_annotations(tmp_path):

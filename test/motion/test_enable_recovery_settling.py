@@ -2,7 +2,7 @@ from types import SimpleNamespace as NS
 from test.teaching.test_teaching_enable import fixture,lost,tick
 from control_center_joint_control.joint_definitions import BODY_JOINTS
 from control_center_joint_control.joint_bridge import JointBridge
-from autolife_shelf_grasp_306.teaching_enable import wait_for_enable_feedback
+from autolife_atlas_operations.teaching_enable import wait_for_enable_feedback
 
 
 def test_recovery_does_not_send_old_hold_or_reenable(monkeypatch):

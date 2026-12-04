@@ -1,6 +1,6 @@
 import numpy as np
-from autolife_shelf_grasp_306.selection import resolve_selected,require_selected
-from autolife_shelf_grasp_306.auto_grasp import CandidateUnavailable
+from autolife_atlas_operations.selection import resolve_selected,require_selected
+from autolife_atlas_operations.auto_grasp import CandidateUnavailable
 
 def item(i=1,dx=0,product=None,feature=None):
     mask=np.zeros((100,160),bool);mask[20:80,30+dx:70+dx]=True

@@ -1,17 +1,17 @@
 from types import SimpleNamespace
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.feedback_state import NAMES
-from autolife_shelf_grasp_306.pose_feedback_read import PoseFeedbackRead
-from autolife_shelf_grasp_306.feedback_refresh import refresh
-from autolife_shelf_grasp_306.unregistered import estimate_temporary,combine_product
-from autolife_shelf_grasp_306.bottle import combine,DepthQualityError
+from autolife_atlas_operations.feedback_state import NAMES
+from autolife_atlas_operations.pose_feedback_read import PoseFeedbackRead
+from autolife_atlas_operations.feedback_refresh import refresh
+from autolife_atlas_operations.unregistered import estimate_temporary,combine_product
+from autolife_atlas_operations.bottle import combine,DepthQualityError
 
 def test_pose_uses_control_centre_feedback_without_rpc():
     # There are no service clients, publishers or motion interfaces on this node.
     node = SimpleNamespace(_current=dict.fromkeys(NAMES, 1.), _is_feedback_fresh=lambda: True,
                            _communication_lost_joints=lambda names: [])
-    from autolife_shelf_grasp_306.feedback_state import checked_snapshot
+    from autolife_atlas_operations.feedback_state import checked_snapshot
     node.snapshot = lambda: checked_snapshot(node)
     assert PoseFeedbackRead(node).poll() == refresh(node,lambda: pytest.fail('unexpected wait'))
     node._communication_lost_joints=lambda names: [NAMES[0]]
@@ -33,5 +33,5 @@ def test_front_face_can_locate_grasp_without_two_sides_or_table():
     # Same plane extends across the entire image: no separate object in depth.
     f['depth'][:]=610
     with pytest.raises(DepthQualityError):
-        from autolife_shelf_grasp_306.sparse_target import measure
+        from autolife_atlas_operations.sparse_target import measure
         measure(f,mask,T,up,TMP,cfg,temporary=True)

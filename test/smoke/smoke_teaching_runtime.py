@@ -1,7 +1,7 @@
 import time,json,socket,sys
 from pathlib import Path
 from PyQt5 import QtCore as C
-from autolife_shelf_grasp_306.teaching_runtime import TeachingRuntime
+from autolife_atlas_operations.teaching_runtime import TeachingRuntime
 app=C.QCoreApplication([]);r=TeachingRuntime(345,Path('/tmp/vr_teaching_20261030/runtime'),entry='/tmp/vr_teaching_20261030/isolated_stack.sh',url='https://127.0.0.1:19445')
 start=time.monotonic();observed=False;stop_at=None;ticks=0;failure=None
 def check():

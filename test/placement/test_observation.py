@@ -1,6 +1,6 @@
 import json,numpy as np,pytest
-from autolife_shelf_grasp_306.demo_surface import fuse_stationary_depth
-from autolife_shelf_grasp_306.demo_protocol import validate_place,check_base_anchor
+from autolife_atlas_operations.demo_surface import fuse_stationary_depth
+from autolife_atlas_operations.demo_protocol import validate_place,check_base_anchor
 
 
 def test_depth_fusion_preserves_missing_pixels_and_rejects_motion():

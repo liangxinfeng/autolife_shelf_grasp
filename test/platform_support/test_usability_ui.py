@@ -2,8 +2,8 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 import pytest
 from PyQt5 import QtWidgets as Q,QtGui as G
-from autolife_shelf_grasp_306.app import Window
-from autolife_shelf_grasp_306.task_flow_ui import FlowDialog
+from autolife_atlas_operations.app import Window
+from autolife_atlas_operations.task_flow_ui import FlowDialog
 
 @pytest.fixture(scope='module')
 def qt():return Q.QApplication.instance() or Q.QApplication([])

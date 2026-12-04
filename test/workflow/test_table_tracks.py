@@ -6,8 +6,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from autolife_shelf_grasp_306 import return_pick as ret, table_visits as visit
-from autolife_shelf_grasp_306.planning_control import PlanningCancelled
+from autolife_atlas_operations import return_pick as ret, table_visits as visit
+from autolife_atlas_operations.planning_control import PlanningCancelled
 
 
 def cursor():
@@ -117,7 +117,7 @@ def test_multiple_returns_share_time_and_user_stop_never_dispatches_an_alternati
 
 
 def test_companion_coverage_only_reorders_existing_chain_points():
-    from autolife_shelf_grasp_306 import operation_docking as dock
+    from autolife_atlas_operations import operation_docking as dock
     ctx=dict(pose=[0.,0.,0.],return_from=[0.,-1.,0.],grasp=True,cleanup=True,
              samples=[dict(index=i,x=0.,y=y,yaw=0.) for i,y in enumerate((0.,.2,.45))],
              cleanup_offsets={'left':np.zeros(3)},approach={'left':np.zeros(3)})
@@ -143,13 +143,9 @@ def test_dec4_two_tables_recorded_receipts_and_branch_replay():
     # Pose files are operator-run records kept outside the installed package.
     # The source did not archive every RGB-D frame. Explicitly inject two clear
     # observations for the missing frames; they test policy, not historic visibility.
-    root=Path(__file__).resolve().parents[2]
-    session=root/'session_i0qtroex'
-    if not session.exists():
-        pytest.skip('December 4 operator recording not installed')
-    load=lambda p:json.loads(p.read_text(encoding='utf-8'))
-    plans={v['request_id']:v for v in map(load,session.glob('plan_*.json'))}
-    map_name,sites=next(iter(load(root/'data/table_cleanup_log.json').items()))
+    fixture=json.loads((Path(__file__).resolve().parents[1]/'fixtures/two_table_receipts.json').read_text())
+    plans={v['request_id']:v for v in fixture['plans']}
+    map_name,sites=next(iter(fixture['sites'].items()))
     a,b='餐桌1停靠区','餐桌2停靠区'
     c=cursor();c.step['tables']=[a,b]
     def item(plan, target):
@@ -169,10 +165,10 @@ def test_dec4_two_tables_recorded_receipts_and_branch_replay():
     take(plans[2],first);take(plans[8],second);finish(a,[first['id'],second['id']])
     memory=ret.pending_targets(visit.table(c),map_name,a)
     assert len(memory)==2 and {s['track_id'] for s in memory}=={rest['cleanup_track'],alias['cleanup_track']}
-    assert load(session/'return_pick_13.json')['dock']['point']==pytest.approx(targetB['point'])
+    assert fixture['return_point']==pytest.approx(targetB['point'])
     c.step_id='second'
     third=item(plans[12],targetB)
-    dock=load(session/'operation_diagnostics_10.json')
+    dock=fixture['dock']
     assert dock['chain_index']==31 and dock['selected_arm']=='left'
     empty=dict(track=rest['cleanup_track'],pose=dock['source_map_pose'],behind=False)
     visit.observe(c,[third['id']],[third],False,cleared=[empty])

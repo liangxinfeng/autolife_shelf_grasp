@@ -2,8 +2,8 @@
 from types import SimpleNamespace as NS
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.bottle import object_points,DepthQualityError
-from autolife_shelf_grasp_306.visual_registration import validate_surface
+from autolife_atlas_operations.bottle import object_points,DepthQualityError
+from autolife_atlas_operations.visual_registration import validate_surface
 
 
 def sparse_frame():
@@ -54,9 +54,9 @@ def test_observed_wrong_background_still_fails_surface_verification():
 @pytest.mark.parametrize('shift,angle,fail',[(.35,0,None),(.03,45,None),(.35,0,'ik'),(.35,0,'path')])
 def test_large_correction_requires_ik_and_complete_path(monkeypatch,tmp_path,shift,angle,fail):
     from scipy.spatial.transform import Rotation
-    from autolife_shelf_grasp_306.visual_action_worker import VisualActions
-    from autolife_shelf_grasp_306.pose_workspace_data import frame,compose
-    from autolife_shelf_grasp_306.teaching_motion import compile_action
+    from autolife_atlas_operations.visual_action_worker import VisualActions
+    from autolife_atlas_operations.pose_workspace_data import frame,compose
+    from autolife_atlas_operations.teaching_motion import compile_action
     from control_center_joint_control.joint_definitions import JOINT_LIMITS
     q={n:max(lo,min(hi,0.)) for n,(lo,hi) in JOINT_LIMITS.items()}
     ident='a'*64;f=frame('纠偏',q)
@@ -80,7 +80,7 @@ def test_large_correction_requires_ik_and_complete_path(monkeypatch,tmp_path,shi
             calls.append('ik');assert np.allclose(req['target'],d)
             if fail=='ik':raise ValueError('IK不可达')
             return dict(joints={},checked_states=1)
-    monkeypatch.setattr('autolife_shelf_grasp_306.pose_ik_worker.PoseSolver',Solver)
+    monkeypatch.setattr('autolife_atlas_operations.pose_ik_worker.PoseSolver',Solver)
     v=VisualActions.__new__(VisualActions);v.cfg={};v.run=tmp_path;v.solvers={}
     v.geometry=NS(root='root',path=model);v.check_mount=lambda *a:None
     v.robot=NS(refresh_measured=lambda:None,base_sample=lambda:[0,0,0]);v.stable=lambda *a:None

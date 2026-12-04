@@ -2,8 +2,8 @@ import json
 from types import SimpleNamespace as NS
 import numpy as np
 
-from autolife_shelf_grasp_306.camera import DepthFreshness
-from autolife_shelf_grasp_306 import operation_docking as dock
+from autolife_atlas_operations.camera import DepthFreshness
+from autolife_atlas_operations import operation_docking as dock
 
 def test_frozen_depth_recovers_on_first_changed_plane():
     g=DepthFreshness();depth=np.full((5,6),850,'uint16');rgb=np.zeros((5,6,3),'uint8')
@@ -15,7 +15,7 @@ def test_frozen_depth_recovers_on_first_changed_plane():
     assert not g.frozen(update,rgb+2,1.3)
 
 def test_local_contact_path_verified_before_dispatch(tmp_path,monkeypatch):
-    from autolife_shelf_grasp_306 import vendor_grasp_trajectory as trajectory, reach_precheck
+    from autolife_atlas_operations import vendor_grasp_trajectory as trajectory, reach_precheck
     ctx=dict(pose=[0,0,0],samples=[],chain={'name':'desk'},map='map',chain_sha256='a'*64)
     row=dict(candidate=dict(x=.2,y=0,yaw=0,index=1),arm='right',point=np.array([.5,0,.7]),T=np.eye(4),score=.1,margin_m=.01,visibility={'pixel':[230,200]})
     monkeypatch.setattr(dock,'context',lambda *a:ctx)

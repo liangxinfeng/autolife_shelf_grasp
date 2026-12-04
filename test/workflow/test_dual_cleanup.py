@@ -6,10 +6,10 @@ import uuid
 import pytest
 
 from test.workflow.test_task_combinations import window, qt, action_record, held, finish_motion
-from autolife_shelf_grasp_306 import disposal, parallel_prepare_ui
-from autolife_shelf_grasp_306.cleanup_catalog import save_types
-from autolife_shelf_grasp_306.task_flow_ui import FlowDialog
-from autolife_shelf_grasp_306.dual_cleanup import other
+from autolife_atlas_operations import disposal, parallel_prepare_ui
+from autolife_atlas_operations.cleanup_catalog import save_types
+from autolife_atlas_operations.task_flow_ui import FlowDialog
+from autolife_atlas_operations.dual_cleanup import other
 
 
 @pytest.mark.parametrize('first,stock,loop,second_blocked,expected,incoming',[
@@ -39,7 +39,7 @@ def test_two_hands_table_to_bin(window,qt,monkeypatch,first,stock,loop,second_bl
     box=d.table.cellWidget(0,6);assert not box.isChecked();box.setChecked(True)
     d.add('dispose','',candidates=list(actions),bin_waypoint='桶',navigation_map='map')
     d.auto_loop.setChecked(loop);saved=d.record();d.library['sim']=saved;d.load('sim');assert d.record()==saved
-    from autolife_shelf_grasp_306.dual_cleanup import save_carry
+    from autolife_atlas_operations.dual_cleanup import save_carry
     carried=[];prior=[]
     for i,side in enumerate((first,other(first))[:incoming]):
         pid=uuid.uuid4().hex;held(w,pid,side)
@@ -115,8 +115,8 @@ def test_two_hands_table_to_bin(window,qt,monkeypatch,first,stock,loop,second_bl
 
 def test_resume_after_first_release_restores_only_pending_hand(tmp_path,monkeypatch):
     from types import SimpleNamespace as NS
-    from autolife_shelf_grasp_306.task_flow import Cursor
-    from autolife_shelf_grasp_306.task_runtime import TaskStore
+    from autolife_atlas_operations.task_flow import Cursor
+    from autolife_atlas_operations.task_runtime import TaskStore
     steps=[dict(kind='cleanup',dual_arm=True),dict(kind='dispose',candidates=['both'])]
     cursor=Cursor(dict(steps=steps),store=TaskStore(tmp_path/'runtime.json'))
     q=action_record()['keyframes'][0]['joints_deg']
@@ -149,10 +149,10 @@ def test_resume_after_first_release_restores_only_pending_hand(tmp_path,monkeypa
 @pytest.mark.parametrize('timing',['recorded','interaction'])
 def test_dense_disposal_holds_other_arm_between_markers(tmp_path,side,timing):
     import numpy as np
-    from autolife_shelf_grasp_306.teaching_track import make_draft,NAMES
-    from autolife_shelf_grasp_306.teaching_library import TeachingLibrary
-    from autolife_shelf_grasp_306.teaching_trajectory import plan,evaluate
-    from autolife_shelf_grasp_306.task_flow import full_record
+    from autolife_atlas_operations.teaching_track import make_draft,NAMES
+    from autolife_atlas_operations.teaching_library import TeachingLibrary
+    from autolife_atlas_operations.teaching_trajectory import plan,evaluate
+    from autolife_atlas_operations.task_flow import full_record
     from test.workflow.test_task_voice_retarget import record
     t=np.linspace(0,3,91);entry=record()['keyframes'][0]['joints_deg'].copy()
     q=np.tile([entry[n] for n in NAMES],(len(t),1))
@@ -174,10 +174,10 @@ def test_dense_disposal_holds_other_arm_between_markers(tmp_path,side,timing):
 @pytest.mark.parametrize('side',['left','right'])
 def test_recording_retracts_with_reaching_arm(tmp_path,side):
     import numpy as np
-    from autolife_shelf_grasp_306.teaching_track import make_draft,NAMES
-    from autolife_shelf_grasp_306.teaching_library import TeachingLibrary
-    from autolife_shelf_grasp_306.teaching_trajectory import plan,evaluate
-    from autolife_shelf_grasp_306.task_flow import full_record
+    from autolife_atlas_operations.teaching_track import make_draft,NAMES
+    from autolife_atlas_operations.teaching_library import TeachingLibrary
+    from autolife_atlas_operations.teaching_trajectory import plan,evaluate
+    from autolife_atlas_operations.task_flow import full_record
     from test.workflow.test_task_voice_retarget import record
     entry=record()['keyframes'][0]['joints_deg'].copy()
     passive=other(side)
@@ -201,7 +201,7 @@ def test_recording_retracts_with_reaching_arm(tmp_path,side):
 @pytest.mark.parametrize('picked_side',['left','right'])
 def test_unique_remaining_class_after_view_change(picked_side):
     from types import SimpleNamespace as NS
-    from autolife_shelf_grasp_306.dual_cleanup import remaining_ids
+    from autolife_atlas_operations.dual_cleanup import remaining_ids
     cup=dict(id=19,name='open paper cup',box=[0,0,20,20],cleanup_feature=[1,0])
     paper=dict(id=22,name='scrap',box=[40,0,60,20],cleanup_feature=[0,1])
     cur=NS(step_id='visit',metadata={'dual_cleanup':dict(step='visit',picks=[{'arm':picked_side}],taken=cup,remaining=[paper])})
@@ -213,7 +213,7 @@ def test_unique_remaining_class_after_view_change(picked_side):
 
 def test_reidentified_second_candidate_after_docking():
     from types import SimpleNamespace as NS
-    from autolife_shelf_grasp_306.dual_cleanup import remaining_ids
+    from autolife_atlas_operations.dual_cleanup import remaining_ids
     a=dict(id=1,box=[0,0,20,20]);b=dict(id=2,box=[100,0,120,20])
     c=NS(step_id='visit',metadata={'dual_cleanup':dict(step='visit',picks=[{'arm':'left'}],taken=a,remaining=[b])})
     current=[dict(id=8,box=[0,1,21,21]),dict(id=9,box=[101,1,120,21])]
@@ -227,7 +227,7 @@ def test_reidentified_second_candidate_after_docking():
 
 def test_second_scrap_can_reuse_carried_scraps_id_after_docking():
     from types import SimpleNamespace as NS
-    from autolife_shelf_grasp_306.dual_cleanup import remaining_ids
+    from autolife_atlas_operations.dual_cleanup import remaining_ids
     taken=dict(id=1,name='scrap',box=[0,0,20,20],cleanup_feature=[1.,0.])
     other=dict(id=2,name='scrap',box=[60,0,80,20],cleanup_feature=[.65,.76])
     cursor=NS(step_id='visit',metadata={'dual_cleanup':dict(step='visit',taken=taken,remaining=[other])})
@@ -246,7 +246,7 @@ def test_second_scrap_can_reuse_carried_scraps_id_after_docking():
 @pytest.mark.parametrize('tag,expected',[('left',['left']),('right',['right']),('both',['left','right'])])
 def test_disposal_scope_uses_bound_arm_not_name(tag,expected):
     from types import SimpleNamespace as NS
-    from autolife_shelf_grasp_306.dual_cleanup import disposal_hands
+    from autolife_atlas_operations.dual_cleanup import disposal_hands
     flow=NS(cursor=NS(index=0,record={'steps':[{'kind':'cleanup'},{'kind':'navigate'},
               {'kind':'dispose','candidates':['任意名字'] }]}),actions={'任意名字':{'bound_arm':tag}})
     assert disposal_hands(flow)==expected

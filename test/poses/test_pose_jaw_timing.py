@@ -6,9 +6,9 @@ from types import SimpleNamespace as NS
 import pytest
 from control_center_joint_control.joint_bridge import JointBridge
 from control_center_joint_control.joint_definitions import GROUPS,GRIPPER_JOINTS,group_joint_names
-from autolife_shelf_grasp_306.pose_execution_bridge import make_bridge
-from autolife_shelf_grasp_306.pose_jaw_timing import issued
-from autolife_shelf_grasp_306.teaching_trajectory import plan
+from autolife_atlas_operations.pose_execution_bridge import make_bridge
+from autolife_atlas_operations.pose_jaw_timing import issued
+from autolife_atlas_operations.teaching_trajectory import plan
 from test.teaching.test_teaching import pose
 
 
@@ -112,7 +112,7 @@ def test_actual_failure_snapshot_is_not_a_body_error(tmp_path,monkeypatch):
 
 def test_arm_envelope_does_not_reintroduce_held_jaw_feedback_gate():
     from test.poses.test_pose_arrival import fixture,geometry
-    from autolife_shelf_grasp_306.action_pose_arrival import settled_arm_arrival
+    from autolife_atlas_operations.action_pose_arrival import settled_arm_arrival
     b,target=fixture();b.teaching_segments=[dict(start=dict(target))]
     n='Joint_Right_Gripper';b._current[n]=target[n]-80.;b._action_state['start_values'][n]=b._current[n]
     b._details[n]['speed']=7.346

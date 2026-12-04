@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.object_geometry import measured_relief
-from autolife_shelf_grasp_306.unregistered import visible_surface
-from autolife_shelf_grasp_306 import bottle
+from autolife_atlas_operations.object_geometry import measured_relief
+from autolife_atlas_operations.unregistered import visible_surface
+from autolife_atlas_operations import bottle
 
 def test_noisy_tilted_background_is_not_object_relief():
     rng=np.random.default_rng(171)

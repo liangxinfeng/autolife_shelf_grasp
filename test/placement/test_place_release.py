@@ -5,11 +5,11 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from test.placement.test_vendor_place import fixture
-from autolife_shelf_grasp_306 import execution as executor
-from autolife_shelf_grasp_306.arm_selection import gripper_targets,gripper_name
-from autolife_shelf_grasp_306.core import open_tolerance
-from autolife_shelf_grasp_306.motion import Arrival
-from autolife_shelf_grasp_306.vendor_place_trajectory import execute_blocks
+from autolife_atlas_operations import execution as executor
+from autolife_atlas_operations.arm_selection import gripper_targets,gripper_name
+from autolife_atlas_operations.core import open_tolerance
+from autolife_atlas_operations.motion import Arrival
+from autolife_atlas_operations.vendor_place_trajectory import execute_blocks
 from autolife_handeye_calibration_306.core import BODY,ARMS
 from control_center_joint_control.joint_definitions import GROUPS
 

@@ -4,12 +4,12 @@ import time
 import numpy as np
 import pytest
 from control_center_joint_control.joint_definitions import ALL_JOINTS,JOINT_LIMITS,BODY_JOINTS,GRIPPER_JOINTS
-from autolife_shelf_grasp_306.teaching_library import TeachingLibrary
-from autolife_shelf_grasp_306.teaching_motion import compile_action,limits
-from autolife_shelf_grasp_306.teaching_trajectory import plan,evaluate,sample
-from autolife_shelf_grasp_306.teaching_track import NAMES,make_draft,load_raw,validate_arrays,jaw_events
-from autolife_shelf_grasp_306.teaching_recorder import Recorder
-from autolife_shelf_grasp_306.task_flow import full_record
+from autolife_atlas_operations.teaching_library import TeachingLibrary
+from autolife_atlas_operations.teaching_motion import compile_action,limits
+from autolife_atlas_operations.teaching_trajectory import plan,evaluate,sample
+from autolife_atlas_operations.teaching_track import NAMES,make_draft,load_raw,validate_arrays,jaw_events
+from autolife_atlas_operations.teaching_recorder import Recorder
+from autolife_atlas_operations.task_flow import full_record
 
 def neutral():return {n:(JOINT_LIMITS[n][0]+JOINT_LIMITS[n][1])/2 for n in ALL_JOINTS}
 
@@ -126,7 +126,7 @@ def test_capture_actual_measurements_and_async_save(tmp_path):
     finally:rec.close()
 
 def test_reset_is_captured_in_same_recording_and_quiet_wait_compressed(tmp_path):
-    from autolife_shelf_grasp_306.teaching_track import load_events,reset_timing
+    from autolife_atlas_operations.teaching_track import load_events,reset_timing
     rec,f,c=setup_recorder(tmp_path,'trajectory')
     def heartbeat(**data):
         rec.command(dict(op='heartbeat',session=rec.session,ready=True,**data))
@@ -156,7 +156,7 @@ def test_reset_is_captured_in_same_recording_and_quiet_wait_compressed(tmp_path)
     finally:rec.close()
 
 def test_reset_wait_does_not_remove_real_movement():
-    from autolife_shelf_grasp_306.teaching_track import reset_timing
+    from autolife_atlas_operations.teaching_track import reset_timing
     t,q=track();q[:,NAMES.index('Joint_Right_Elbow')]=neutral()['Joint_Right_Elbow']+t
     effective,trimmed=reset_timing(t,q,[dict(kind='reset',pressed=0,start=150,end=300)])
     assert trimmed==0 and np.array_equal(t,effective)

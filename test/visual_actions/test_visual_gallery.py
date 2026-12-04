@@ -2,8 +2,8 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 from PyQt5 import QtWidgets as Q,QtCore as C
-from autolife_shelf_grasp_306.visual_reference import ReferenceStore
-from autolife_shelf_grasp_306.visual_reference_gallery import ReferenceGallery
+from autolife_atlas_operations.visual_reference import ReferenceStore
+from autolife_atlas_operations.visual_reference_gallery import ReferenceGallery
 
 
 def memory(tmp_path):
@@ -70,8 +70,8 @@ def test_broken_supplement_can_be_removed_without_deleting_anchor(tmp_path,monke
 
 def test_worker_reloads_views_after_delete_even_with_cached_features(tmp_path,monkeypatch):
     from test.visual_actions.test_visual_followup import fixture
-    from autolife_shelf_grasp_306.visual_action_worker import VisualActions
-    from autolife_shelf_grasp_306 import visual_registration as vr
+    from autolife_atlas_operations.visual_action_worker import VisualActions
+    from autolife_atlas_operations import visual_registration as vr
     m,a=fixture();a.update(image=np.zeros((20,20,3),np.uint8),mask=np.ones((20,20),bool))
     store=ReferenceStore(tmp_path);root=store.save(m,a);child=store.add_view(root,m,a)
     v=object.__new__(VisualActions);v.store=store;v.reference_cache={};v.cfg={};v.perception=None;v.products=None
@@ -79,13 +79,13 @@ def test_worker_reloads_views_after_delete_even_with_cached_features(tmp_path,mo
     stats=dict(rms_mm=0.,inliers=10,pixels=[[10,10]],angle_resolution_deg=0.)
     sizes=[]
     def seed(banks,current):sizes.append(len(banks));return np.eye(4),dict(stats),banks[0][0],banks[0][1]
-    monkeypatch.setattr('autolife_shelf_grasp_306.visual_multiview.seed_match',seed)
-    monkeypatch.setattr('autolife_shelf_grasp_306.visual_action_worker.features',lambda *args,**kw:a)
-    monkeypatch.setattr('autolife_shelf_grasp_306.visual_action_worker.register_views',lambda banks,current:seed(banks,current))
-    monkeypatch.setattr('autolife_shelf_grasp_306.visual_action_worker.validate_surface',lambda *args:1.)
-    monkeypatch.setattr('autolife_shelf_grasp_306.visual_box_selection.projected_box',lambda *args:[0,0,1,1])
-    monkeypatch.setattr('autolife_shelf_grasp_306.visual_box_selection.segment_box',lambda *args,**kw:dict(mask=a['mask']))
-    monkeypatch.setattr('autolife_shelf_grasp_306.bottle.object_points',lambda *args:(a['cloud'],None,None))
+    monkeypatch.setattr('autolife_atlas_operations.visual_multiview.seed_match',seed)
+    monkeypatch.setattr('autolife_atlas_operations.visual_action_worker.features',lambda *args,**kw:a)
+    monkeypatch.setattr('autolife_atlas_operations.visual_action_worker.register_views',lambda banks,current:seed(banks,current))
+    monkeypatch.setattr('autolife_atlas_operations.visual_action_worker.validate_surface',lambda *args:1.)
+    monkeypatch.setattr('autolife_atlas_operations.visual_box_selection.projected_box',lambda *args:[0,0,1,1])
+    monkeypatch.setattr('autolife_atlas_operations.visual_box_selection.segment_box',lambda *args,**kw:dict(mask=a['mask']))
+    monkeypatch.setattr('autolife_atlas_operations.bottle.object_points',lambda *args:(a['cloud'],None,None))
     v.observe(root,dict(image=a['image']),np.eye(4));assert sizes[-1]==2
     store.remove_view(root,child)
     v.observe(root,dict(image=a['image']),np.eye(4));assert sizes[-1]==1

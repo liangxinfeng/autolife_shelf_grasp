@@ -1,9 +1,9 @@
 from types import SimpleNamespace as NS
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.dock_arrival import check_arrival_margin,contact_seed
-from autolife_shelf_grasp_306.planning import IKFailure
-from autolife_shelf_grasp_306.planning_control import PlanningControl,PlanningCancelled
+from autolife_atlas_operations.dock_arrival import check_arrival_margin,contact_seed
+from autolife_atlas_operations.planning import IKFailure
+from autolife_atlas_operations.planning_control import PlanningControl,PlanningCancelled
 
 
 @pytest.mark.parametrize('hint,expected',[

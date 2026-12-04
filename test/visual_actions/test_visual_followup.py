@@ -2,11 +2,11 @@ import copy,json
 from types import SimpleNamespace as NS
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.visual_reference import ReferenceStore
-from autolife_shelf_grasp_306.visual_multiview import prepare_view,resolve_views
-from autolife_shelf_grasp_306.visual_registration import register_views
-from autolife_shelf_grasp_306.teaching_trajectory import build,evaluate
-from autolife_shelf_grasp_306.pose_synchronized_output import progress,publish_body,before_tick
+from autolife_atlas_operations.visual_reference import ReferenceStore
+from autolife_atlas_operations.visual_multiview import prepare_view,resolve_views
+from autolife_atlas_operations.visual_registration import register_views
+from autolife_atlas_operations.teaching_trajectory import build,evaluate
+from autolife_atlas_operations.pose_synchronized_output import progress,publish_body,before_tick
 from control_center_joint_control.joint_definitions import JOINT_LIMITS,GROUP_ORDER
 
 
@@ -33,7 +33,7 @@ def test_moved_supplement_keeps_first_anchor_and_original_bytes(tmp_path,shift):
 
 def test_unknown_surface_saved_without_fake_transform(tmp_path,monkeypatch):
     m,a=fixture();store=ReferenceStore(tmp_path);ident=store.save(m,a)
-    monkeypatch.setattr('autolife_shelf_grasp_306.visual_multiview.register_views',lambda *a:(_ for _ in ()).throw(ValueError('no overlap')))
+    monkeypatch.setattr('autolife_atlas_operations.visual_multiview.register_views',lambda *a:(_ for _ in ()).throw(ValueError('no overlap')))
     b=copy.deepcopy(a);b['points']+=1;b['cloud']+=1
     meta,arrays=prepare_view(m,store.views(ident),m,b);store.add_view(ident,meta,arrays)
     assert not meta['metric_registered'];assert np.array_equal(arrays['points'],b['points'])
@@ -46,7 +46,7 @@ def test_later_overlap_links_previously_unregistered_view_without_writing(monkey
     calls=[]
     def prepared(original,views,meta,arr):
         calls.append(meta['created']);return dict(meta,metric_registered=True),a
-    monkeypatch.setattr('autolife_shelf_grasp_306.visual_multiview.prepare_view',prepared)
+    monkeypatch.setattr('autolife_atlas_operations.visual_multiview.prepare_view',prepared)
     result=resolve_views([(m,a),(pending,fake)])
     assert all(x[0].get('metric_registered',True) for x in result) and not pending['metric_registered']
 
@@ -107,7 +107,7 @@ def test_invalid_output_is_rejected_before_any_publish():
 
 
 def test_multiaxis_ik_uses_shared_executor_and_single_joint_stays_manual():
-    from autolife_shelf_grasp_306.pose_workspace_motion import begin
+    from autolife_atlas_operations.pose_workspace_motion import begin
     calls=[];e=NS(moving=lambda:False,job=None)
     def execute(*args,**kwargs):calls.append((args,kwargs));e.job={}
     e.execute=execute

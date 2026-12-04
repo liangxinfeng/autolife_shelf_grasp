@@ -2,7 +2,7 @@
 from copy import deepcopy
 from types import SimpleNamespace as NS
 import pytest
-from autolife_shelf_grasp_306.action_arrival import settled_full_open_arrival,settled_opening_arrival
+from autolife_atlas_operations.action_arrival import settled_full_open_arrival,settled_opening_arrival
 from control_center_joint_control.joint_bridge import JointBridge
 
 
@@ -84,7 +84,7 @@ def test_cached_feedback_new_goal_and_frame_reset_window():
 def test_real_editor_bridge_uses_full_open_receipt(tmp_path):
     import ast,json,time
     from pathlib import Path
-    from autolife_shelf_grasp_306.pose_execution_bridge import make_bridge
+    from autolife_atlas_operations.pose_execution_bridge import make_bridge
     class Base:
         _action_target_reached=JointBridge._action_target_reached
         def _event(self,*args):pass
@@ -104,10 +104,10 @@ def test_real_editor_bridge_uses_full_open_receipt(tmp_path):
 
 def test_recorded_final_pose_can_settle_inside_original_time(tmp_path,monkeypatch):
     from test.teaching.test_recorded_timing import fixture as recorded,Controller
-    from autolife_shelf_grasp_306.teaching_motion import compile_action
-    from autolife_shelf_grasp_306.teaching_trajectory import plan
-    from autolife_shelf_grasp_306.teaching_replay import advance
-    from autolife_shelf_grasp_306.teaching_track import make_draft,NAMES
+    from autolife_atlas_operations.teaching_motion import compile_action
+    from autolife_atlas_operations.teaching_trajectory import plan
+    from autolife_atlas_operations.teaching_replay import advance
+    from autolife_atlas_operations.teaching_track import make_draft,NAMES
     d,t,q,entry=recorded(tmp_path,seconds=3.)
     # A finished recording with a stationary final pose and an open-end offset.
     q[:]=q[0];q[:,NAMES.index('Joint_Right_Gripper')]=10.

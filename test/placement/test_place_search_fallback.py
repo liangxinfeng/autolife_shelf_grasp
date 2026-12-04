@@ -1,7 +1,7 @@
 import time
 from types import SimpleNamespace
 import numpy as np
-from autolife_shelf_grasp_306.demo_planning import placement_candidates,rank_place_ik
+from autolife_atlas_operations.demo_planning import placement_candidates,rank_place_ik
 
 
 def test_finer_shortlist_retains_local_pockets():
@@ -38,7 +38,7 @@ def test_fallback_only_after_primary_failed():
 def test_planning_failure_does_not_invoke_observation():
     import ast
     from pathlib import Path
-    text=(Path(__file__).parents[2]/'autolife_shelf_grasp_306/worker.py').read_text();ast.parse(text)
+    text=(Path(__file__).parents[2]/'autolife_atlas_operations/worker.py').read_text();ast.parse(text)
     branch=next(n for n in ast.walk(ast.parse(text)) if isinstance(n,ast.If)
                 and isinstance(n.test,ast.Name) and n.test.id=='surface_ready')
     # A fresh-image retry continues the read-only command loop; otherwise

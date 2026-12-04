@@ -4,9 +4,9 @@ import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
 from test.platform_support.test_fast_planning import arm
-from autolife_shelf_grasp_306.bounded_grasp_ik import BoundedPoseResidual, recover_seed
-from autolife_shelf_grasp_306.planning import IKFailure
-from autolife_shelf_grasp_306.planning_control import PlanningCancelled
+from autolife_atlas_operations.bounded_grasp_ik import BoundedPoseResidual, recover_seed
+from autolife_atlas_operations.planning import IKFailure
+from autolife_atlas_operations.planning_control import PlanningCancelled
 
 
 def fixture(tmp_path):
@@ -80,8 +80,8 @@ def test_unreachable_target_is_not_clipped_or_accepted(tmp_path):
 ])
 def test_near_boundary_seed_must_pass_vendor_and_final_fk(
         tmp_path, distance, angle, vendor_reply, requests, accepted):
-    from autolife_shelf_grasp_306.vendor_grasp_planning import VendorGraspPlanner
-    from autolife_shelf_grasp_306.vendor_ik_process import NoIKSolution
+    from autolife_atlas_operations.vendor_grasp_planning import VendorGraspPlanner
+    from autolife_atlas_operations.vendor_ik_process import NoIKSolution
 
     planner = VendorGraspPlanner.__new__(VendorGraspPlanner)
     vars(planner).update(vars(fixture(tmp_path)))
@@ -129,7 +129,7 @@ def test_cancel_interrupts_optimization(tmp_path):
 
 
 def test_ik_cache_keeps_cancel_and_does_not_alias_source():
-    from autolife_shelf_grasp_306.vendor_grasp_planning import VendorGraspPlanner
+    from autolife_atlas_operations.vendor_grasp_planning import VendorGraspPlanner
     from types import SimpleNamespace
     p=VendorGraspPlanner.__new__(VendorGraspPlanner);calls=[];checks=[]
     p.context=SimpleNamespace(checkpoint=lambda:checks.append(True))
@@ -145,7 +145,7 @@ def test_ik_cache_keeps_cancel_and_does_not_alias_source():
 
 
 def test_reverse_contact_seed_follows_same_approach_and_checks_each_step():
-    from autolife_shelf_grasp_306.vendor_grasp_planning import VendorGraspPlanner
+    from autolife_atlas_operations.vendor_grasp_planning import VendorGraspPlanner
     p=VendorGraspPlanner.__new__(VendorGraspPlanner);targets=[];checked=[]
     def solve(source,tcp,point,rotation,*,entry=False):
         assert entry==bool(targets)
@@ -158,7 +158,7 @@ def test_reverse_contact_seed_follows_same_approach_and_checks_each_step():
 
 def test_vendor_fk_reuse_matches_fresh_fk_on_changed_q_anchor_and_tcp(tmp_path):
     import pinocchio as pin
-    from autolife_shelf_grasp_306.vendor_grasp_planning import VendorGraspPlanner
+    from autolife_atlas_operations.vendor_grasp_planning import VendorGraspPlanner
     p=fixture(tmp_path)
     q={n:3. for n in p.names}
     anchor=p.anchor.copy()

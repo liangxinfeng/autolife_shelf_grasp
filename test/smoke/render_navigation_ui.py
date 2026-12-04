@@ -2,7 +2,7 @@
 import json,tempfile
 from pathlib import Path
 from PyQt5 import QtWidgets as Q,QtGui as G
-from autolife_shelf_grasp_306.app import Window,STYLE
+from autolife_atlas_operations.app import Window,STYLE
 app=Q.QApplication([]);app.setStyleSheet(STYLE)
 root=Path(tempfile.mkdtemp());(root/'data').mkdir();run=root/'run';run.mkdir()
 w=Window(root,run,start_worker=False);w.ready=True;w.busy=False;w.resize(1400,850)

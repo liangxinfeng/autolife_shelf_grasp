@@ -3,8 +3,8 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from autolife_shelf_grasp_306 import reach_precheck as reach
-from autolife_shelf_grasp_306.planning_control import PlanningControl,PlanningTimeout
+from autolife_atlas_operations import reach_precheck as reach
+from autolife_atlas_operations.planning_control import PlanningControl,PlanningTimeout
 
 
 class Clock:

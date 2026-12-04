@@ -2,7 +2,7 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 from PyQt5 import QtWidgets as Q,QtCore as C,QtGui as G,QtTest
-from autolife_shelf_grasp_306.visual_box_selection import pixel_box,choose_box_mask
+from autolife_atlas_operations.visual_box_selection import pixel_box,choose_box_mask
 
 
 def test_box_coordinates_support_reverse_drag_and_edges():
@@ -22,7 +22,7 @@ def test_box_prefers_whole_bottle_over_small_label_and_rejects_background():
 
 
 def test_live_view_freeze_close_and_resume(tmp_path):
-    from autolife_shelf_grasp_306.visual_action_panel import VisualPanel
+    from autolife_atlas_operations.visual_action_panel import VisualPanel
     from pathlib import Path
     import os,time
     app=Q.QApplication.instance() or Q.QApplication([])
@@ -50,7 +50,7 @@ def test_live_view_freeze_close_and_resume(tmp_path):
 
 
 def test_drag_letterbox_coordinates_no_point_click():
-    from autolife_shelf_grasp_306.visual_box_view import BoxImageView
+    from autolife_atlas_operations.visual_box_view import BoxImageView
     app=Q.QApplication.instance() or Q.QApplication([]);w=BoxImageView();w.resize(400,400);w.pix=G.QPixmap(400,200);w.pix.fill(C.Qt.white);w.shape=[200,400,3];w.selection_enabled=True;w.show();app.processEvents()
     boxes=[];clicks=[];w.boxSelected.connect(boxes.append);w.clicked.connect(lambda *a:clicks.append(a))
     QtTest.QTest.mousePress(w,C.Qt.LeftButton,pos=C.QPoint(300,250));QtTest.QTest.mouseRelease(w,C.Qt.LeftButton,pos=C.QPoint(100,150))
@@ -60,8 +60,8 @@ def test_drag_letterbox_coordinates_no_point_click():
 
 
 def test_preview_does_not_save_until_confirm_and_cannot_duplicate(tmp_path,monkeypatch):
-    from autolife_shelf_grasp_306.visual_action_worker import VisualActions
-    from autolife_shelf_grasp_306.visual_reference import ReferenceStore
+    from autolife_atlas_operations.visual_action_worker import VisualActions
+    from autolife_atlas_operations.visual_reference import ReferenceStore
     from test.visual_actions.test_visual_followup import fixture
     m,a=fixture();image=np.zeros((100,100,3),np.uint8);mask=np.zeros((100,100),bool);mask[10:90,30:70]=1
     frame=dict(image=image,depth=np.ones((100,100)),K=np.eye(3),D=np.zeros(5))
@@ -69,9 +69,9 @@ def test_preview_does_not_save_until_confirm_and_cannot_duplicate(tmp_path,monke
     model.write_text('<robot name="test"><link name="base"/></robot>')
     v=object.__new__(VisualActions);v.run=tmp_path;v.store=ReferenceStore(tmp_path);v.cfg={};v.geometry=NS(root='base',path=model);v.frozen=None;v.pending_view=None;v.reference_cache={};v.perception=None;v.products=None
     v.robot=NS(refresh_measured=lambda:None,base_sample=lambda:[0,0,0]);v.sample=lambda:(frame,{},np.eye(4));v.stable=lambda *a:None;v.mount=lambda *a:np.eye(4);v.check_mount=lambda *a:None
-    monkeypatch.setattr('autolife_shelf_grasp_306.visual_box_selection.segment_box',lambda *args:dict(mask=mask,box=[30,10,70,90]))
-    monkeypatch.setattr('autolife_shelf_grasp_306.visual_action_worker.features',lambda *args,**kw:{k:a[k] for k in ('points','pixels','descriptors')})
-    monkeypatch.setattr('autolife_shelf_grasp_306.bottle.object_points',lambda *args:(a['cloud'],None,None))
+    monkeypatch.setattr('autolife_atlas_operations.visual_box_selection.segment_box',lambda *args:dict(mask=mask,box=[30,10,70,90]))
+    monkeypatch.setattr('autolife_atlas_operations.visual_action_worker.features',lambda *args,**kw:{k:a[k] for k in ('points','pixels','descriptors')})
+    monkeypatch.setattr('autolife_atlas_operations.bottle.object_points',lambda *args:(a['cloud'],None,None))
     frozen=v.handle(dict(action='visual_freeze',visual_id='freeze'))
     req=dict(action='visual_remember',visual_id='box',token=frozen['token'],box=[.3,.1,.7,.9],preview_only=True,name='物体')
     preview=v.handle(req);assert not v.store.list()

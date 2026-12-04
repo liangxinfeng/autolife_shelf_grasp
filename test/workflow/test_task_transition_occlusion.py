@@ -7,14 +7,14 @@ import pytest
 def test_completed_corrected_action_dispatches_next_waypoint_once(monkeypatch,tmp_path):
     import rclpy,time
     from PyQt5 import QtWidgets as Q,QtCore as C
-    from autolife_shelf_grasp_306.action_studio import ActionExecutor
-    from autolife_shelf_grasp_306.task_flow_ui import Workflow
-    from autolife_shelf_grasp_306.task_flow import Cursor
+    from autolife_atlas_operations.action_studio import ActionExecutor
+    from autolife_atlas_operations.task_flow_ui import Workflow
+    from autolife_atlas_operations.task_flow import Cursor
     app=Q.QApplication.instance() or Q.QApplication([]);events=[]
     monkeypatch.setattr(rclpy,'spin_once',lambda *a,**kw:None)
     monkeypatch.setattr('time.monotonic',lambda:100.)
     monkeypatch.setattr(C.QTimer,'singleShot',lambda ms,fn:fn())
-    monkeypatch.setattr('autolife_shelf_grasp_306.task_flow_ui.require_perception',lambda *a:None)
+    monkeypatch.setattr('autolife_atlas_operations.task_flow_ui.require_perception',lambda *a:None)
     class Flow:
         navigation_available=Workflow.navigation_available
         next=Workflow.next;advance=Workflow.advance;send_navigation=Workflow.send_navigation;mark_dispatch=Workflow.mark_dispatch
@@ -47,7 +47,7 @@ def test_completed_corrected_action_dispatches_next_waypoint_once(monkeypatch,tm
 
 
 def test_three_parts_match_ignores_one_occluder_but_not_two():
-    from autolife_shelf_grasp_306.visual_object_memory import visible_part_scores
+    from autolife_atlas_operations.visual_object_memory import visible_part_scores
     ref=np.tile([1.,0.],(4,1));good=ref.copy();good[3]=[0.,1.]
     assert visible_part_scores([good],[ref],np.array([[.70]]),.72)[0,0]==1.
     good[2]=[0.,1.]
@@ -56,7 +56,7 @@ def test_three_parts_match_ignores_one_occluder_but_not_two():
 
 
 def test_part_match_still_requires_unique_object():
-    from autolife_shelf_grasp_306.visual_object_memory import ObjectAppearanceMemory,AmbiguousObject
+    from autolife_atlas_operations.visual_object_memory import ObjectAppearanceMemory,AmbiguousObject
     image=np.zeros((40,40,3),np.uint8);mask=np.ones((40,40),bool)
     p=NS(embed=lambda crops:np.tile([1.,0.],(len(crops),1)))
     memory=ObjectAppearanceMemory(p,{});views=[({},dict(image=image,mask=mask))]
@@ -66,7 +66,7 @@ def test_part_match_still_requires_unique_object():
 
 
 def test_visible_part_cache_tracks_view_deletion():
-    from autolife_shelf_grasp_306.visual_object_memory import ObjectAppearanceMemory
+    from autolife_atlas_operations.visual_object_memory import ObjectAppearanceMemory
     calls=[];image=np.zeros((40,40,3),np.uint8);mask=np.ones((40,40),bool)
     def embed(crops):calls.append(len(crops));return np.tile([1.,0.],(len(crops),1))
     memory=ObjectAppearanceMemory(NS(embed=embed),{});ids=['a','b']
@@ -81,7 +81,7 @@ def test_visible_part_cache_tracks_view_deletion():
 
 def test_foreground_and_reflection_do_not_outvote_distributed_surface():
     from test.visual_actions.test_visual_shape_position import scene,CFG
-    from autolife_shelf_grasp_306.visual_shape_position import position_from_shape
+    from autolife_atlas_operations.visual_shape_position import position_from_shape
     a=scene();b=scene(10);rng=np.random.default_rng(19)
     y,x=np.nonzero(b['mask']);bad=rng.random(len(y))<.40
     # 连续区域而非逐像素噪声，保留可用的深度邻域。
@@ -94,6 +94,6 @@ def test_foreground_and_reflection_do_not_outvote_distributed_surface():
 
 def test_two_equally_plausible_depth_surfaces_not_arbitrarily_selected():
     from test.visual_actions.test_visual_shape_position import scene,CFG
-    from autolife_shelf_grasp_306.visual_shape_position import position_from_shape
+    from autolife_atlas_operations.visual_shape_position import position_from_shape
     a=scene();b=scene(10);b['depth'][120:180,140:200]=650.
     with pytest.raises(ValueError):position_from_shape(a,np.eye(4),b,np.eye(4),CFG)

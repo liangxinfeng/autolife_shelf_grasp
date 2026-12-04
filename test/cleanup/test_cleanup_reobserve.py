@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from autolife_shelf_grasp_306 import point_selection, table_cleanup
+from autolife_atlas_operations import point_selection, table_cleanup
 
 
 def item(ident, left, feature=(1., 0.)):
@@ -48,7 +48,7 @@ def test_missing_contour_is_skippable_but_backend_failure_surfaces(monkeypatch):
 
 
 def test_table2_recorded_wrapper_identity_evidence():
-    from autolife_shelf_grasp_306.selection import matches_observation
+    from autolife_atlas_operations.selection import matches_observation
     metrics=(.7532119914346895,.9154196486662329,.8369119918831622,.022931260929614856)
     assert matches_observation(*metrics,False,isolated_trash=True)
     assert not matches_observation(*metrics,False)

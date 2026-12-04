@@ -2,9 +2,9 @@
 import hashlib
 import json
 
-from autolife_shelf_grasp_306.planner_cache import cache_key
-from autolife_shelf_grasp_306.resources import collision_model_path
-from autolife_shelf_grasp_306 import supported_neck_recovery as recovery
+from autolife_atlas_operations.planner_cache import cache_key
+from autolife_atlas_operations.resources import collision_model_path
+from autolife_atlas_operations import supported_neck_recovery as recovery
 
 
 def resources(tmp_path):

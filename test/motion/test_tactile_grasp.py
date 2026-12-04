@@ -1,9 +1,9 @@
 import json
 import pytest
 from types import SimpleNamespace as NS
-from autolife_shelf_grasp_306 import tactile_grip as tg
-from autolife_shelf_grasp_306 import grip_width
-from autolife_shelf_grasp_306.parallel_prepare import opening_ramp
+from autolife_atlas_operations import tactile_grip as tg
+from autolife_atlas_operations import grip_width
+from autolife_atlas_operations.parallel_prepare import opening_ramp
 
 
 def packet(left,right,stamp=100):
@@ -74,7 +74,7 @@ def test_tactile_close(case,monkeypatch):
 @pytest.mark.parametrize('side',['left','right'])
 def test_open_only_chosen_finger(monkeypatch,side):
     monkeypatch.setattr(grip_width,'load_curve',lambda cfg:([0,90],[255,10],None))
-    from autolife_shelf_grasp_306 import teaching_motion
+    from autolife_atlas_operations import teaching_motion
     monkeypatch.setattr(teaching_motion,'measured_position',lambda n,v:v)
     q={'Joint_Left_Gripper':220.,'Joint_Right_Gripper':230.}
     ramp,end=opening_ramp({},q,side)
@@ -134,7 +134,7 @@ def test_repeated_sensor_cannot_claim_two_fingers():
 
 
 def test_early_open_only_empty_selected_hand(tmp_path):
-    from autolife_shelf_grasp_306.held_receipt import may_preopen
+    from autolife_atlas_operations.held_receipt import may_preopen
     assert may_preopen(tmp_path, 'left')
     receipt = tmp_path/'held_object.json'
     receipt.write_text(json.dumps({'arm':'left','status':'completed'}))

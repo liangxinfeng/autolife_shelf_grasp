@@ -3,7 +3,7 @@ import json
 import pytest
 from test.placement.test_place_release import scenario
 from test.placement.test_vendor_place import fixture
-from autolife_shelf_grasp_306.vendor_place_planning import record_release_opening
+from autolife_atlas_operations.vendor_place_planning import record_release_opening
 
 
 def prepared(tmp_path,side):

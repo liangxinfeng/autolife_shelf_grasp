@@ -2,10 +2,10 @@
 import json
 import os
 import pytest
-from autolife_shelf_grasp_306.core import atomic_json
-from autolife_shelf_grasp_306.task_session import open_session
-from autolife_shelf_grasp_306.task_runtime import TaskRuntime,TaskStore
-from autolife_shelf_grasp_306.placement_request import held_grasp,new_standalone_request,standalone_source
+from autolife_atlas_operations.core import atomic_json
+from autolife_atlas_operations.task_session import open_session
+from autolife_atlas_operations.task_runtime import TaskRuntime,TaskStore
+from autolife_atlas_operations.placement_request import held_grasp,new_standalone_request,standalone_source
 
 
 def save(root,name,state='running',kind='place',**options):

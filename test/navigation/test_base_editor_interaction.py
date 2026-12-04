@@ -2,7 +2,7 @@ import os
 os.environ['QT_QPA_PLATFORM']='offscreen'
 from PyQt5 import QtCore as C, QtWidgets as Q
 from PyQt5.QtTest import QTest
-from autolife_shelf_grasp_306.base_sequence_ui import BaseEditor
+from autolife_atlas_operations.base_sequence_ui import BaseEditor
 
 
 def click_button(dialog, text):

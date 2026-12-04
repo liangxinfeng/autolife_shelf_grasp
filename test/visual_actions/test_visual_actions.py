@@ -5,11 +5,11 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
-from autolife_shelf_grasp_306.visual_reference import *
-from autolife_shelf_grasp_306.visual_registration import fit,consensus,register
-from autolife_shelf_grasp_306.teaching_motion import normalize_draft,compile_action
-from autolife_shelf_grasp_306.teaching_library import TeachingLibrary
-from autolife_shelf_grasp_306.pose_workspace_data import PoseStore,frame,compose
+from autolife_atlas_operations.visual_reference import *
+from autolife_atlas_operations.visual_registration import fit,consensus,register
+from autolife_atlas_operations.teaching_motion import normalize_draft,compile_action
+from autolife_atlas_operations.teaching_library import TeachingLibrary
+from autolife_atlas_operations.pose_workspace_data import PoseStore,frame,compose
 from control_center_joint_control.joint_definitions import JOINT_LIMITS
 
 def pose():return {n:max(lo,min(hi,0.)) for n,(lo,hi) in JOINT_LIMITS.items()}
@@ -70,8 +70,8 @@ def test_library_roundtrip_binding_and_old_action(tmp_path):
     assert lib.records()['纠偏动作']==record
 
 def test_recorded_track_corrections_keep_samples_timestamps_and_unchecked_anchors(tmp_path):
-    from autolife_shelf_grasp_306.teaching_track import make_draft,NAMES
-    from autolife_shelf_grasp_306.teaching_replay import edited_samples
+    from autolife_atlas_operations.teaching_track import make_draft,NAMES
+    from autolife_atlas_operations.teaching_replay import edited_samples
     t=np.linspace(0,4,101);q=np.tile([pose()[n] for n in NAMES],(len(t),1))
     joint='Joint_Right_Shoulder_Inner';col=NAMES.index(joint)
     q[:,col]=10+2*np.sin(t)
@@ -92,7 +92,7 @@ def test_recorded_track_corrections_keep_samples_timestamps_and_unchecked_anchor
 
 
 def test_auto_hands_per_segment_and_dense_swing(tmp_path):
-    from autolife_shelf_grasp_306.teaching_track import make_draft,NAMES
+    from autolife_atlas_operations.teaching_track import make_draft,NAMES
     q=pose()
     def row(**values):return frame('p',{**q,**values})
     right={'Joint_Right_Shoulder_Inner':2.}
@@ -119,7 +119,7 @@ def test_invalid_frame_binding_is_not_silently_ignored(key):
     with pytest.raises((ValueError,TypeError)):record_bindings(r)
 
 def test_select_single_frame_keeps_only_its_reference():
-    from autolife_shelf_grasp_306.action_studio import selected_frame_action
+    from autolife_atlas_operations.action_studio import selected_frame_action
     f=frame('a',pose());f['visual_binding']=bound();r=compile_action(compose('a',[frame('b',pose()),f],100))
     assert selected_frame_action(r,1)['visual_bindings']=={'0':bound()}
     assert not selected_frame_action(r,0).get('visual_bindings')
@@ -132,7 +132,7 @@ def test_edited_metadata_never_silently_drops_binding(tmp_path):
 
 def test_ui_client_cancel_ignores_success_and_stale_reply(tmp_path):
     from PyQt5 import QtWidgets as Q
-    from autolife_shelf_grasp_306.visual_action_client import VisualClient
+    from autolife_atlas_operations.visual_action_client import VisualClient
     app=Q.QApplication.instance() or Q.QApplication([])
     studio=Q.QWidget();calls=[]
     studio.owner=SimpleNamespace(run=tmp_path,busy=False,motion=None,navigation=SimpleNamespace(inflight=False),ready=True,
@@ -147,7 +147,7 @@ def test_ui_client_cancel_ignores_success_and_stale_reply(tmp_path):
 
 
 def test_shared_task_entry_corrects_before_execution_and_keeps_gripper_flag():
-    from autolife_shelf_grasp_306.teaching_studio import TeachingStudio
+    from autolife_atlas_operations.teaching_studio import TeachingStudio
     calls=[];pending=[]
     fake=SimpleNamespace(_acquire=lambda:calls.append('lease'),ensure=lambda:None,_unlock=lambda:None,
         _completed=lambda *v:calls.append(v),engine=SimpleNamespace(bridge=None,stop=lambda:None,moving=lambda:False,execute=lambda *a,**kw:calls.append((a,kw))),
@@ -165,7 +165,7 @@ def test_shared_task_entry_corrects_before_execution_and_keeps_gripper_flag():
 
 
 def test_shared_task_failure_does_not_execute_uncorrected_record():
-    from autolife_shelf_grasp_306.teaching_studio import TeachingStudio
+    from autolife_atlas_operations.teaching_studio import TeachingStudio
     calls=[]
     fake=SimpleNamespace(_acquire=lambda:None,ensure=lambda:None,_unlock=lambda:None,
         _completed=lambda *v:calls.append(v),engine=SimpleNamespace(bridge=None,stop=lambda:None,moving=lambda:False,execute=lambda *a,**kw:pytest.fail('unexpected motion')),
@@ -176,7 +176,7 @@ def test_shared_task_failure_does_not_execute_uncorrected_record():
 
 def test_pose_ui_binding_added_to_sequence_and_task_library(tmp_path):
     from PyQt5 import QtWidgets as Q
-    from autolife_shelf_grasp_306.app import Window
+    from autolife_atlas_operations.app import Window
     app=Q.QApplication.instance() or Q.QApplication([])
     root=tmp_path/'root';root.mkdir();(root/'data').mkdir();run=tmp_path/'run';run.mkdir()
     w=Window(root,run,start_worker=False);w.timer.stop();w.busy=False;page=w.pose_workspace
@@ -205,7 +205,7 @@ def test_pose_ui_binding_added_to_sequence_and_task_library(tmp_path):
 
 
 def test_model_camera_mount_change_rejected_without_movement():
-    from autolife_shelf_grasp_306.visual_action_worker import VisualActions
+    from autolife_atlas_operations.visual_action_worker import VisualActions
     v=VisualActions.__new__(VisualActions);v.geometry=SimpleNamespace(frames=lambda q:{'Link_Camera_Head_Forehead':np.eye(4)})
     meta=dict(camera_mount=np.eye(4).tolist());v.check_mount(meta,{},np.eye(4))
     shifted=np.eye(4);shifted[0,3]=.01

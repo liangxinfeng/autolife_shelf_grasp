@@ -1,7 +1,7 @@
 import pytest
-from autolife_shelf_grasp_306.auto_grasp import StationaryPathsExhausted
-from autolife_shelf_grasp_306.mobile_reach import RepositionRequired
-from autolife_shelf_grasp_306.worker import plan_before_docking
+from autolife_atlas_operations.auto_grasp import StationaryPathsExhausted
+from autolife_atlas_operations.mobile_reach import RepositionRequired
+from autolife_atlas_operations.worker import plan_before_docking
 
 
 @pytest.mark.parametrize('outcome',['planned','exhausted','sensor_failure'])

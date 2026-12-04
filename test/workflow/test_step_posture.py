@@ -1,6 +1,6 @@
 import pytest
-from autolife_shelf_grasp_306.task_flow import validate
-from autolife_shelf_grasp_306.step_posture import normalize,targets,permitted_navigation_joints,head_pitch_limits
+from autolife_atlas_operations.task_flow import validate
+from autolife_atlas_operations.step_posture import normalize,targets,permitted_navigation_joints,head_pitch_limits
 
 def test_old_flow_unchanged():
     row=dict(kind='grasp',target='水瓶')

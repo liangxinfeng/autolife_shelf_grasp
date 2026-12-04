@@ -2,8 +2,8 @@ import time
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
-from autolife_shelf_grasp_306.demo_surface import obstacle_boxes
-from autolife_shelf_grasp_306.demo_planning import upright_heading,rank_place_ik
+from autolife_atlas_operations.demo_surface import obstacle_boxes
+from autolife_atlas_operations.demo_planning import upright_heading,rank_place_ik
 
 def scene():
     return dict(coef=[0.,0.,.72],minimum=[.40,-.28,.71],maximum=[1.02,.39,.73],support_method='observed_semantic_plane')

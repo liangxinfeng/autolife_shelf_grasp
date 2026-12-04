@@ -1,8 +1,8 @@
 import numpy as np
 from scipy.spatial.transform import Rotation
-from autolife_shelf_grasp_306.placement_support import pack_support
-from autolife_shelf_grasp_306.placement_interior import InteriorPreference,interior_rank
-from autolife_shelf_grasp_306.demo_planning import placement_candidates
+from autolife_atlas_operations.placement_support import pack_support
+from autolife_atlas_operations.placement_interior import InteriorPreference,interior_rank
+from autolife_atlas_operations.demo_planning import placement_candidates
 
 
 def table(grid=None):

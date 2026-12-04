@@ -3,8 +3,8 @@ from unittest.mock import patch
 import pytest
 from PyQt5 import QtWidgets as Q
 from test.grasp.test_auto_grasp import window,qt,scene,plan
-from autolife_shelf_grasp_306.task_flow import Cursor
-from autolife_shelf_grasp_306.grasp_start import requires_reset
+from autolife_atlas_operations.task_flow import Cursor
+from autolife_atlas_operations.grasp_start import requires_reset
 
 
 def test_current_pose_manual_execute_no_receipt(window):

@@ -8,9 +8,9 @@ import pytest
 os.environ['QT_QPA_PLATFORM']='offscreen'
 os.environ['ROS_DOMAIN_ID']='217'
 from PyQt5 import QtWidgets as Q
-from autolife_shelf_grasp_306.auto_grasp import AutoExecutionGate,rank_candidates
-from autolife_shelf_grasp_306.task_flow import select_candidates,Cursor
-from autolife_shelf_grasp_306.app import Window,STYLE
+from autolife_atlas_operations.auto_grasp import AutoExecutionGate,rank_candidates
+from autolife_atlas_operations.task_flow import select_candidates,Cursor
+from autolife_atlas_operations.app import Window,STYLE
 
 
 def test_filter_and_rank():

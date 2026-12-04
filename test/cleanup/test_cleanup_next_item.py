@@ -1,10 +1,10 @@
 from types import SimpleNamespace
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.table_cleanup import review_region,candidates
+from autolife_atlas_operations.table_cleanup import review_region,candidates
 
 def test_rescan_skips_only_previously_attempted_object():
-    from autolife_shelf_grasp_306.table_cleanup import previous_failures
+    from autolife_atlas_operations.table_cleanup import previous_failures
     def item(i,x,kind):return dict(id=i,box=[x,0,x+20,20],cleanup=dict(kind=kind,on_table=True,reason=''))
     old=[item(1,0,'纸团'),item(2,60,'疑似垃圾')]
     new=[item(9,1,'纸团'),item(10,60,'纸团'),item(11,120,'纸团')]
@@ -14,8 +14,8 @@ def test_rescan_skips_only_previously_attempted_object():
 
 
 def test_suspect_only_requests_one_more_scan_then_advances(tmp_path,monkeypatch):
-    from autolife_shelf_grasp_306.task_flow_ui import Workflow
-    from autolife_shelf_grasp_306 import cleanup_catalog
+    from autolife_atlas_operations.task_flow_ui import Workflow
+    from autolife_atlas_operations import cleanup_catalog
     events=[]
     monkeypatch.setattr(cleanup_catalog,'library',lambda root:{'types':['纸团']})
     owner=SimpleNamespace(root=tmp_path,items=[],flow_label=SimpleNamespace(setText=lambda msg:None),
@@ -45,7 +45,7 @@ def test_uncertain_table_item_requires_local_evidence(response,opposition,accept
     assert not review_region(p,{'image':np.zeros((80,80,3),np.uint8)},dict(mask=mask,box=[30,30,45,45]),{' phone '},{},True)
 
 def test_cleanup_dock_rescans_once_after_previous_command_finishes(tmp_path):
-    from autolife_shelf_grasp_306.mobile_reach_ui import MobileReach
+    from autolife_atlas_operations.mobile_reach_ui import MobileReach
     from unittest.mock import Mock
     flow=SimpleNamespace(active=True,cursor=SimpleNamespace(step_id='step'),start_scan=Mock())
     owner=SimpleNamespace(run=tmp_path,workflow=flow,automatic=None,motion=None,cancel_pending=False,
@@ -61,7 +61,7 @@ def test_cleanup_dock_rescans_once_after_previous_command_finishes(tmp_path):
     m.fail.assert_not_called()
 
 def test_automatic_empty_cleanup_exits_when_visual_recovery_is_exhausted():
-    from autolife_shelf_grasp_306.task_flow_ui import Workflow
+    from autolife_atlas_operations.task_flow_ui import Workflow
     from unittest.mock import Mock
     c=SimpleNamespace(resume='automatic',retry_at=0,retry=Mock(),step={'kind':'cleanup'},effect='none')
     owner=SimpleNamespace(automatic=SimpleNamespace(active=True,paused=False),ready=False,retry_vision_backend=Mock())
@@ -75,8 +75,8 @@ def test_automatic_empty_cleanup_exits_when_visual_recovery_is_exhausted():
     Workflow.recover_tick(f);f.finish_cleanup.assert_not_called()
 
 def test_cleanup_navigation_lost_before_dispatch_skips_candidate(tmp_path,monkeypatch):
-    from autolife_shelf_grasp_306.mobile_reach_ui import MobileReach
-    from autolife_shelf_grasp_306 import operation_docking
+    from autolife_atlas_operations.mobile_reach_ui import MobileReach
+    from autolife_atlas_operations import operation_docking
     from unittest.mock import Mock
     monkeypatch.setattr(operation_docking,'validate',lambda *a:None)
     flow=SimpleNamespace(active=True,cursor=SimpleNamespace(step_id='step',effect='none'),cleanup_failures={},plan_next_candidate=Mock(),mark_dispatch=Mock())

@@ -2,7 +2,7 @@ import json
 from unittest.mock import patch
 import pytest
 from PyQt5 import QtWidgets as Q
-from autolife_shelf_grasp_306.task_capabilities import starts_with_grasp
+from autolife_atlas_operations.task_capabilities import starts_with_grasp
 from test.workflow.test_task_pause import qt,window
 
 @pytest.mark.parametrize('kinds,expected', [(['navigate','grasp','action'],True),(['place','grasp'],False),(['action','grasp'],False),(['navigate'],False),([],False)])

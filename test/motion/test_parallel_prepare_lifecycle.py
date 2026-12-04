@@ -2,7 +2,7 @@
 import json
 from types import SimpleNamespace as NS
 import pytest
-from autolife_shelf_grasp_306 import parallel_prepare_ui as module
+from autolife_atlas_operations import parallel_prepare_ui as module
 
 
 @pytest.mark.parametrize('cancelled',[False,True])

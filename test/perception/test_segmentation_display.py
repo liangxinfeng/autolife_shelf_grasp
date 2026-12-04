@@ -1,6 +1,6 @@
 import cv2
 import numpy as np
-from autolife_shelf_grasp_306.segmentation_display import mask_contours,display_contours
+from autolife_atlas_operations.segmentation_display import mask_contours,display_contours
 
 
 def test_empty_and_missing_mask():

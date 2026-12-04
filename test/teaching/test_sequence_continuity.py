@@ -6,12 +6,12 @@ import pytest
 from PyQt5 import QtWidgets as Q,QtCore as C
 from test.teaching.test_teaching import pose,draft
 from test.visual_actions.test_visual_actions import bound
-from autolife_shelf_grasp_306.teaching_motion import compile_action
-from autolife_shelf_grasp_306.teaching_trajectory import plan,evaluate
+from autolife_atlas_operations.teaching_motion import compile_action
+from autolife_atlas_operations.teaching_trajectory import plan,evaluate
 
 
 def test_list_checkbox_save_reload_reenable_and_reorder(tmp_path):
-    from autolife_shelf_grasp_306.app import Window
+    from autolife_atlas_operations.app import Window
     app=Q.QApplication.instance() or Q.QApplication([])
     root=tmp_path/'root';root.mkdir();(root/'data').mkdir();run=tmp_path/'run';run.mkdir()
     w=Window(root,run,start_worker=False);w.timer.stop();w.busy=False;p=w.pose_workspace
@@ -64,8 +64,8 @@ def test_explicit_dwell_and_gripper_events_still_stop(tmp_path):
 @pytest.mark.parametrize('turn',[False,True])
 def test_real_bridge_boundary_has_no_settle_and_next_tick_moves(tmp_path,monkeypatch,turn):
     from control_center_joint_control.joint_bridge import JointBridge
-    from autolife_shelf_grasp_306.pose_execution_bridge import make_bridge
-    from autolife_shelf_grasp_306.pose_synchronized_output import before_tick
+    from autolife_atlas_operations.pose_execution_bridge import make_bridge
+    from autolife_atlas_operations.pose_synchronized_output import before_tick
     from test.poses.test_pose_arrival import fixture
     start=pose();qs=[pose(Joint_Right_Shoulder_Inner=v) for v in ([10,20,10] if turn else [10,20,30])]
     record,segs,_=plan(compile_action(draft(qs)),start,tmp_path)
@@ -89,7 +89,7 @@ def test_real_bridge_boundary_has_no_settle_and_next_tick_moves(tmp_path,monkeyp
 
 def test_published_endpoint_advances_with_encoder_residual(tmp_path):
     from control_center_joint_control.joint_bridge import JointBridge
-    from autolife_shelf_grasp_306.pose_execution_bridge import make_bridge
+    from autolife_atlas_operations.pose_execution_bridge import make_bridge
     from test.poses.test_pose_arrival import fixture
     q=pose();record,segs,_=plan(compile_action(draft([pose(Joint_Right_Shoulder_Inner=10),pose(Joint_Right_Shoulder_Inner=20)])),q,tmp_path)
     original,_=fixture();b=object.__new__(make_bridge(JointBridge,NS(gripper_targets={})));b.__dict__.update(original.__dict__)
@@ -102,7 +102,7 @@ def test_published_endpoint_advances_with_encoder_residual(tmp_path):
 
 def test_complete_real_bridge_playback_with_zero_dwell(tmp_path,monkeypatch):
     from control_center_joint_control.joint_bridge import JointBridge
-    from autolife_shelf_grasp_306.pose_execution_bridge import make_bridge
+    from autolife_atlas_operations.pose_execution_bridge import make_bridge
     from test.poses.test_pose_arrival import fixture
     start=pose();targets=[pose(Joint_Right_Shoulder_Inner=v) for v in (5,10,5)]
     record,segs,_=plan(compile_action(draft(targets)),start,tmp_path)

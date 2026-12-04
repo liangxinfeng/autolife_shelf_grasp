@@ -3,7 +3,7 @@ import json,subprocess,time,redis
 client=redis.Redis(host='127.0.0.1')
 keys=['shared_params:0:306:is_navigating','shared_params:0:306:chassis_owner']
 before=client.mget(keys)
-p=subprocess.Popen(['/usr/bin/python3','-m','autolife_shelf_grasp_306.chassis'],
+p=subprocess.Popen(['/usr/bin/python3','-m','autolife_atlas_operations.chassis'],
                    stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
 try:
     time.sleep(2)

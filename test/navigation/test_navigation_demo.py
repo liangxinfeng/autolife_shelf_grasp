@@ -1,6 +1,6 @@
 import pytest
-from autolife_shelf_grasp_306.navigation_logic import GoalProgress,LocalizationGate,select_product
-from autolife_shelf_grasp_306.demo_config import validate
+from autolife_atlas_operations.navigation_logic import GoalProgress,LocalizationGate,select_product
+from autolife_atlas_operations.demo_config import validate
 
 
 def test_ignore_old_success_and_require_this_goal_start():

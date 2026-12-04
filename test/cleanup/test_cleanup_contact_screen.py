@@ -3,9 +3,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from autolife_shelf_grasp_306 import planning
-from autolife_shelf_grasp_306.cleanup_surface import is_table_surface
-from autolife_shelf_grasp_306 import reach_precheck, reach_envelope
+from autolife_atlas_operations import planning
+from autolife_atlas_operations.cleanup_surface import is_table_surface
+from autolife_atlas_operations import reach_precheck, reach_envelope
 
 
 def test_small_measured_hull_does_not_inherit_full_finger_insertion(monkeypatch):

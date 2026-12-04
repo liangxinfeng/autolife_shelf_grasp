@@ -13,12 +13,12 @@ from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from std_msgs.msg import String
 from test.teaching.test_teaching import pose,payload
-from autolife_shelf_grasp_306.teaching_library import TeachingLibrary
+from autolife_atlas_operations.teaching_library import TeachingLibrary
 from openarmx_teleop_vr_navigation_306.teaching_ipc import request,discovery_path
 
 root=Path(tempfile.mkdtemp(prefix='capture-service-'));library=TeachingLibrary(root)
 log=(root/'service.log').open('w')
-p=subprocess.Popen([sys.executable,'-m','autolife_shelf_grasp_306.teaching_service','--robot-id','345','--library',str(root)],stdin=subprocess.PIPE,stdout=log,stderr=subprocess.STDOUT)
+p=subprocess.Popen([sys.executable,'-m','autolife_atlas_operations.teaching_service','--robot-id','345','--library',str(root)],stdin=subprocess.PIPE,stdout=log,stderr=subprocess.STDOUT)
 rclpy.init();node=Node('teaching_synthetic_feedback_test')
 pub=node.create_publisher(String,'/topic_arm_whole_body_and_gripper_current_joints_status_0_345',qos_profile_sensor_data)
 q=pose(Joint_Right_Elbow=-70,Joint_Left_Elbow=-70)

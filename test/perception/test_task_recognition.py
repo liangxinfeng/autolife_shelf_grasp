@@ -4,8 +4,8 @@ from pathlib import Path
 from types import SimpleNamespace
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.task_recognition import task_detection_request,infer_scene
-from autolife_shelf_grasp_306.task_flow import select_candidates,Cursor
+from autolife_atlas_operations.task_recognition import task_detection_request,infer_scene
+from autolife_atlas_operations.task_flow import select_candidates,Cursor
 
 
 @pytest.mark.parametrize('target,prompt',[('盒子','box.'),('绿色盒子','green box.'),('白色纸巾','white tissue.'),('mouse','mouse.')])
@@ -42,7 +42,7 @@ def test_task_context_does_not_modify_manual_state_or_disappear_on_plan():
 
 
 def test_real_workflow_start_uses_task_command(tmp_path):
-    from autolife_shelf_grasp_306.task_flow_ui import Workflow
+    from autolife_atlas_operations.task_flow_ui import Workflow
     (tmp_path/'data').mkdir()
     (tmp_path/'data/products.json').write_text(json.dumps({'products':[dict(id='b',name='盒子',category='beverage')]}))
     calls=[]
@@ -54,7 +54,7 @@ def test_real_workflow_start_uses_task_command(tmp_path):
 
 
 def test_model_receives_explicit_task_prompt():
-    from autolife_shelf_grasp_306.perception import Perception
+    from autolife_atlas_operations.perception import Perception
     calls=[]
     detector=SimpleNamespace(proposals=lambda *a,**kw:(calls.append((a[1],kw)) or []))
     state=SimpleNamespace(segmenter=detector,cfg={},previous=[])
@@ -63,7 +63,7 @@ def test_model_receives_explicit_task_prompt():
 
 
 def test_worker_keeps_scope_through_fresh_plan_and_logs_recognition():
-    import autolife_shelf_grasp_306.worker as worker
+    import autolife_atlas_operations.worker as worker
     source=Path(worker.__file__).read_text()
     import ast
     calls=[n for n in ast.walk(ast.parse(source)) if isinstance(n,ast.Call) and

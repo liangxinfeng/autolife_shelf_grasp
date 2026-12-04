@@ -5,14 +5,14 @@ import subprocess
 import sys
 import time
 import pytest
-from autolife_shelf_grasp_306.navigation_heartbeat import SourceLease
+from autolife_atlas_operations.navigation_heartbeat import SourceLease
 from test.navigation.test_navigation_runtime import make_runtime
 from ament_index_python.packages import get_package_share_directory
 
 
 def test_concurrent_touch_is_not_a_future_timestamp(monkeypatch,tmp_path):
     from types import SimpleNamespace
-    import autolife_shelf_grasp_306.navigation_heartbeat as m
+    import autolife_atlas_operations.navigation_heartbeat as m
     clock=[100.]
     class File:
         name='heartbeat'
@@ -78,7 +78,7 @@ def test_real_heartbeat_and_owner_loss(tmp_path):
     assert int(os.environ['ROS_DOMAIN_ID'])>0
     import rclpy
     from std_msgs.msg import String
-    from autolife_shelf_grasp_306.task_session import open_session
+    from autolife_atlas_operations.task_session import open_session
     run,warning=open_session(tmp_path)
     assert not warning
     topic='/grasp306/operator_heartbeat/'+run.name
@@ -87,7 +87,7 @@ def test_real_heartbeat_and_owner_loss(tmp_path):
     messages=[];other=[]
     node.create_subscription(String,topic,lambda m:messages.append((time.monotonic(),m.data)),10)
     node.create_subscription(String,'/control_center/operator_heartbeat',other.append,10)
-    p=subprocess.Popen([sys.executable,'-m','autolife_shelf_grasp_306.navigation_heartbeat','--run',str(run),'--topic',topic],stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+    p=subprocess.Popen([sys.executable,'-m','autolife_atlas_operations.navigation_heartbeat','--run',str(run),'--topic',topic],stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
     try:
         end=time.monotonic()+3
         while time.monotonic()<end:

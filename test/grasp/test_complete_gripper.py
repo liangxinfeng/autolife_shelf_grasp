@@ -3,8 +3,8 @@ import itertools
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
-from autolife_shelf_grasp_306 import gripper_contact_geometry as g
-from autolife_shelf_grasp_306.low_object_grasp import check_clearance,basis
+from autolife_atlas_operations import gripper_contact_geometry as g
+from autolife_atlas_operations.low_object_grasp import check_clearance,basis
 
 
 def box(lo,hi):return np.array(list(itertools.product(*zip(lo,hi))))

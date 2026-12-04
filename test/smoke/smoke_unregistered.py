@@ -1,10 +1,11 @@
 """UI protocol only: no worker, ROS, or movement."""
+from autolife_atlas_operations.bundle_layout import bundle_root, location
 import tempfile,sys
 from pathlib import Path
 from PyQt5 import QtWidgets as Q
-from autolife_shelf_grasp_306.app import Window
+from autolife_atlas_operations.app import Window
 app=Q.QApplication([]);errors=[];sys.excepthook=lambda *a:errors.append(str(a[1]))
-w=Window('/home/ubuntu/ros2_ws/src/autolife_shelf_grasp_306',Path(tempfile.mkdtemp()),start_worker=False)
+w=Window(bundle_root(),Path(tempfile.mkdtemp()),start_worker=False)
 w.receive_event(dict(event='ready',blockers=[]));w.show();app.processEvents()
 w.receive_event(dict(event='scene',items=[dict(id=3,name='未录入 · bottle',matched=False,product_id='temporary_x',box=[0,0,10,10])],shape=[720,1280,3],elapsed_ms=1))
 assert w.plan.isEnabled() and '可直接规划' in w.list.item(0).text()

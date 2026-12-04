@@ -2,7 +2,7 @@
 import time
 import pytest
 from test.motion.test_right_execution import test_execution_finishes_without_stop as execute_case
-from autolife_shelf_grasp_306 import task_pause
+from autolife_atlas_operations import task_pause
 
 
 @pytest.mark.parametrize('mode',['hold_reset','grasp','grasp_place'])

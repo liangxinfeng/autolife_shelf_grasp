@@ -1,6 +1,6 @@
 import pytest
-from autolife_shelf_grasp_306.pose_handoff import await_start_pose
-from autolife_shelf_grasp_306.feedback_state import FeedbackNotReady
+from autolife_atlas_operations.pose_handoff import await_start_pose
+from autolife_atlas_operations.feedback_state import FeedbackNotReady
 
 SOURCE={'Joint_Right_Shoulder_Inner':43.68780517578125,'Joint_Right_Gripper':12.5}
 

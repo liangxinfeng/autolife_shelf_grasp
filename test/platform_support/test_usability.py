@@ -3,10 +3,10 @@ from pathlib import Path
 from types import SimpleNamespace
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.point_selection import choose_mask,point_pixel,visual_description,reobserve
-from autolife_shelf_grasp_306.step_posture import targets,normalize
-from autolife_shelf_grasp_306.task_flow import validate
-from autolife_shelf_grasp_306.grip_width import closing_command,command_from_plan
+from autolife_atlas_operations.point_selection import choose_mask,point_pixel,visual_description,reobserve
+from autolife_atlas_operations.step_posture import targets,normalize
+from autolife_atlas_operations.task_flow import validate
+from autolife_atlas_operations.grip_width import closing_command,command_from_plan
 
 def test_recorded_height_has_no_separate_move():
     p=dict(body_mode='recorded',lowering_cm=35)
@@ -50,8 +50,8 @@ def test_point_component_quality_and_bounds():
     assert visual_description(image,mask)=='蓝色物体'
 
 def test_reobserve_uses_fresh_frame_then_identity_gate(monkeypatch):
-    from autolife_shelf_grasp_306 import point_selection
-    from autolife_shelf_grasp_306.selection import resolve_selected
+    from autolife_atlas_operations import point_selection
+    from autolife_atlas_operations.selection import resolve_selected
     mask=np.zeros((100,100),bool);mask[30:60,30:60]=True
     chosen=dict(mask=mask,feature=np.array([1.,0.]),id=1,product=None,name='待确认')
     frame={'image':np.ones((100,100,3),np.uint8)}

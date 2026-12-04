@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import numpy as np
 import yaml
-from autolife_shelf_grasp_306.planning import Planner
+from autolife_atlas_operations.planning import Planner
 from autolife_handeye_calibration_306.verification_core import load_geometry
 
 cfg=yaml.safe_load((Path(__file__).parents[2]/'config/grasp.yaml').read_text())

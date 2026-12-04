@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from autolife_shelf_grasp_306 import planning
+from autolife_atlas_operations import planning
 
 
 @pytest.mark.parametrize("width",[.015,.095,.14,.6])

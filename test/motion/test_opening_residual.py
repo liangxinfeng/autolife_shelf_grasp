@@ -2,7 +2,7 @@
 from types import SimpleNamespace as NS
 from unittest.mock import patch
 import pytest
-from autolife_shelf_grasp_306.action_arrival import settled_opening_arrival
+from autolife_atlas_operations.action_arrival import settled_opening_arrival
 from control_center_joint_control.joint_bridge import JointBridge
 
 

@@ -2,7 +2,7 @@
 from types import SimpleNamespace as NS
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.visual_object_memory import ObjectAppearanceMemory,AmbiguousObject,lighting_crop
+from autolife_atlas_operations.visual_object_memory import ObjectAppearanceMemory,AmbiguousObject,lighting_crop
 
 
 def setup(name='垃圾盖'):
@@ -70,7 +70,7 @@ def test_part_recovery_cannot_win_by_comparing_different_scoring_methods():
 
 
 def test_small_hole_appearance_does_not_fill_occlusion_or_change_input():
-    from autolife_shelf_grasp_306.visual_object_memory import appearance_mask,appearance_crop
+    from autolife_atlas_operations.visual_object_memory import appearance_mask,appearance_crop
     m=np.zeros((100,140),bool);m[10:90,10:130]=True
     m[30:33,30:33]=False  # SAM内部碎孔
     m[40:60,55:75]=False  # 真实大孔应保持
@@ -84,7 +84,7 @@ def test_small_hole_appearance_does_not_fill_occlusion_or_change_input():
 
 
 def test_appearance_mask_keeps_empty_and_separate_components():
-    from autolife_shelf_grasp_306.visual_object_memory import appearance_mask
+    from autolife_atlas_operations.visual_object_memory import appearance_mask
     m=np.zeros((40,80),bool)
     assert not appearance_mask(m).any()
     m[5:35,5:20]=True;m[5:35,55:70]=True

@@ -1,6 +1,6 @@
 import json
 from PyQt5 import QtWidgets as Q
-from autolife_shelf_grasp_306.app import Window
+from autolife_atlas_operations.app import Window
 
 def test_margin30_persist_and_reopen(tmp_path):
     app=Q.QApplication.instance() or Q.QApplication([])

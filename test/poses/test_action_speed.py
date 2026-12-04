@@ -4,12 +4,12 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 from test.teaching.test_teaching import pose
-from autolife_shelf_grasp_306.action_speed import compose,apply,editor_speed,percent
-from autolife_shelf_grasp_306.pose_workspace_data import frame
-from autolife_shelf_grasp_306.teaching_motion import compile_action
-from autolife_shelf_grasp_306.teaching_trajectory import plan,evaluate
-from autolife_shelf_grasp_306.teaching_library import TeachingLibrary
-from autolife_shelf_grasp_306.task_flow import validate,Cursor
+from autolife_atlas_operations.action_speed import compose,apply,editor_speed,percent
+from autolife_atlas_operations.pose_workspace_data import frame
+from autolife_atlas_operations.teaching_motion import compile_action
+from autolife_atlas_operations.teaching_trajectory import plan,evaluate
+from autolife_atlas_operations.teaching_library import TeachingLibrary
+from autolife_atlas_operations.task_flow import validate,Cursor
 
 
 def rows():
@@ -43,7 +43,7 @@ def test_first_move_and_all_body_segments_scale_once(tmp_path):
 
 
 def test_above_100_really_shortens_path_without_unbounded_derivatives(tmp_path):
-    from autolife_shelf_grasp_306.teaching_motion import limits
+    from autolife_atlas_operations.teaching_motion import limits
     from control_center_joint_control.joint_definitions import ALL_JOINTS
     r=compile_action(compose('提速',rows(),100));entry=pose();durations=[]
     for speed in (100,120,150):
@@ -70,7 +70,7 @@ def test_gripper_order_and_explicit_dwells_unchanged(tmp_path):
 
 
 def test_legacy_follow_unchanged_but_explicit_speed_removes_hidden_slowdown():
-    from autolife_shelf_grasp_306.pose_workspace_data import compose as old_compose
+    from autolife_atlas_operations.pose_workspace_data import compose as old_compose
     old=compile_action(old_compose('慢动作',rows(),50));original=deepcopy(old)
     assert apply(old,None)==old
     quick=apply(old,100)
@@ -84,7 +84,7 @@ def test_invalid_speed_cannot_enter_task(value):
 
 
 def test_task_save_retry_and_actual_dispatch(monkeypatch):
-    from autolife_shelf_grasp_306.task_flow_ui import Workflow
+    from autolife_atlas_operations.task_flow_ui import Workflow
     r=compile_action(compose('x',rows(),50));saved=deepcopy(r);sent=[]
     c=Cursor(dict(steps=[dict(kind='action',target='x',action_speed_percent=90,execution_arm='left')]))
     c.stop('test');c.retry()
@@ -97,8 +97,8 @@ def test_task_save_retry_and_actual_dispatch(monkeypatch):
 
 
 def test_continuous_recording_speed_preserves_samples_and_original_time(tmp_path):
-    from autolife_shelf_grasp_306.teaching_track import save_raw,NAMES
-    from autolife_shelf_grasp_306.teaching_replay import edited_samples
+    from autolife_atlas_operations.teaching_track import save_raw,NAMES
+    from autolife_atlas_operations.teaching_replay import edited_samples
     t=np.linspace(0,2,101);q=pose();values=np.array([[q[n] for n in NAMES]]*len(t))
     values[:,NAMES.index('Joint_Right_Shoulder_Inner')]=np.sin(np.pi*t/2)*3
     sha=save_raw(tmp_path,t,values)
@@ -112,7 +112,7 @@ def test_continuous_recording_speed_preserves_samples_and_original_time(tmp_path
 
 def test_qt_speed_persists_when_reordering_and_saving(tmp_path):
     from PyQt5 import QtWidgets as Q
-    from autolife_shelf_grasp_306.task_flow_ui import FlowDialog
+    from autolife_atlas_operations.task_flow_ui import FlowDialog
     app=Q.QApplication.instance() or Q.QApplication([])
     (tmp_path/'data').mkdir();o=Q.QWidget();o.root=tmp_path;o.ready=True;o.controls=lambda:None
     o.flow_retry=Q.QPushButton();o.flow_label=Q.QLabel();o.navigation=NS(data=dict(names=['桌子'],ready=True))

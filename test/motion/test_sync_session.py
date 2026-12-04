@@ -1,8 +1,8 @@
 from types import SimpleNamespace
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.sync_session import PositionSyncSession
-from autolife_shelf_grasp_306.motion import transit_pose_ok,Arrival
+from autolife_atlas_operations.sync_session import PositionSyncSession
+from autolife_atlas_operations.motion import transit_pose_ok,Arrival
 
 
 class Publisher:

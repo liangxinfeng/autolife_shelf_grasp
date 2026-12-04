@@ -9,7 +9,7 @@ import uuid
 from types import SimpleNamespace as NS
 import pytest
 from PyQt5 import QtWidgets as Q, QtCore as C
-from autolife_shelf_grasp_306.app import Window
+from autolife_atlas_operations.app import Window
 
 
 @pytest.fixture(scope='session')
@@ -100,8 +100,8 @@ def planned(w,arm='left',pid='a'*32):
 
 
 def test_stationary_identity_loss_tries_next_target_without_docking(window):
-    from autolife_shelf_grasp_306.selection import resolve_selected,require_selected
-    from autolife_shelf_grasp_306.auto_grasp import CandidateUnavailable,StationaryPathsExhausted
+    from autolife_atlas_operations.selection import resolve_selected,require_selected
+    from autolife_atlas_operations.auto_grasp import CandidateUnavailable,StationaryPathsExhausted
     w=window;w.mobile_reach_enabled.setChecked(True)
     w.workflow.start(dict(steps=[dict(kind='grasp',target='水瓶')]),confirmed=True)
     scene(w)
@@ -220,7 +220,7 @@ def test_navigation_candidates_grasp_base_observe_place_action_speech(window,qt,
 
 
 def test_operation_docking_reobserves_then_uses_new_plan(window,qt,monkeypatch):
-    from autolife_shelf_grasp_306 import parallel_prepare_ui
+    from autolife_atlas_operations import parallel_prepare_ui
     w=window;f=w.workflow
     f.start(dict(steps=[dict(kind='grasp',target='水瓶')]),confirmed=True);scene(w)
     request_before=w.request
@@ -278,7 +278,7 @@ def test_action_entry_grip_policy_survives_restart_with_receipt_preserved(window
 
 
 def test_new_cycle_recovery_enters_action_without_consuming_held_record(window):
-    from autolife_shelf_grasp_306.task_flow import Cursor
+    from autolife_atlas_operations.task_flow import Cursor
     w=window;f=w.workflow;record=dict(steps=[dict(kind='action',target='持物动作')])
     actions={'持物动作':action_record()}
     c=Cursor(record,metadata=dict(actions=actions,map='map',session_name=w.run.name),store=f.store)
@@ -305,7 +305,7 @@ def test_missing_or_wrong_execution_receipt_keeps_unknown_step_waiting(window,qt
 
 def test_no_executable_dock_skips_empty_pick_without_marking_grasp_success(tmp_path):
     from types import SimpleNamespace as NS
-    from autolife_shelf_grasp_306.task_flow_ui import Workflow
+    from autolife_atlas_operations.task_flow_ui import Workflow
     messages=[];done=[]
     cursor=NS(step={'kind':'pick'},token='token',metadata={},warn=messages.append)
     flow=NS(active=True,owner=NS(items=[{'id':7}],run=tmp_path),cursor=cursor,
@@ -317,7 +317,7 @@ def test_no_executable_dock_skips_empty_pick_without_marking_grasp_success(tmp_p
 
 def test_mobile_replan_without_another_dock_releases_replan_state():
     from types import SimpleNamespace as NS
-    from autolife_shelf_grasp_306.mobile_reach_ui import MobileReach
+    from autolife_atlas_operations.mobile_reach_ui import MobileReach
     cancelled=[]
     flow=NS(stage='replan',cancel=lambda:cancelled.append(True))
     MobileReach.worker_event(flow,{'event':'needs_reposition'})
@@ -327,8 +327,8 @@ def test_mobile_replan_without_another_dock_releases_replan_state():
 @pytest.mark.parametrize('outcome',['picked_after_dock','empty_after_dock','no_dock','unrelated_waypoint'])
 def test_cleanup_disposal_trip_requires_current_pick(window,qt,monkeypatch,outcome):
     from test.cleanup.test_table_cleanup import seen
-    from autolife_shelf_grasp_306 import parallel_prepare_ui
-    from autolife_shelf_grasp_306.cleanup_catalog import save_types
+    from autolife_atlas_operations import parallel_prepare_ui
+    from autolife_atlas_operations.cleanup_catalog import save_types
     w=window;f=w.workflow
     # Drive the real workflow with only memory-backed worker and actuator edges.
     monkeypatch.setattr(parallel_prepare_ui,'start',lambda *a,**kw:None)

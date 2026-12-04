@@ -2,7 +2,7 @@ import ast
 import json
 from pathlib import Path
 import pytest
-from autolife_shelf_grasp_306.pose_handoff import start_pose_diagnostic
+from autolife_atlas_operations.pose_handoff import start_pose_diagnostic
 
 
 SOURCE={'Joint_Left_Elbow':110.,'Joint_Right_Elbow':-110.,
@@ -55,7 +55,7 @@ def test_no_rebase_across_stages():
 
 
 def test_executor_preserves_order_and_all_three_checks():
-    path=Path(__file__).parents[2]/'autolife_shelf_grasp_306'/'motion'/'execution.py'
+    path=Path(__file__).parents[2]/'autolife_atlas_operations'/'motion'/'execution.py'
     text=path.read_text(encoding='utf-8');ast.parse(text)
     assert text.index("check_start_pose('执行前')")<text.index('response=node.unlock()')
     assert text.index("check_start_pose('使能期间')")<text.index('session.enter(spin)')

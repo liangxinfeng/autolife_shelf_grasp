@@ -4,12 +4,12 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from autolife_shelf_grasp_306.grasp_recovery import carrier, environment
+from autolife_atlas_operations.grasp_recovery import carrier, environment
 
 
 @pytest.mark.parametrize('side,other',[('left','right'),('right','left')])
 def test_single_arm_output_packets(side,other,monkeypatch):
-    from autolife_shelf_grasp_306 import workspace_reset_bridge as bridge
+    from autolife_atlas_operations import workspace_reset_bridge as bridge
     from control_center_joint_control.action_library import normalize_action_record
     from control_center_joint_control.joint_definitions import GROUPS,JOINT_LIMITS,group_joint_names
     group=side+'_arm'; key=GROUPS[group]['command_key']
@@ -56,7 +56,7 @@ def test_recovery_table_and_carrier_are_in_the_base_frame(tmp_path):
 
 
 def test_arm_only_frame_completes_without_inventing_jaw_commands(tmp_path):
-    from autolife_shelf_grasp_306.pose_execution_bridge import make_bridge
+    from autolife_atlas_operations.pose_execution_bridge import make_bridge
     class Base:
         def _advance_action_frame(self,now):self._action_state=None
     context=SimpleNamespace(owner=SimpleNamespace(run=tmp_path),gripper_targets={'held':208.})

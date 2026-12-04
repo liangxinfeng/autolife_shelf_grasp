@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import runpy
 import pytest
 
-from autolife_shelf_grasp_306.feedback_refresh import GroupRead, matches_measured
+from autolife_atlas_operations.feedback_refresh import GroupRead, matches_measured
 
 
 def test_missing_endpoint_and_sensor_failure_are_distinct():

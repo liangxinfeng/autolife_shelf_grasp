@@ -9,8 +9,8 @@ from scipy.spatial.transform import Rotation
 
 from autolife_handeye_calibration_306.core import ARMS, BODY, TORSO, Kinematics
 from autolife_handeye_calibration_306.verification_core import wrist_frame
-from autolife_shelf_grasp_306.reach_envelope import WristEnvelope
-from autolife_shelf_grasp_306.runtime_config import load_config
+from autolife_atlas_operations.reach_envelope import WristEnvelope
+from autolife_atlas_operations.runtime_config import load_config
 
 
 @pytest.fixture(params=['left','right'])

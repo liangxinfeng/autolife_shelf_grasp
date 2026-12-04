@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 import pytest
-from autolife_shelf_grasp_306.pose_gripper_intent import manual_tick
+from autolife_atlas_operations.pose_gripper_intent import manual_tick
 from control_center_joint_control.joint_definitions import GRIPPER_JOINTS, JOINT_LIMITS
 
 

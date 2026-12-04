@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 from test.grasp.test_selected_arm_budget import make_pool
-from autolife_shelf_grasp_306 import planning_control as pc
-from autolife_shelf_grasp_306.worker import plan_before_docking
+from autolife_atlas_operations import planning_control as pc
+from autolife_atlas_operations.worker import plan_before_docking
 
 
 @pytest.mark.parametrize('chosen,rows,limit',[
@@ -20,7 +20,7 @@ def test_interactive_uses_one_full_arm_and_a_shared_deadline(monkeypatch,chosen,
 
 @pytest.mark.parametrize('status',[None,'reposition_review','key_poses_passed','unresolved'])
 def test_timeout_hands_off_once_even_without_precheck(status):
-    from autolife_shelf_grasp_306.worker import DockReviewPending
+    from autolife_atlas_operations.worker import DockReviewPending
     def stationary(on_reach,stopped=lambda:False):
         if status:on_reach(dict(status=status))
         raise pc.PlanningTimeout('budget')
@@ -36,7 +36,7 @@ def test_timeout_hands_off_once_even_without_precheck(status):
 
 
 def test_chain_selection_respects_current_map():
-    from autolife_shelf_grasp_306.operation_docking import grasp_chain
+    from autolife_atlas_operations.operation_docking import grasp_chain
     assert grasp_chain('', '', {'桌A':{}})=='桌A'
     assert grasp_chain('', '旧桌', {'桌A':{},'桌B':{}})==''
     assert grasp_chain('桌B','桌A',{'桌A':{},'桌B':{}})=='桌B'
@@ -44,8 +44,8 @@ def test_chain_selection_respects_current_map():
 @pytest.mark.parametrize('under,plane,passes',[(.00118,0.,True),(.0035,0.,False),(.00118,.099,False),(.00118,None,False)])
 def test_pregrasp_tolerance_requires_table_clearance(monkeypatch,under,plane,passes):
     from types import SimpleNamespace
-    from autolife_shelf_grasp_306 import pregrasp_clearance as module
-    from autolife_shelf_grasp_306.planning import IKFailure
+    from autolife_atlas_operations import pregrasp_clearance as module
+    from autolife_atlas_operations.planning import IKFailure
     monkeypatch.setattr(module,'gripper_vertices',lambda planner:np.zeros((1,3)))
     planner=SimpleNamespace(cfg={'up_torso':[0,0,1]},pose=lambda q,t:(np.asarray(q),np.eye(3)))
     surface={} if plane is None else {'low_object_support':{'normal':[0,0,1],'offset':plane}}

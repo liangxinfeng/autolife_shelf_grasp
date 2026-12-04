@@ -7,8 +7,8 @@ from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306 import worker,operation_docking
-from autolife_shelf_grasp_306.mobile_reach import RepositionRequired
+from autolife_atlas_operations import worker,operation_docking
+from autolife_atlas_operations.mobile_reach import RepositionRequired
 
 
 def request_handler(namespace):

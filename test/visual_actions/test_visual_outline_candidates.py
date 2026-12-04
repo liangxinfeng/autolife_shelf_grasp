@@ -2,8 +2,8 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 from test.visual_actions.test_visual_shape_position import scene,CFG
-from autolife_shelf_grasp_306.visual_shape_position import position_from_shape
-from autolife_shelf_grasp_306.visual_box_selection import dominant_component
+from autolife_atlas_operations.visual_shape_position import position_from_shape
+from autolife_atlas_operations.visual_box_selection import dominant_component
 
 
 def test_low_silhouette_score_alone_cannot_reject_valid_depth():
@@ -27,12 +27,12 @@ def test_comparable_components_not_arbitrarily_discarded():
 
 
 def test_geometry_selects_alternative_instead_of_largest_box(monkeypatch):
-    from autolife_shelf_grasp_306.visual_action_worker import VisualActions
+    from autolife_atlas_operations.visual_action_worker import VisualActions
     v=VisualActions.__new__(VisualActions)
     good=dict(mask=np.ones((4,4)),tag='bottle')
     main=dict(mask=np.zeros((4,4)),tag='bottle+pen',_alternatives=[good])
     v.perception=None
-    monkeypatch.setattr('autolife_shelf_grasp_306.visual_box_selection.segment_box',lambda *a:main)
+    monkeypatch.setattr('autolife_atlas_operations.visual_box_selection.segment_box',lambda *a:main)
     def locate(*args):
         item=args[4]
         if item['tag']!='bottle':raise ValueError('depth inconsistent')
@@ -43,11 +43,11 @@ def test_geometry_selects_alternative_instead_of_largest_box(monkeypatch):
 
 
 def test_conflicting_valid_candidates_cannot_choose_convenient_action(monkeypatch):
-    from autolife_shelf_grasp_306.visual_action_worker import VisualActions
+    from autolife_atlas_operations.visual_action_worker import VisualActions
     v=VisualActions.__new__(VisualActions);v.perception=None
     other=dict(mask=np.ones((4,4)),offset=.05)
     main=dict(mask=np.ones((4,4)),offset=0.,_alternatives=[other])
-    monkeypatch.setattr('autolife_shelf_grasp_306.visual_box_selection.segment_box',lambda *a:main)
+    monkeypatch.setattr('autolife_atlas_operations.visual_box_selection.segment_box',lambda *a:main)
     def locate(*args):
         item=args[4];delta=np.eye(4);delta[0,3]=item['offset']
         return delta,dict(rms_mm=1.),item,{},np.zeros((40,3))

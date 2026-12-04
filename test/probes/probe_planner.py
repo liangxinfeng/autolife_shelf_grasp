@@ -1,14 +1,16 @@
 """Synthetic model-space preflight. Does not read or move the physical robot."""
+from autolife_atlas_operations.bundle_layout import location
+from autolife_atlas_operations.bundle_layout import bundle_root, location
 import json
 from pathlib import Path
 import yaml
 import numpy as np
 from scipy.spatial.transform import Rotation
-from autolife_shelf_grasp_306.planning import Planner
+from autolife_atlas_operations.planning import Planner
 from autolife_handeye_calibration_306.core import ARMS,BODY,NECK
 
-root=Path('/home/ubuntu/ros2_ws/src/autolife_shelf_grasp_306')
-cfg=yaml.safe_load((root/'config/grasp.yaml').read_text())
+root=bundle_root()
+cfg=yaml.safe_load((location(root, 'config/grasp.yaml')).read_text())
 planner=Planner(cfg)
 q=dict(zip(BODY,[0,0,28.699,0]))
 q.update(zip(NECK,[0,-20,0]));q.update(zip(ARMS['left'],[0,0,0,110,0,13,0]));q.update(zip(ARMS['right'],[0,0,0,-110,0,-13,0]))

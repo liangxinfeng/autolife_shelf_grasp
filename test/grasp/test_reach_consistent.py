@@ -2,8 +2,8 @@
 from types import SimpleNamespace as NS
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306 import mobile_reach as m
-from autolife_shelf_grasp_306 import low_object_grasp as low
+from autolife_atlas_operations import mobile_reach as m
+from autolife_atlas_operations import low_object_grasp as low
 
 @pytest.fixture
 def setup(monkeypatch):
@@ -49,8 +49,8 @@ def test_place_uses_the_same_range(setup,monkeypatch):
 
 
 def test_reachable_attitude_failure_is_not_overwritten_by_next_contact(monkeypatch):
-    from autolife_shelf_grasp_306 import gripper_contact_geometry as g
-    from autolife_shelf_grasp_306.planning import IKFailure
+    from autolife_atlas_operations import gripper_contact_geometry as g
+    from autolife_atlas_operations.planning import IKFailure
     monkeypatch.setattr(g,'contact_tcp',lambda p,t,f:[f,0,0])
     def orientation(p,q,t,*a,**kw):
         if t[0]==.85:raise low.ContactReachFailure('离桌朝向逆解不可达')

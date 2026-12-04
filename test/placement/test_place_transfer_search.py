@@ -2,9 +2,9 @@ import time
 from types import SimpleNamespace
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.demo_planning import (
+from autolife_atlas_operations.demo_planning import (
     placement_candidates,rank_place_ik,checked_transfer_approach,CollisionFailure)
-from autolife_shelf_grasp_306.demo_surface import obstacle_boxes
+from autolife_atlas_operations.demo_surface import obstacle_boxes
 from autolife_handeye_calibration_306.verification_trajectory import JointPath
 
 

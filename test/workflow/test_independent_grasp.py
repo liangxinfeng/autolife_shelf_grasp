@@ -2,13 +2,13 @@
 import json
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.bottle import combine
-from autolife_shelf_grasp_306.unregistered import temporary_product
-from autolife_shelf_grasp_306.held_receipt import begin_grasp_opening,release_payload
-from autolife_shelf_grasp_306.core import atomic_json
-from autolife_shelf_grasp_306.demo_config import require_placement_bottom
-from autolife_shelf_grasp_306.grasp_collision import CollisionGuard,GROUPS
-from autolife_shelf_grasp_306.vendor_grasp_planning import WaistAwareCollisionGuard
+from autolife_atlas_operations.bottle import combine
+from autolife_atlas_operations.unregistered import temporary_product
+from autolife_atlas_operations.held_receipt import begin_grasp_opening,release_payload
+from autolife_atlas_operations.core import atomic_json
+from autolife_atlas_operations.demo_config import require_placement_bottom
+from autolife_atlas_operations.grasp_collision import CollisionGuard,GROUPS
+from autolife_atlas_operations.vendor_grasp_planning import WaistAwareCollisionGuard
 
 @pytest.mark.parametrize('label',['white bag','cloth','towel','rope','crumpled tissue'])
 def test_material_goes_to_geometry(label):

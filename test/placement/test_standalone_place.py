@@ -1,9 +1,9 @@
 import json
 import pytest
-from autolife_shelf_grasp_306.core import atomic_json
-from autolife_shelf_grasp_306.placement_request import held_grasp,new_standalone_request,standalone_source,check_held_gripper
-from autolife_shelf_grasp_306.demo_protocol import validate_place
-from autolife_shelf_grasp_306.demo_config import validate
+from autolife_atlas_operations.core import atomic_json
+from autolife_atlas_operations.placement_request import held_grasp,new_standalone_request,standalone_source,check_held_gripper
+from autolife_atlas_operations.demo_protocol import validate_place
+from autolife_atlas_operations.demo_config import validate
 
 
 def make_setup(run):

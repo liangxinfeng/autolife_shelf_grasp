@@ -20,12 +20,12 @@ def inspect_model(root, report):
     import numpy as np
     from scipy.spatial.transform import Rotation
     from autolife_handeye_calibration_306.core import ARMS, BODY, NECK, Kinematics
-    from autolife_shelf_grasp_306.runtime_config import load_config
-    from autolife_shelf_grasp_306.calibration_profiles import CalibrationProfiles
-    from autolife_shelf_grasp_306.arm_selection import tool_geometry
-    from autolife_shelf_grasp_306.grasp_collision import GROUPS
-    from autolife_shelf_grasp_306.planning_control import PlanningControl
-    from autolife_shelf_grasp_306.vendor_grasp_planning import VendorGraspPlanner
+    from autolife_atlas_operations.runtime_config import load_config
+    from autolife_atlas_operations.calibration_profiles import CalibrationProfiles
+    from autolife_atlas_operations.arm_selection import tool_geometry
+    from autolife_atlas_operations.grasp_collision import GROUPS
+    from autolife_atlas_operations.planning_control import PlanningControl
+    from autolife_atlas_operations.vendor_grasp_planning import VendorGraspPlanner
 
     cfg = load_config(root)
     pose_path = root / 'data' / 'fixed_actions' / 'manual_reset_pose.json'

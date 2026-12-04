@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.local_contact import held_tcp,merged_footprint
+from autolife_atlas_operations.local_contact import held_tcp,merged_footprint
 
 
 def product():

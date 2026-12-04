@@ -4,9 +4,9 @@ import ast
 from pathlib import Path
 from types import SimpleNamespace
 import pytest
-from autolife_shelf_grasp_306.motion_supervision import (
+from autolife_atlas_operations.motion_supervision import (
     ExecutionProgress, MotionFault, MotionSupervisor, attempt_cleanup)
-from autolife_shelf_grasp_306.phase_arrival import (
+from autolife_atlas_operations.phase_arrival import (
     GRASP_ENDPOINT, PLACE_LANDING, wait_endpoint)
 
 
@@ -128,7 +128,7 @@ def test_enable_failure_after_hold_dispatch_is_not_retryable():
 
 
 def test_legacy_open_completion_keeps_target_instead_of_lagging_feedback(tmp_path):
-    path=Path(__file__).parents[2]/'autolife_shelf_grasp_306'/'motion'/'execution.py'
+    path=Path(__file__).parents[2]/'autolife_atlas_operations'/'motion'/'execution.py'
     tree=ast.parse(path.read_text('utf8'))
     function=next(n for n in ast.walk(tree) if isinstance(n,ast.FunctionDef) and n.name=='poll_gripper')
     sent=[];holds=[]

@@ -5,9 +5,9 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 import pytest
 from PyQt5 import QtWidgets as Q, QtCore as C
-from autolife_shelf_grasp_306.app import Window
-from autolife_shelf_grasp_306.task_flow_ui import FlowDialog
-from autolife_shelf_grasp_306.task_flow import Cursor
+from autolife_atlas_operations.app import Window
+from autolife_atlas_operations.task_flow_ui import FlowDialog
+from autolife_atlas_operations.task_flow import Cursor
 
 
 @pytest.fixture(scope='session')
@@ -38,7 +38,7 @@ def action():return dict(kind='action',target='丢垃圾')
 
 def set_action(w,monkeypatch):
     # Only action validation is stubbed here; actual playback regression runs separately.
-    monkeypatch.setattr('autolife_shelf_grasp_306.action_studio.full_record',lambda x:x)
+    monkeypatch.setattr('autolife_atlas_operations.action_studio.full_record',lambda x:x)
     w.studio.records=lambda names=None:{'丢垃圾':{'test_record':True}}
 
 
@@ -59,7 +59,7 @@ def test_repeated_action_and_cycle_share_validated_session_snapshot(window,qt,mo
     w=window;p=w.automatic
     raw={'test_record':True}
     validate=Mock(side_effect=deepcopy)
-    monkeypatch.setattr('autolife_shelf_grasp_306.action_studio.full_record',validate)
+    monkeypatch.setattr('autolife_atlas_operations.action_studio.full_record',validate)
     w.studio.records=Mock(return_value={'丢垃圾':raw,'无关动作':{}})
     p.library={'往返':dict(steps=[action(),action()])};p.names.addItem('往返')
     p.cycles.setValue(2);w.workflow.next=lambda:None

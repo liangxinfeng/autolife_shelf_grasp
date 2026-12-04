@@ -1,5 +1,5 @@
 """Warmup must not fabricate or retain an old measured torso direction."""
-from autolife_shelf_grasp_306 import arm_selection as arms
+from autolife_atlas_operations import arm_selection as arms
 
 
 def test_model_warmup_needs_no_measured_up_direction(monkeypatch):

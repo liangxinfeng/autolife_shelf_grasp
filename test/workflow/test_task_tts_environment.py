@@ -9,7 +9,7 @@ import wave
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 import pytest
-from autolife_shelf_grasp_306 import task_tts_worker as worker
+from autolife_atlas_operations import task_tts_worker as worker
 
 
 def test_installed_sherpa_path_survives_without_a_private_bundle(tmp_path,monkeypatch):

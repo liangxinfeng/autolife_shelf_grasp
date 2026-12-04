@@ -4,7 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.grasp_gripper import execute
+from autolife_atlas_operations.grasp_gripper import execute
 
 
 @pytest.mark.parametrize('arm',['left','right'])
@@ -34,7 +34,7 @@ def test_position_residual_does_not_delay_or_abort(tmp_path,arm,closing,residual
 
 @pytest.mark.parametrize('contact',['command_completed_unverified','tactile_threshold_reached','closed_endpoint_unconfirmed'])
 def test_completion_receipt_preserves_closing_intent_on_handoff(contact):
-    from autolife_shelf_grasp_306 import execution
+    from autolife_atlas_operations import execution
     tree=ast.parse(Path(execution.__file__).read_text('utf8'))
     node=next(n for n in ast.walk(tree) if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='retain_grip' for t in n.targets))
     env=dict(vendor_grasp=True,record={'status':'completed'},contact=contact)
@@ -43,7 +43,7 @@ def test_completion_receipt_preserves_closing_intent_on_handoff(contact):
 
 
 def test_reset_readiness_ignores_only_jaw_position_residual():
-    from autolife_shelf_grasp_306.prepare import ready_after_place
+    from autolife_atlas_operations.prepare import ready_after_place
     cfg={'workspace_reset_joints':{'Joint_Right_Elbow':-90.,'Joint_Right_Gripper':10.}}
     assert ready_after_place(cfg,{'Joint_Right_Elbow':-90.,'Joint_Right_Gripper':13.3})
     assert not ready_after_place(cfg,{'Joint_Right_Elbow':-85.,'Joint_Right_Gripper':13.3})
@@ -52,7 +52,7 @@ def test_reset_readiness_ignores_only_jaw_position_residual():
 
 @pytest.mark.parametrize('fault',[None,'body_moved','invalid_jaw','stop'])
 def test_end_handoff_does_not_reintroduce_jaw_arrival_wait(fault):
-    from autolife_shelf_grasp_306.pose_handoff import await_loaded_pose
+    from autolife_atlas_operations.pose_handoff import await_loaded_pose
     now=[10.];source={'Joint_Right_Elbow':-90.,'Joint_Right_Gripper':220.}
     current={'Joint_Right_Elbow':-85. if fault=='body_moved' else -90.,
         'Joint_Right_Gripper':float('nan') if fault=='invalid_jaw' else 135.}

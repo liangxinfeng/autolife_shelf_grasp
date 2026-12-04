@@ -1,13 +1,14 @@
 """Saved RGB-D only: no robot node, no motor commands."""
+from autolife_atlas_operations.bundle_layout import bundle_root, location
 import json
 from pathlib import Path
 import numpy as np
 import yaml
-from autolife_shelf_grasp_306.bottle import estimate
-from autolife_shelf_grasp_306.planning import Planner
+from autolife_atlas_operations.bottle import estimate
+from autolife_atlas_operations.planning import Planner
 from autolife_handeye_calibration_306.verification_core import load_geometry
 
-root=Path('/home/ubuntu/ros2_ws/src/autolife_shelf_grasp_306')
+root=bundle_root()
 cfg=yaml.safe_load((Path(__file__).parents[2]/'config/grasp.yaml').read_text())
 f=np.load('/tmp/shelf306_support_fixture.npz');meta=json.loads(str(f['meta']))
 frame={k:f[k] for k in ['image','depth','K','D']}

@@ -2,9 +2,9 @@ from types import SimpleNamespace as NS
 import time
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306 import operation_docking as dock
-from autolife_shelf_grasp_306.worker import plan_before_docking,DockReviewPending,reposition_proposal
-from autolife_shelf_grasp_306.planning_control import PlanningTimeout,PlanningCancelled
+from autolife_atlas_operations import operation_docking as dock
+from autolife_atlas_operations.worker import plan_before_docking,DockReviewPending,reposition_proposal
+from autolife_atlas_operations.planning_control import PlanningTimeout,PlanningCancelled
 
 def test_cleanup_requires_a_full_path_for_the_free_arm(tmp_path,monkeypatch):
     context=dict(map='m',chain={'name':'table'},chain_sha256='a'*64,pose=[0,0,0])
@@ -20,7 +20,7 @@ def test_cleanup_requires_a_full_path_for_the_free_arm(tmp_path,monkeypatch):
         tested.append(point[0])
         if point[0]>.35:raise PlanningTimeout('预抓不可用')
         return dict(segments=[{},dict(waypoints=[{}])],approach_yaw_deg=10.,native_checked_states=20)
-    monkeypatch.setattr('autolife_shelf_grasp_306.vendor_grasp_trajectory.validate_blocks',
+    monkeypatch.setattr('autolife_atlas_operations.vendor_grasp_trajectory.validate_blocks',
                         lambda p: None if p['native_checked_states']==20 else pytest.fail('missing path'))
     def arm_config(side,cfg):
         assert side=='left'
@@ -62,7 +62,7 @@ def test_cleanup_stationary_timeout_handoff_only_after_local_pass(status):
 @pytest.mark.parametrize('arm',['left','right'])
 @pytest.mark.parametrize('occupied',[set(),{0,8},set(range(10))])
 def test_free_arm_dock_alternative_changes_reach(tmp_path,monkeypatch,arm,occupied):
-    from autolife_shelf_grasp_306 import core
+    from autolife_atlas_operations import core
     write=core.atomic_json
     shifts=[0,.01,.02,.03,.04,.05,.06,.07,.12,.26]
     rows=[dict(arm=arm,point=np.array([.5,x,0.]),candidate=dict(index=i,x=x,y=0.,yaw=0.))

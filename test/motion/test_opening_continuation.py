@@ -5,7 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 import pytest
 from test.motion.test_opening_residual import fixture,stable
-from autolife_shelf_grasp_306.action_arrival import remember_opening_arrival
+from autolife_atlas_operations.action_arrival import remember_opening_arrival
 
 
 def test_current_shorter_release_not_scaled_to_three_degrees():
@@ -52,7 +52,7 @@ def test_ordinary_precise_opening_also_supports_next_frame():
 
 
 def test_editor_error_saved_before_action_state_cleared(tmp_path):
-    from autolife_shelf_grasp_306.pose_execution_bridge import make_bridge
+    from autolife_atlas_operations.pose_execution_bridge import make_bridge
     class Base:
         def _cancel_action(self,reason):self._action_state=None
     ReceiptBridge=make_bridge(Base,NS(owner=NS(run=tmp_path)))

@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.core import ProductStore
-from autolife_shelf_grasp_306.object_geometry import solid_center,bag_edge_target
+from autolife_atlas_operations.core import ProductStore
+from autolife_atlas_operations.object_geometry import solid_center,bag_edge_target
 
 
 def test_old_cylinder_and_new_shapes_share_product_store(tmp_path):

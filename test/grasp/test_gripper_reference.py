@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 import pytest
-from autolife_shelf_grasp_306.grip_width import load_curve,closing_command,command_from_plan
+from autolife_atlas_operations.grip_width import load_curve,closing_command,command_from_plan
 
 
 def reference():

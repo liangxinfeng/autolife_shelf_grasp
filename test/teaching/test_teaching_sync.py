@@ -1,6 +1,6 @@
 from types import SimpleNamespace as NS
 import pytest
-from autolife_shelf_grasp_306.teaching_sync import TeachingSyncSession
+from autolife_atlas_operations.teaching_sync import TeachingSyncSession
 from control_center_joint_control.joint_definitions import BODY_JOINTS
 
 

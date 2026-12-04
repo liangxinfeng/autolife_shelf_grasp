@@ -3,7 +3,7 @@ import tempfile
 from pathlib import Path
 from PyQt5 import QtWidgets as Q
 from PyQt5.QtGui import QPixmap
-from autolife_shelf_grasp_306.app import Window,STYLE
+from autolife_atlas_operations.app import Window,STYLE
 
 app=Q.QApplication([]);app.setStyleSheet(STYLE)
 root=Path('/home/ubuntu/grasp306_grounded_sam2_candidate_20260930')

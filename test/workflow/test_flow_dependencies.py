@@ -6,11 +6,11 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from test.workflow.test_task_combinations import qt, window
-from autolife_shelf_grasp_306 import core, demo_config as geometry, task_flow
-from autolife_shelf_grasp_306.demo_surface import fuse_stationary_depth
-from autolife_shelf_grasp_306.held_receipt import ActionPayload,empty_pick
-from autolife_shelf_grasp_306.task_runtime import TaskRuntime
-from autolife_shelf_grasp_306.task_session import expects_held_evidence
+from autolife_atlas_operations import core, demo_config as geometry, task_flow
+from autolife_atlas_operations.demo_surface import fuse_stationary_depth
+from autolife_atlas_operations.held_receipt import ActionPayload,empty_pick
+from autolife_atlas_operations.task_runtime import TaskRuntime
+from autolife_atlas_operations.task_session import expects_held_evidence
 
 
 def test_skipped_pick_survives_speech_and_skips_place_without_vision(window,qt):
@@ -100,7 +100,7 @@ def test_optional_diagnostic_write_failure(tmp_path,monkeypatch):
 @pytest.mark.parametrize('feedback',[None,(1.,{'Joint_Left_Gripper':200.}),(10.,{'Joint_Left_Gripper':0.})])
 def test_ordinary_waypoint_does_not_consume_arm_feedback(tmp_path,feedback):
     import json
-    from autolife_shelf_grasp_306.navigation_bridge import transport_reference,check_transport
+    from autolife_atlas_operations.navigation_bridge import transport_reference,check_transport
     cmd=dict(workflow=True,leg='r:0',run_id='r',map='m',name='桌前')
     ctx=dict(run_id='r',map='m',record={'steps':[dict(kind='navigate',target='桌前')]})
     (tmp_path/'task_flow.json').write_text(json.dumps(ctx))
@@ -113,7 +113,7 @@ def test_ordinary_waypoint_does_not_consume_arm_feedback(tmp_path,feedback):
 
 
 def test_manipulation_handoff_keeps_its_own_joint_checks(tmp_path):
-    from autolife_shelf_grasp_306.navigation_bridge import transport_reference,check_transport
+    from autolife_atlas_operations.navigation_bridge import transport_reference,check_transport
     q={'Joint_Left_Gripper':110.,'arm':30.}
     op={'source_q':q}
     with pytest.raises(ValueError,match='运输姿态'):
@@ -126,7 +126,7 @@ def test_manipulation_handoff_keeps_its_own_joint_checks(tmp_path):
 
 
 def test_publisher_marks_uncertainty_only_on_held_side_opening(tmp_path):
-    from autolife_shelf_grasp_306.pose_execution_bridge import make_bridge
+    from autolife_atlas_operations.pose_execution_bridge import make_bridge
     class Base:
         def _publish_vendor(self,publisher,packet):
             statuses.append(json.loads(path.read_text())['status'])
@@ -153,7 +153,7 @@ def test_worker_restart_only_uses_existing_readonly_process(window):
 
 
 def test_missing_policy_roundtrips_in_editor(window):
-    from autolife_shelf_grasp_306.task_flow_ui import FlowDialog
+    from autolife_atlas_operations.task_flow_ui import FlowDialog
     ui=FlowDialog(window)
     try:
         for policy in ('required','skip','wait'):ui.add('grasp','水瓶',missing_target=policy)

@@ -2,7 +2,7 @@ import json
 from types import SimpleNamespace
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.grasp_gripper import ClosingEvidence,execute
+from autolife_atlas_operations.grasp_gripper import ClosingEvidence,execute
 
 
 def test_gap_is_not_contact_even_after_command_is_sent():

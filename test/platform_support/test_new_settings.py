@@ -1,9 +1,9 @@
 import math,json
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.grip_width import closing_command,checked_margin,command_from_plan
-from autolife_shelf_grasp_306.base_sequence import normalize,Controller,clearance,scan_points
-from autolife_shelf_grasp_306.task_flow import validate,Cursor
+from autolife_atlas_operations.grip_width import closing_command,checked_margin,command_from_plan
+from autolife_atlas_operations.base_sequence import normalize,Controller,clearance,scan_points
+from autolife_atlas_operations.task_flow import validate,Cursor
 
 @pytest.mark.parametrize('width,margin',[(.07,5),(.05,0),(.085,10),(.008,20),(.07,30),(.008,30),(.07,50),(.008,50)])
 def test_closure_mapping_and_plan_binding(tmp_path,width,margin):

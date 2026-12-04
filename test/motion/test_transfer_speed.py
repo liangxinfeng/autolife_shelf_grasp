@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 from autolife_handeye_calibration_306.verification_trajectory import JointPath
-from autolife_shelf_grasp_306.motion import (configure_grasp_path,Follower,PathSpeedProfile,
+from autolife_atlas_operations.motion import (configure_grasp_path,Follower,PathSpeedProfile,
     transfer_lead,cartesian_speed_profile)
 
 def path():return configure_grasp_path(JointPath(['a'],[{'a':0.},{'a':80.}]),{})

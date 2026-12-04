@@ -2,8 +2,8 @@ import time
 from types import SimpleNamespace as NS
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306 import reach_precheck as r
-from autolife_shelf_grasp_306.planning_control import PlanningControl,PlanningTimeout,PlanningCancelled
+from autolife_atlas_operations import reach_precheck as r
+from autolife_atlas_operations.planning_control import PlanningControl,PlanningTimeout,PlanningCancelled
 
 
 def test_child_cannot_extend_total_deadline():
@@ -48,18 +48,18 @@ def test_definitely_outside_skips_native_planning(monkeypatch):
 
 
 def test_outside_pool_does_not_try_stationary_paths(monkeypatch):
-    from autolife_shelf_grasp_306.arm_selection import ArmPlannerPool
+    from autolife_atlas_operations.arm_selection import ArmPlannerPool
     monkeypatch.setattr(r,'screen',lambda *a:[dict(arm='left',status='outside_workspace')])
     p=ArmPlannerPool({'arm':'left','auto_arm_selection':False,'grasp_backend':'vendor_ik_trajectory'},None,None,None)
     p.native_planner=lambda *a:pytest.fail('不应进入原地完整规划')
     messages=[]
-    from autolife_shelf_grasp_306.auto_grasp import StationaryPathsExhausted
+    from autolife_atlas_operations.auto_grasp import StationaryPathsExhausted
     with pytest.raises(StationaryPathsExhausted,match='工作包络'):p.plan({},np.zeros(3),{}, {},on_reach=messages.append)
     assert messages[0]['status']=='outside_workspace'
 
 
 def test_numeric_probe_never_configures_vendor_process(monkeypatch):
-    from autolife_shelf_grasp_306.vendor_grasp_planning import VendorGraspPlanner
+    from autolife_atlas_operations.vendor_grasp_planning import VendorGraspPlanner
     actual=NS(context=None)
     probe=r.model_probe(actual)
     assert type(probe).configure_source is VendorGraspPlanner.configure_model
@@ -67,15 +67,15 @@ def test_numeric_probe_never_configures_vendor_process(monkeypatch):
 
 
 def test_screened_heading_changes_order_not_candidate_set():
-    from autolife_shelf_grasp_306.vendor_grasp_planning import VendorGraspPlanner
+    from autolife_atlas_operations.vendor_grasp_planning import VendorGraspPlanner
     p=NS(preferred_grasp_yaw=20.,cfg={'arm':'right'},context=NS(set_stage=lambda *a,**k:None))
     result=list(VendorGraspPlanner.candidates(p,[0.,-20.,20.]))
     assert result[0][0]==20. and {row[0] for row in result}=={0.,-20.,20.} and len(result)==18
 
 
 def test_arm_slice_timeout_preserves_other_hand_opportunity(monkeypatch):
-    from autolife_shelf_grasp_306.arm_selection import ArmPlannerPool
-    import autolife_shelf_grasp_306.arm_selection as a
+    from autolife_atlas_operations.arm_selection import ArmPlannerPool
+    import autolife_atlas_operations.arm_selection as a
     monkeypatch.setattr(r,'screen',lambda *args:[])
     monkeypatch.setattr(a,'rank_arms',lambda *args:['left','right'])
     contexts=[]
@@ -93,20 +93,20 @@ def test_arm_slice_timeout_preserves_other_hand_opportunity(monkeypatch):
 
 
 def test_workspace_margin_uses_union_not_big_symmetric_ball():
-    from autolife_shelf_grasp_306.reach_envelope import margin
+    from autolife_atlas_operations.reach_envelope import margin
     positions=np.array([[0,0,0],[.1,0,0]])
     assert margin(positions,.5,[.59,0,0])>0
     assert margin(positions,.5,[-.59,0,0])<0
 
 
 def test_fast_envelope_includes_native_ik_residual(monkeypatch):
-    from autolife_shelf_grasp_306 import reach_envelope
+    from autolife_atlas_operations import reach_envelope
     monkeypatch.setattr(reach_envelope,'current_margin',lambda *args:-.0025)
     assert r.broad_margin(NS(fk=None),{},np.zeros(3),np.zeros(3),{},dict(arm='left'))>0
 
 
 def test_extended_outline_does_not_make_unreachable_center_appear_reachable(monkeypatch):
-    from autolife_shelf_grasp_306 import reach_envelope
+    from autolife_atlas_operations import reach_envelope
     monkeypatch.setattr(reach_envelope,'current_margin',lambda *args:-.12)
     product=dict(bbox_axes_torso=np.eye(3),bbox_extents_m=[.06,.04,.15],
                  measured_footprint_torso=[[-.02,-.02,0],[.18,-.02,0],[.18,.02,0]])

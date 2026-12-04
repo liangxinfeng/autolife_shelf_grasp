@@ -1,8 +1,8 @@
 import math
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.base_sequence import Controller, normalize, clearance, ObstacleHold, scan_points
-from autolife_shelf_grasp_306.chassis import InputWatchdog
+from autolife_atlas_operations.base_sequence import Controller, normalize, clearance, ObstacleHold, scan_points
+from autolife_atlas_operations.chassis import InputWatchdog
 
 
 def test_braking_sweep_not_constant_speed_extrapolation():
@@ -79,7 +79,7 @@ def test_high_speed_editor_roundtrip():
     import os
     os.environ['QT_QPA_PLATFORM']='offscreen'
     from PyQt5 import QtWidgets as Q
-    from autolife_shelf_grasp_306.base_sequence_ui import BaseEditor
+    from autolife_atlas_operations.base_sequence_ui import BaseEditor
     app=Q.QApplication.instance() or Q.QApplication([])
     data=dict(enabled=True,moves=[dict(kind='forward',amount=100.,speed=30.),dict(kind='turn_right',amount=180.,speed=60.)])
     d=BaseEditor(None,data)

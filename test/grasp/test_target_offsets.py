@@ -3,8 +3,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 from types import SimpleNamespace as NS
-from autolife_shelf_grasp_306.target_offsets import defaults,checked_profiles,from_display,to_display,description
-from autolife_shelf_grasp_306 import arm_selection as arms
+from autolife_atlas_operations.target_offsets import defaults,checked_profiles,from_display,to_display,description
+from autolife_atlas_operations import arm_selection as arms
 
 def test_direction_units_and_legacy_not_added_twice():
     p=defaults({'arm':'left','target_offset_torso_mm':[0,15,0]})
@@ -37,7 +37,7 @@ def test_arm_plan_applies_selected_profile_once(monkeypatch,side):
 def test_editor_persistence_invalidation_and_command_snapshot(tmp_path):
     from PyQt5 import QtCore as C,QtWidgets as Q
     from PyQt5.QtTest import QTest
-    from autolife_shelf_grasp_306.app import Window
+    from autolife_atlas_operations.app import Window
     app=Q.QApplication.instance() or Q.QApplication([])
     root=tmp_path/'root';(root/'data').mkdir(parents=True);run=tmp_path/'run';run.mkdir()
     w=Window(root,run,start_worker=False);w.timer.stop()
@@ -63,7 +63,7 @@ def test_editor_persistence_invalidation_and_command_snapshot(tmp_path):
     finally:w.close();app.processEvents()
 
 def test_real_robot_torso_axes():
-    from autolife_shelf_grasp_306.runtime_config import load_config
+    from autolife_atlas_operations.runtime_config import load_config
     from autolife_handeye_calibration_306.core import Kinematics,TORSO,MOUNT
     cfg=load_config(Path(__file__).parents[2]);fk=Kinematics(cfg['urdf_path']);q={j[0]:0. for j in fk.joints.values()}
     r=fk.fk('Link_Zero_Point',TORSO,q)[:3,:3]

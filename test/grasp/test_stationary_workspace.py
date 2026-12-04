@@ -3,7 +3,7 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
-from autolife_shelf_grasp_306 import mobile_reach as m
+from autolife_atlas_operations import mobile_reach as m
 from autolife_handeye_calibration_306.core import BODY,TORSO
 
 

@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from autolife_shelf_grasp_306.disposal_endpoint import release_pose,select_release,verify_release
+from autolife_atlas_operations.disposal_endpoint import release_pose,select_release,verify_release
 
 
 class DisposalEndpointTest(unittest.TestCase):

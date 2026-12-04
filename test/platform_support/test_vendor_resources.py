@@ -7,8 +7,8 @@ import sys
 from types import SimpleNamespace
 
 import pytest
-from autolife_shelf_grasp_306 import resources
-from autolife_shelf_grasp_306 import vendor_ik_process as ik
+from autolife_atlas_operations import resources
+from autolife_atlas_operations import vendor_ik_process as ik
 
 
 def test_vendor_config_can_come_from_installed_package_without_fixed_site_path(tmp_path,monkeypatch):

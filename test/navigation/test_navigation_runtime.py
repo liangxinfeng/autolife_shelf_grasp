@@ -2,7 +2,7 @@ import sys,types
 from pathlib import Path
 from types import SimpleNamespace as NS
 import pytest
-import autolife_shelf_grasp_306.navigation_runtime as module
+import autolife_atlas_operations.navigation_runtime as module
 
 
 def make_runtime(monkeypatch,tmp_path,conflicts=(),slam=(),owners=(),active=False):

@@ -2,8 +2,8 @@ import json
 from types import SimpleNamespace
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.core import ProductStore,match,product_category
-from autolife_shelf_grasp_306.perception import Perception
+from autolife_atlas_operations.core import ProductStore,match,product_category
+from autolife_atlas_operations.perception import Perception
 
 
 def test_height_edit_persists_without_extra_picture(tmp_path):
@@ -95,7 +95,7 @@ def test_modes_share_same_sku_dimensions_and_samples():
 
 
 def test_record_cross_section_preserves_full_object_without_jaw_limit():
-    from autolife_shelf_grasp_306.core import ProductStore
+    from autolife_atlas_operations.core import ProductStore
     for geom,depth in [('solid',205.),('bag_edge',25.),('cylinder',220.)]:
         p=ProductStore.parameters('大物体',220.,170.,geometry=geom,depth_mm=depth)
         assert p['diameter_m']==.22 and p['depth_m']==depth/1000
@@ -105,7 +105,7 @@ def test_editor_roundtrips_wide_existing_product(monkeypatch):
     monkeypatch.setenv('QT_QPA_PLATFORM','offscreen')
     from PyQt5.QtWidgets import QApplication
     app=QApplication.instance() or QApplication([])
-    from autolife_shelf_grasp_306.app import ProductEditor
+    from autolife_atlas_operations.app import ProductEditor
     p=dict(name='包装',diameter_m=.26,depth_m=.21,height_m=.17,geometry='solid')
     editor=ProductEditor(None,product=p)
     try:

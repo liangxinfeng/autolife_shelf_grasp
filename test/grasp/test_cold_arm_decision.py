@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 from test.grasp.test_selected_arm_budget import make_pool
-from autolife_shelf_grasp_306 import reach_precheck
+from autolife_atlas_operations import reach_precheck
 
 
 def test_cold_model_leaves_one_local_attempt_inside_hard_limit(monkeypatch):

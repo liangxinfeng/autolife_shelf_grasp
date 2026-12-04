@@ -1,12 +1,14 @@
 """One-shot class-unfiltered detection on current RGB; no motion node."""
+from autolife_atlas_operations.bundle_layout import location
+from autolife_atlas_operations.bundle_layout import bundle_root, location
 import time,json
 from pathlib import Path
 import yaml,cv2
 from ultralytics import YOLO,FastSAM
-from autolife_shelf_grasp_306.camera import Camera
+from autolife_atlas_operations.camera import Camera
 
-root=Path('/home/ubuntu/ros2_ws/src/autolife_shelf_grasp_306')
-cfg=yaml.safe_load((root/'config/grasp.yaml').read_text())
+root=bundle_root()
+cfg=yaml.safe_load((location(root, 'config/grasp.yaml')).read_text())
 camera=Camera(cfg,'/tmp/shelf306_objects_preview.jpg')
 try:
     deadline=time.monotonic()+5;frame=None

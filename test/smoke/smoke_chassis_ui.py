@@ -1,9 +1,10 @@
 """GUI test with fake process: no ROS initialization or movement."""
+from autolife_atlas_operations.bundle_layout import bundle_root, location
 import tempfile,time,json
 from pathlib import Path
 from PyQt5 import QtWidgets as Q,QtCore as C,QtGui as G
-from autolife_shelf_grasp_306.chassis_ui import ChassisDialog
-from autolife_shelf_grasp_306.app import STYLE,Window
+from autolife_atlas_operations.chassis_ui import ChassisDialog
+from autolife_atlas_operations.app import STYLE,Window
 app=Q.QApplication([]);app.setStyleSheet(STYLE);owner=Q.QWidget();owner.run=Path(tempfile.mkdtemp())
 dialog=ChassisDialog(owner,start_backend=False);sent=[]
 dialog.send=lambda value:sent.append(value)
@@ -19,12 +20,12 @@ dialog.show();app.processEvents();dialog.grab().save('/tmp/grasp306_chassis_dial
 dialog.closing_since=time.monotonic()-.5;dialog.last_status=time.monotonic();dialog.stationary=True;dialog.active=False
 assert dialog.can_close();dialog.active=True;assert not dialog.can_close();dialog.active=False
 dialog.shutdown();dialog.close()
-import autolife_shelf_grasp_306.chassis_ui as module
+import autolife_atlas_operations.chassis_ui as module
 class FakeDialog(Q.QDialog):
     def exec_(self):return 0
     def shutdown(self):pass
 module.ChassisDialog=FakeDialog
-window=Window(Path('/home/ubuntu/ros2_ws/src/autolife_shelf_grasp_306'),owner.run,start_worker=False)
+window=Window(bundle_root(),owner.run,start_worker=False)
 window.ready=True;window.busy=False;window.pending_plan={'old':'unsafe'};window.items=[{'id':1}]
 window.adjust_chassis();assert not window.items and window.pending_plan is None and not window.execute.isEnabled()
 window.pending_plan={'motion':'active'};window.motion=object();window.adjust_chassis()

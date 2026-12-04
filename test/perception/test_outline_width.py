@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.object_extent import projected_width
+from autolife_atlas_operations.object_extent import projected_width
 
 
 def test_diagonal_jaw_width_uses_observed_outline_and_preserves_carried_box():

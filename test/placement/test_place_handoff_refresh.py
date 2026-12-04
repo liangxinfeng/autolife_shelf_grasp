@@ -1,5 +1,5 @@
 import pytest
-from autolife_shelf_grasp_306.pose_handoff import await_loaded_pose
+from autolife_atlas_operations.pose_handoff import await_loaded_pose
 
 
 def exercise(fresh_after=1,drift=0.,frozen=False):

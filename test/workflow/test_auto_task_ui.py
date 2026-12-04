@@ -3,9 +3,9 @@ import time
 from unittest.mock import patch
 import pytest
 from PyQt5 import QtWidgets as Q, QtCore as C, QtGui as G
-from autolife_shelf_grasp_306.app import Window
-from autolife_shelf_grasp_306.task_flow import Cursor
-from autolife_shelf_grasp_306.grip_width import checked_margin, closing_command
+from autolife_atlas_operations.app import Window
+from autolife_atlas_operations.task_flow import Cursor
+from autolife_atlas_operations.grip_width import checked_margin, closing_command
 
 
 @pytest.fixture(scope='session')
@@ -108,7 +108,7 @@ def test_second_click_no_parallel_run_and_settings_saved(window):
 
 
 def test_unready_visual_step_is_retained_for_recovery(window):
-    from autolife_shelf_grasp_306.task_flow_ui import Workflow
+    from autolife_atlas_operations.task_flow_ui import Workflow
     w=window;p=w.automatic;w.ready=False;w.workflow.next=lambda:Workflow.next(w.workflow)
     p.start('loop',confirmed=True)
     assert p.active and w.workflow.waiting and w.workflow.cursor.index==0
@@ -168,7 +168,7 @@ def test_changed_map_waits_without_dispatching_next_round(window):
     p.library['自动递送']={'steps':[dict(kind='navigate',target='前台')]}
     w.navigation.data=dict(snapshot_time=time.time(),ready=True,pose=[0,0,0],active_map='map1',names=['前台'])
     start(w,'loop');w.workflow.advance()
-    from autolife_shelf_grasp_306.task_flow_ui import Workflow
+    from autolife_atlas_operations.task_flow_ui import Workflow
     from types import SimpleNamespace
     w.workflow.next=lambda:Workflow.next(w.workflow)
     w.navigation.proc=SimpleNamespace(state=lambda:C.QProcess.Running)

@@ -1,7 +1,7 @@
 import os
 import unittest
 from unittest.mock import patch
-from autolife_shelf_grasp_306.runtime_identity import identity
+from autolife_atlas_operations.runtime_identity import identity
 
 
 class IdentityTests(unittest.TestCase):

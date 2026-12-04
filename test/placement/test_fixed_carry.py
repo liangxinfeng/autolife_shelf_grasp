@@ -4,8 +4,8 @@ import time
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
-from autolife_shelf_grasp_306.carry import carry_goal,validate_carry_plan
-from autolife_shelf_grasp_306.planning import Planner,IKFailure,CollisionFailure
+from autolife_atlas_operations.carry import carry_goal,validate_carry_plan
+from autolife_atlas_operations.planning import Planner,IKFailure,CollisionFailure
 
 
 def planner():

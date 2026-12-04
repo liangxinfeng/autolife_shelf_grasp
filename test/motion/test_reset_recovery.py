@@ -2,7 +2,7 @@ import copy
 from types import SimpleNamespace
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306 import reset_recovery as m
+from autolife_atlas_operations import reset_recovery as m
 
 
 def fixture():

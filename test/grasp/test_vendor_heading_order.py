@@ -2,8 +2,8 @@
 from types import SimpleNamespace
 import numpy as np
 from scipy.spatial.transform import Rotation
-from autolife_shelf_grasp_306.object_extent import coarse_yaws
-from autolife_shelf_grasp_306.vendor_grasp_planning import VendorGraspPlanner
+from autolife_atlas_operations.object_extent import coarse_yaws
+from autolife_atlas_operations.vendor_grasp_planning import VendorGraspPlanner
 
 
 def routes(yaws=None, preferred=None, hint=None):

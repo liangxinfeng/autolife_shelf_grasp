@@ -2,9 +2,9 @@ import os,json
 os.environ['QT_QPA_PLATFORM']='offscreen'
 os.environ['ROS_DOMAIN_ID']='217'
 from PyQt5 import QtWidgets as Q
-from autolife_shelf_grasp_306.app import Window
-from autolife_shelf_grasp_306.task_flow_ui import FlowDialog
-from autolife_shelf_grasp_306.base_sequence_ui import BaseEditor
+from autolife_atlas_operations.app import Window
+from autolife_atlas_operations.task_flow_ui import FlowDialog
+from autolife_atlas_operations.base_sequence_ui import BaseEditor
 
 def test_removing_held_item_and_planning_is_one_manual_action(tmp_path):
     from types import SimpleNamespace as NS
@@ -35,7 +35,7 @@ def test_ui_roundtrip_and_disabled_defaults(tmp_path):
         assert edit.record()['moves'][0]['kind']=='forward'
         edit.enabled.setChecked(False);assert not edit.record()['enabled'] and len(edit.record()['moves'])==2
         edit.close();d.close()
-        from autolife_shelf_grasp_306.task_flow import Cursor
+        from autolife_atlas_operations.task_flow import Cursor
         calls=[];w.workflow.base.start=lambda token:calls.append(token)
         w.workflow.cursor=Cursor(dict(steps=[dict(kind='base',base=value)]))
         w.workflow.next();assert w.workflow.phase=='base' and calls==[w.workflow.cursor.token]
@@ -47,7 +47,7 @@ def test_ui_roundtrip_and_disabled_defaults(tmp_path):
 
 
 def test_grasp_sidebar_fits_viewport_with_tactile_hint(tmp_path):
-    from autolife_shelf_grasp_306.app import STYLE
+    from autolife_atlas_operations.app import STYLE
     app=Q.QApplication.instance() or Q.QApplication([])
     run=tmp_path/'run';run.mkdir();(tmp_path/'data').mkdir()
     w=Window(tmp_path,run,start_worker=False);w.timer.stop()

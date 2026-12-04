@@ -13,7 +13,7 @@ from tf2_ros import TransformBroadcaster
 from std_srvs.srv import Trigger
 from control_center_navigation.srv import ListWaypoints,NavigateToWaypoint
 from autolife_handeye_calibration_306.core import BODY,NECK,ARMS
-from autolife_shelf_grasp_306.navigation_logic import active_map
+from autolife_atlas_operations.navigation_logic import active_map
 rclpy.init();node=rclpy.create_node('dummy_navigation_test');tf=TransformBroadcaster(node)
 status=node.create_publisher(String,'/waypoints/navigation_status',QoSProfile(depth=10,durability=DurabilityPolicy.TRANSIENT_LOCAL))
 od=node.create_publisher(Odometry,'/topic_gv_wheel_odom_0_345',10)
@@ -46,7 +46,7 @@ def tick():
         ('right_arm_joint_state',ARMS['right']),('left_gripper_state',['Joint_Left_Gripper'])]})))
     if target and time.monotonic()>end:send_status('succeeded',target);target=None
 node.create_timer(.04,tick)
-proc=subprocess.Popen(['/usr/bin/python3','-m','autolife_shelf_grasp_306.navigation_bridge','--run',str(run)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+proc=subprocess.Popen(['/usr/bin/python3','-m','autolife_atlas_operations.navigation_bridge','--run',str(run)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
 events=queue.Queue()
 def read():
     for line in proc.stdout:

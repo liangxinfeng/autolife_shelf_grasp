@@ -4,12 +4,12 @@ import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
 from test.placement.test_vendor_place import fixture
-from autolife_shelf_grasp_306.vendor_place_trajectory import build_blocks,validate_blocks
-from autolife_shelf_grasp_306.vendor_grasp_trajectory import timed_samples
+from autolife_atlas_operations.vendor_place_trajectory import build_blocks,validate_blocks
+from autolife_atlas_operations.vendor_grasp_trajectory import timed_samples
 from autolife_handeye_calibration_306.verification_trajectory import JointPath
 from autolife_handeye_calibration_306.core import BODY
-from autolife_shelf_grasp_306.held_broadphase import sphere_box_candidates
-from autolife_shelf_grasp_306.trajectory_preload import TrajectoryPreload
+from autolife_atlas_operations.held_broadphase import sphere_box_candidates
+from autolife_atlas_operations.trajectory_preload import TrajectoryPreload
 
 
 def test_new_free_approach_uses_exact_grasp_timing_but_descent_stays_unchanged():

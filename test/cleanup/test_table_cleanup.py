@@ -4,10 +4,10 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 from test.grasp.test_auto_grasp import qt,window
-from autolife_shelf_grasp_306 import table_cleanup as cleanup
-from autolife_shelf_grasp_306.cleanup_surface import overlaps_table
-from autolife_shelf_grasp_306.cleanup_catalog import load_types,save_types,enroll,library
-from autolife_shelf_grasp_306.task_flow_ui import FlowDialog
+from autolife_atlas_operations import table_cleanup as cleanup
+from autolife_atlas_operations.cleanup_surface import overlaps_table
+from autolife_atlas_operations.cleanup_catalog import load_types,save_types,enroll,library
+from autolife_atlas_operations.task_flow_ui import FlowDialog
 
 
 @pytest.mark.parametrize('box,expected',[
@@ -48,7 +48,7 @@ def test_no_table_does_not_run_garbage_detector(tmp_path):
 
 
 def test_catalog_growth_never_creates_protected_only_query():
-    from autolife_shelf_grasp_306.grounded_sam2 import normalize_prompt
+    from autolife_atlas_operations.grounded_sam2 import normalize_prompt
     names=['sample '+str(i)+'x'*44 for i in range(17)]
     queries=list(cleanup.comparison_prompts(names))
     assert len(queries)>1
@@ -126,7 +126,7 @@ def test_empty_catalog_does_not_place_previous_grasp(window,qt):
 def test_unreachable_candidates_tried_once(window,monkeypatch):
     # No hardware process in a GUI test. Complete after the actual UI release
     # callback, as the real preparation process does after returning its lease.
-    from autolife_shelf_grasp_306 import parallel_prepare_ui
+    from autolife_atlas_operations import parallel_prepare_ui
     from types import SimpleNamespace as NS
     releases=[]
     def start_prepare(owner,kind,side,token):
@@ -148,7 +148,7 @@ def test_unreachable_candidates_tried_once(window,monkeypatch):
 
 
 def test_rescan_reclassifies_object_and_plans_next_confirmed_item(window,monkeypatch):
-    from autolife_shelf_grasp_306 import parallel_prepare_ui
+    from autolife_atlas_operations import parallel_prepare_ui
     monkeypatch.setattr(parallel_prepare_ui,'start',lambda *a:None)
     start(window)
     def scene(items):
@@ -190,7 +190,7 @@ def test_editor_no_target_needed(window):
 
 def test_point_enrollment_rejects_background_expiry_and_wrong_instance(monkeypatch,tmp_path):
     import time
-    from autolife_shelf_grasp_306 import cleanup_enrollment as ce
+    from autolife_atlas_operations import cleanup_enrollment as ce
     session=ce.CleanupEnrollment()
     session.token='view';session.created=time.monotonic();session.frame={}
     session.tables=[{'box':[10,10,20,20]}]
@@ -269,7 +269,7 @@ def test_incomplete_item_decision_skips_only_that_item():
 
 
 def test_dock_promotes_same_appearance_despite_new_id_without_reordering_others():
-    from autolife_shelf_grasp_306.table_cleanup import prioritize_dock_target
+    from autolife_atlas_operations.table_cleanup import prioritize_dock_target
     ids=[7,9,11]
     items=[dict(id=i,box=[x,10,x+20,30],cleanup_feature=f)
            for i,x,f in [(7,10,[0,1]),(9,70,[1,0]),(11,30,[0,1])]]

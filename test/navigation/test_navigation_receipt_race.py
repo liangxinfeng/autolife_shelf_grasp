@@ -2,7 +2,7 @@ import json
 from types import SimpleNamespace as NS
 from unittest.mock import Mock
 from PyQt5 import QtCore as C
-from autolife_shelf_grasp_306.navigation_ui import NavigationPanel
+from autolife_atlas_operations.navigation_ui import NavigationPanel
 
 
 def panel():

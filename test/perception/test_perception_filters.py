@@ -1,5 +1,5 @@
 import numpy as np
-from autolife_shelf_grasp_306.perception import duplicate_mask
+from autolife_atlas_operations.perception import duplicate_mask
 
 
 def test_support_does_not_swallow_smaller_object():

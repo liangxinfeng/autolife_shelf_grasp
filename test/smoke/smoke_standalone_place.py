@@ -1,12 +1,13 @@
 """Offscreen UI: no ROS worker, motion process or hardware commands."""
+from autolife_atlas_operations.bundle_layout import bundle_root, location
 import tempfile,sys
 from pathlib import Path
 from PyQt5 import QtWidgets as Q
-from autolife_shelf_grasp_306.app import Window
-from autolife_shelf_grasp_306.core import atomic_json
+from autolife_atlas_operations.app import Window
+from autolife_atlas_operations.core import atomic_json
 app=Q.QApplication([]);errors=[];sys.excepthook=lambda *a:errors.append(str(a[1]))
 run=Path(tempfile.mkdtemp(prefix='shelf_manual_ui_'))
-w=Window('/home/ubuntu/ros2_ws/src/autolife_shelf_grasp_306',run,start_worker=False)
+w=Window(bundle_root(),run,start_worker=False)
 w.receive_event(dict(event='ready',blockers=[]));w.show();app.processEvents()
 assert w.place.isVisible() and w.place.isEnabled()
 assert not hasattr(w.navigation,"front")

@@ -6,7 +6,7 @@ import pinocchio as pin
 import pytest
 from scipy.spatial.transform import Rotation
 from autolife_handeye_calibration_306.core import Kinematics
-from autolife_shelf_grasp_306 import planning as m
+from autolife_atlas_operations import planning as m
 
 
 def arm(tmp_path):

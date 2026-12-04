@@ -1,7 +1,7 @@
 import math
 import pytest
-from autolife_shelf_grasp_306.navigation_map import world_to_pixel,pixel_to_world,manual_pose
-from autolife_shelf_grasp_306.navigation_logic import navigation_summary
+from autolife_atlas_operations.navigation_map import world_to_pixel,pixel_to_world,manual_pose
+from autolife_atlas_operations.navigation_logic import navigation_summary
 
 
 def test_target_failure_is_not_hidden_by_ready_pose():

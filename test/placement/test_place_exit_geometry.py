@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
-from autolife_shelf_grasp_306.demo_planning import held_box_rotation,release_displacement,rank_place_ik
+from autolife_atlas_operations.demo_planning import held_box_rotation,release_displacement,rank_place_ik
 
 
 def test_complete_box_follows_grasped_object_without_shrinking():

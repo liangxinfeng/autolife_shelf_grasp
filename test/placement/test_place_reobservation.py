@@ -1,5 +1,5 @@
 import numpy as np
-from autolife_shelf_grasp_306.demo_surface import obstacle_boxes,retryable_placement_error
+from autolife_atlas_operations.demo_surface import obstacle_boxes,retryable_placement_error
 
 
 TABLE=dict(coef=[0,0,.75],minimum=[.2,-.3,.75],maximum=[.9,.3,.75],

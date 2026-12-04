@@ -2,9 +2,9 @@
 import numpy as np
 import pytest
 from test.visual_actions.test_visual_shape_position import scene,CFG
-from autolife_shelf_grasp_306.visual_depth_surface import coherent_frame,projected_surface,surface_pair,dominant_plane
-from autolife_shelf_grasp_306.visual_shape_position import position_from_shape
-from autolife_shelf_grasp_306.visual_registration import validate_surface
+from autolife_atlas_operations.visual_depth_surface import coherent_frame,projected_surface,surface_pair,dominant_plane
+from autolife_atlas_operations.visual_shape_position import position_from_shape
+from autolife_atlas_operations.visual_registration import validate_surface
 
 
 def test_coherence_does_not_fill_holes_or_mutate_input():

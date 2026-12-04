@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
 from types import SimpleNamespace
-from autolife_shelf_grasp_306.planning import (Planner,IKFailure,CollisionFailure,
+from autolife_atlas_operations.planning import (Planner,IKFailure,CollisionFailure,
     approach_candidates,reference_position,distance_to_polyline)
 
 
@@ -124,9 +124,9 @@ def test_late_failure_keeps_different_pregrasp_for_final_stationary_pass():
 
 
 def test_native_interpolation_rejection_tries_next_stationary_approach(monkeypatch):
-    from autolife_shelf_grasp_306.vendor_grasp_planning import VendorGraspPlanner
-    from autolife_shelf_grasp_306 import vendor_grasp_trajectory
-    from autolife_shelf_grasp_306.planning_control import PlanningControl
+    from autolife_atlas_operations.vendor_grasp_planning import VendorGraspPlanner
+    from autolife_atlas_operations import vendor_grasp_trajectory
+    from autolife_atlas_operations.planning_control import PlanningControl
     p=VendorGraspPlanner.__new__(VendorGraspPlanner)
     p.cfg={'arm':'left','up_torso':[0.,0.,1.],'T_wrist_tool_quat_xyzw':[0.,0.,0.,1.]};p.guard=SimpleNamespace(begin_fixed_neck=lambda q:None)
     p.configure_source=lambda q:None;p.context=PlanningControl();p.close=lambda:None
@@ -139,7 +139,7 @@ def test_native_interpolation_rejection_tries_next_stationary_approach(monkeypat
     def route(self,source,tcp,center,obj,flexible,started,yaw,profile):
         return dict(segments=[{'phase':ph,'waypoints':[source],'tcp_goal':center} for ph in ('pregrasp','grasp')],tcp=tcp,center=center,product=obj,yaw=yaw)
     monkeypatch.setattr(Planner,'_route',route)
-    monkeypatch.setattr('autolife_shelf_grasp_306.pregrasp_clearance.PregraspClearance',
+    monkeypatch.setattr('autolife_atlas_operations.pregrasp_clearance.PregraspClearance',
                         lambda *args:SimpleNamespace(check=lambda q:None,vertices=np.zeros((1,3))))
     attempts=[]
     def native(plan,cfg,*,pregrasp_boundary):
@@ -178,7 +178,7 @@ def test_no_tail_retry_for_grasp_failure_or_collision():
 
 
 def test_withdraw_freedom_preserves_initial_clearance_and_is_bounded():
-    from autolife_shelf_grasp_306.planning import withdrawal_freedom
+    from autolife_atlas_operations.planning import withdrawal_freedom
     for d in [-.01,0.,.02,.06]:assert withdrawal_freedom(d)==0.
     assert withdrawal_freedom(.08)==pytest.approx(.5)
     assert withdrawal_freedom(.1)==pytest.approx(1.)

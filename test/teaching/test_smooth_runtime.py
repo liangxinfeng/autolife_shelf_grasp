@@ -2,10 +2,10 @@ from copy import deepcopy
 import numpy as np
 import pytest
 from test.teaching.test_teaching import pose,draft
-from autolife_shelf_grasp_306.teaching_motion import compile_action,limits,stage_action
-from autolife_shelf_grasp_306.teaching_trajectory import plan,evaluate
-from autolife_shelf_grasp_306.visual_path_sampling import sample_count
-from autolife_shelf_grasp_306.trajectory_extrema import peak_absolute
+from autolife_atlas_operations.teaching_motion import compile_action,limits,stage_action
+from autolife_atlas_operations.teaching_trajectory import plan,evaluate
+from autolife_atlas_operations.visual_path_sampling import sample_count
+from autolife_atlas_operations.trajectory_extrema import peak_absolute
 from control_center_joint_control.joint_definitions import ALL_JOINTS,BODY_JOINTS,GRIPPER_JOINTS
 
 

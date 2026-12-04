@@ -2,9 +2,9 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.cleanup_catalog import enroll, save_types
-from autolife_shelf_grasp_306.cleanup_identity import STATE_PROMPT, TaughtCategories
-from autolife_shelf_grasp_306.table_cleanup import inspect_scene, candidates, report
+from autolife_atlas_operations.cleanup_catalog import enroll, save_types
+from autolife_atlas_operations.cleanup_identity import STATE_PROMPT, TaughtCategories
+from autolife_atlas_operations.table_cleanup import inspect_scene, candidates, report
 
 
 def test_distinct_views_keep_one_name_and_compete_against_other_categories():
@@ -47,7 +47,7 @@ def test_learned_name_survives_detector_renaming(tmp_path):
 
 def test_changed_view_requires_local_appearance_and_competes_with_similar_classes(monkeypatch):
     import base64
-    from autolife_shelf_grasp_306 import cleanup_identity as identity
+    from autolife_atlas_operations import cleanup_identity as identity
     parts=np.eye(2,dtype='<f2')
     profile=dict(labels=['reusable mug'],width=2,parts=base64.b64encode(parts.tobytes()).decode())
     example=dict(feature=[0,1],views=[[.6,.8]],profile=profile)
@@ -70,7 +70,7 @@ def test_changed_view_requires_local_appearance_and_competes_with_similar_classe
 def test_slender_review_preserves_recognized_container(tmp_path,monkeypatch,whole,crop,expected):
     import io,json
     from PIL import Image
-    from autolife_shelf_grasp_306 import qwen_rules
+    from autolife_atlas_operations import qwen_rules
     point=[500,500]
     replies={'T':{'table':[0,0,1000,1000]},'L':{'remove':[]},
              'N':{'items':[{'point_2d':point,'name':'wrinkled bag','decision':whole}]},

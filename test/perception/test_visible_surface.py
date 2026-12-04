@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.unregistered import visible_surface
-from autolife_shelf_grasp_306.bottle import DepthQualityError
+from autolife_atlas_operations.unregistered import visible_surface
+from autolife_atlas_operations.bottle import DepthQualityError
 
 
 def rounded_surface():
@@ -46,7 +46,7 @@ def test_camera_and_extent_use_same_reference_frame():
 
 
 def test_thin_visible_surface_does_not_invent_hidden_thickness(monkeypatch):
-    import autolife_shelf_grasp_306.unregistered as module
+    import autolife_atlas_operations.unregistered as module
     p=rounded_surface();p[:,2]*=.04
     pixels=np.c_[np.zeros(len(p)),np.linspace(1,99,len(p))]
     monkeypatch.setattr(module,'object_points',lambda *a:(p,pixels,(0,100)))
@@ -62,8 +62,8 @@ def test_thin_visible_surface_does_not_invent_hidden_thickness(monkeypatch):
 
 
 def test_small_depth_noise_at_measured_table_is_rejected(monkeypatch):
-    import autolife_shelf_grasp_306.unregistered as module
-    from autolife_shelf_grasp_306 import low_object_grasp
+    import autolife_atlas_operations.unregistered as module
+    from autolife_atlas_operations import low_object_grasp
     p=rounded_surface();p[:,2]*=.04
     pixels=np.c_[np.zeros(len(p)),np.linspace(1,99,len(p))]
     monkeypatch.setattr(module,'object_points',lambda *a:(p,pixels,(0,100)))
@@ -77,7 +77,7 @@ def test_small_depth_noise_at_measured_table_is_rejected(monkeypatch):
 
 
 def test_solid_directly_below_camera_needs_no_horizontal_view_vector(monkeypatch):
-    import autolife_shelf_grasp_306.unregistered as module
+    import autolife_atlas_operations.unregistered as module
     p=rounded_surface();pixels=np.c_[np.zeros(len(p)),np.linspace(1,99,len(p))]
     monkeypatch.setattr(module,'object_points',lambda *a:(p,pixels,(0,100)))
     mask=np.zeros((120,120),bool);mask[10:110,10:110]=True

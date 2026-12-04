@@ -1,24 +1,26 @@
 """Live segmentation/depth statistics only; does not enroll or move hardware."""
+from autolife_atlas_operations.bundle_layout import location
+from autolife_atlas_operations.bundle_layout import bundle_root, location
 import json,time,tempfile,os
 from pathlib import Path
 import cv2,numpy as np,yaml,rclpy
-from autolife_shelf_grasp_306.camera import Camera
-from autolife_shelf_grasp_306.robot import Robot
-from autolife_shelf_grasp_306.perception import Perception
-from autolife_shelf_grasp_306.core import ProductStore
-from autolife_shelf_grasp_306.bottle import object_points,horizontal_basis
+from autolife_atlas_operations.camera import Camera
+from autolife_atlas_operations.robot import Robot
+from autolife_atlas_operations.perception import Perception
+from autolife_atlas_operations.core import ProductStore
+from autolife_atlas_operations.bottle import object_points,horizontal_basis
 from autolife_handeye_calibration_306.core import Kinematics,TORSO
 from autolife_handeye_calibration_306.verification_core import camera_transform
 
 os.environ['ROS_DOMAIN_ID']='0';os.environ['RMW_IMPLEMENTATION']='rmw_cyclonedds_cpp'
 os.environ['CYCLONEDDS_URI']='<CycloneDDS><Domain><General><Interfaces><NetworkInterface name="lo"/></Interfaces></General><Discovery><ParticipantIndex>auto</ParticipantIndex><MaxAutoParticipantIndex>200</MaxAutoParticipantIndex></Discovery></Domain></CycloneDDS>'
-root=Path('/home/ubuntu/ros2_ws/src/autolife_shelf_grasp_306')
-cfg=yaml.safe_load((root/'config/grasp.yaml').read_text())
+root=bundle_root()
+cfg=yaml.safe_load((location(root, 'config/grasp.yaml')).read_text())
 cfg['generic_weights']='/tmp/shelf306_FastSAM-s.pt'
 cfg['classes']=[24,26,39,40,41,46,47,48,49,50,51,52,53,54,55]
 rclpy.init(args=[]);camera=Camera(cfg,'/tmp/shelf306_multi_preview.jpg');robot=Robot()
 try:
-    model=Perception(cfg,root);store=ProductStore(root/'data');fk=Kinematics(cfg['urdf_path'])
+    model=Perception(cfg,root);store=ProductStore(location(root, 'data'));fk=Kinematics(cfg['urdf_path'])
     calibration=json.loads(Path(cfg['calibration']).read_text())
     for iteration in range(3):
         frame,_=camera.get();items,elapsed=model.infer(frame,store)

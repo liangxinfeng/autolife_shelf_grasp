@@ -1,7 +1,7 @@
 from concurrent.futures import Future
 from types import SimpleNamespace as NS
 import pytest
-from autolife_shelf_grasp_306.navigation_logic import NavigationPause, LocalizationGate
+from autolife_atlas_operations.navigation_logic import NavigationPause, LocalizationGate
 
 
 def done(success=True,message=''):

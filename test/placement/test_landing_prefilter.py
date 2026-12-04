@@ -1,6 +1,6 @@
 import numpy as np
 from scipy.spatial.transform import Rotation
-from autolife_shelf_grasp_306.demo_planning import landing_candidate_mask,CLUTTER_MARGIN_M
+from autolife_atlas_operations.demo_planning import landing_candidate_mask,CLUTTER_MARGIN_M
 
 
 def test_keeps_empty_scene_and_clearly_free_candidates():

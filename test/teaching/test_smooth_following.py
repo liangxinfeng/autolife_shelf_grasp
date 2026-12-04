@@ -1,6 +1,6 @@
 import numpy as np
 from autolife_handeye_calibration_306.verification_trajectory import JointPath
-from autolife_shelf_grasp_306.motion import configure_grasp_path,Follower
+from autolife_atlas_operations.motion import configure_grasp_path,Follower
 
 def test_lagged_motor_has_continuous_progress_not_repeated_hard_clipping():
     p=configure_grasp_path(JointPath(['a'],[{'a':0.},{'a':80.}]),{})

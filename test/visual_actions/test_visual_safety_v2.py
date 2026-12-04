@@ -2,8 +2,8 @@ import json
 from types import SimpleNamespace as NS
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.visual_reference import ReferenceStore
-from autolife_shelf_grasp_306.pose_gripper_intent import stable_closing,manual_tick
+from autolife_atlas_operations.visual_reference import ReferenceStore
+from autolife_atlas_operations.pose_gripper_intent import stable_closing,manual_tick
 from control_center_joint_control.joint_definitions import ALL_JOINTS,JOINT_LIMITS
 
 
@@ -62,7 +62,7 @@ def test_manual_clamp_finishes_but_keeps_target_and_other_hand(monkeypatch):
 
 
 def test_readonly_refresh_waits_for_ros_after_real_hardware_response(monkeypatch):
-    from autolife_shelf_grasp_306.pose_feedback_read import PoseFeedbackRead
+    from autolife_atlas_operations.pose_feedback_read import PoseFeedbackRead
     from control_center_joint_control.joint_definitions import group_joint_names
     clock=[1.];monkeypatch.setattr('time.monotonic',lambda:clock[0]);values=q()
     groups={g:group_joint_names(g) for g in ('neck','leg_waist','left_arm','right_arm')}
@@ -81,11 +81,11 @@ def test_readonly_refresh_waits_for_ros_after_real_hardware_response(monkeypatch
 
 def test_body_only_save_and_mixed_action_roundtrip(tmp_path):
     from PyQt5 import QtWidgets as Q
-    from autolife_shelf_grasp_306.app import Window
-    from autolife_shelf_grasp_306.teaching_motion import compile_action
-    from autolife_shelf_grasp_306.teaching_trajectory import plan,evaluate
-    from autolife_shelf_grasp_306.action_studio import selected_frame_action
-    from autolife_shelf_grasp_306.pose_workspace_data import frame
+    from autolife_atlas_operations.app import Window
+    from autolife_atlas_operations.teaching_motion import compile_action
+    from autolife_atlas_operations.teaching_trajectory import plan,evaluate
+    from autolife_atlas_operations.action_studio import selected_frame_action
+    from autolife_atlas_operations.pose_workspace_data import frame
     from control_center_joint_control.joint_definitions import GRIPPER_JOINTS,BODY_JOINTS
     app=Q.QApplication.instance() or Q.QApplication([])
     root=tmp_path/'root';(root/'data').mkdir(parents=True);run=tmp_path/'run';run.mkdir()
@@ -117,14 +117,14 @@ def test_body_only_save_and_mixed_action_roundtrip(tmp_path):
         assert set(values(selected_frame_action(r,2),entry))=={jaw(entry)}
         assert 'keep_grippers_at' not in selected_frame_action(r,1)
         assert 'keep_grippers_at' not in compile_action(dict(frames=[frame('旧姿态',actual)]))
-        from autolife_shelf_grasp_306.workspace_reset import reset_record
+        from autolife_atlas_operations.workspace_reset import reset_record
         reset=reset_record(dict(workspace_reset_joints=body,workspace_pose_speed_percent=60),actual)
         assert set(values(reset,entry))=={jaw(entry)}
     finally:p.dirty=False;w.studio.editor.dirty=False;w.close();app.processEvents()
 
 
 def test_body_only_capture_accepts_jaw_motion_but_requires_body_feedback():
-    from autolife_shelf_grasp_306.teaching_feedback import FeedbackState
+    from autolife_atlas_operations.teaching_feedback import FeedbackState
     from control_center_joint_control.joint_definitions import BODY_JOINTS
     f=FeedbackState();v=q();f.values=v;f.speeds=dict.fromkeys(v,0.)
     f.stamp=10.;f.error='';f.lost=['Joint_Right_Gripper']
@@ -139,7 +139,7 @@ def test_body_only_capture_accepts_jaw_motion_but_requires_body_feedback():
 
 def test_save_pose_keeps_intended_width_not_loaded_measurement(tmp_path):
     from PyQt5 import QtWidgets as Q
-    from autolife_shelf_grasp_306.app import Window
+    from autolife_atlas_operations.app import Window
     app=Q.QApplication.instance() or Q.QApplication([])
     root=tmp_path/'root';root.mkdir();(root/'data').mkdir();run=root/'run';run.mkdir()
     w=Window(root,run,start_worker=False);w.timer.stop();w.busy=False;page=w.pose_workspace

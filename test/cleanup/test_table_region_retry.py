@@ -1,5 +1,5 @@
 import numpy as np
-from autolife_shelf_grasp_306.table_cleanup import missed_table_regions,report
+from autolife_atlas_operations.table_cleanup import missed_table_regions,report
 
 def test_search_table_coordinates_and_exclude_the_table():
     f={'image':np.zeros((30,40,3),np.uint8)}

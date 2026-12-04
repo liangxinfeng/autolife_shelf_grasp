@@ -1,4 +1,4 @@
-from autolife_shelf_grasp_306.prepare import ready_after_place
+from autolife_atlas_operations.prepare import ready_after_place
 from control_center_joint_control.joint_definitions import GROUPS
 
 def setup():

@@ -1,9 +1,9 @@
 import numpy as np
 import pytest
 from types import SimpleNamespace
-from autolife_shelf_grasp_306.demo_surface import surfaces,obstacle_boxes
-from autolife_shelf_grasp_306.demo_config import DEFAULTS
-from autolife_shelf_grasp_306.demo_planning import placement_candidates,rank_place_ik,IKFailure
+from autolife_atlas_operations.demo_surface import surfaces,obstacle_boxes
+from autolife_atlas_operations.demo_config import DEFAULTS
+from autolife_atlas_operations.demo_planning import placement_candidates,rank_place_ik,IKFailure
 
 
 def patch(height=.9):

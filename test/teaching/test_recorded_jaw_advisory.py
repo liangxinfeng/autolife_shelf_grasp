@@ -1,6 +1,6 @@
 from types import SimpleNamespace as NS
 import pytest
-from autolife_shelf_grasp_306.teaching_gripper_follow import check
+from autolife_atlas_operations.teaching_gripper_follow import check
 from control_center_joint_control.joint_definitions import GRIPPER_JOINTS, JOINT_LIMITS
 
 @pytest.mark.parametrize('actual,target',[(237.794626,222.64),(10.,JOINT_LIMITS[GRIPPER_JOINTS[0]][1]),(370.,10.)])
@@ -28,8 +28,8 @@ def test_invalid_feedback_or_limits_still_block(actual,target):
 @pytest.mark.parametrize('jaw_mode',['frozen_open','frozen_closed','wrong_direction'])
 def test_continuous_playback_completes_on_recorded_time_with_jaw_lag(tmp_path,monkeypatch,jaw_mode):
     from test.teaching.test_recorded_timing import fixture,Controller
-    from autolife_shelf_grasp_306.teaching_motion import compile_action
-    from autolife_shelf_grasp_306.teaching_replay import plan,advance
+    from autolife_atlas_operations.teaching_motion import compile_action
+    from autolife_atlas_operations.teaching_replay import plan,advance
     d,t,q,entry=fixture(tmp_path,seconds=6.)
     r,segs,_=plan(compile_action(d),entry,tmp_path)
     clock=[0.];monkeypatch.setattr('time.monotonic',lambda:clock[0])
@@ -52,8 +52,8 @@ def test_continuous_playback_completes_on_recorded_time_with_jaw_lag(tmp_path,mo
 @pytest.mark.parametrize('fault',['lost','nan','body'])
 def test_hard_faults_still_stop_before_output(tmp_path,monkeypatch,fault):
     from test.teaching.test_recorded_timing import fixture,Controller
-    from autolife_shelf_grasp_306.teaching_motion import compile_action
-    from autolife_shelf_grasp_306.teaching_replay import plan,advance
+    from autolife_atlas_operations.teaching_motion import compile_action
+    from autolife_atlas_operations.teaching_replay import plan,advance
     d,t,q,entry=fixture(tmp_path,seconds=6.)
     r,segs,_=plan(compile_action(d),entry,tmp_path)
     clock=[0.];monkeypatch.setattr('time.monotonic',lambda:clock[0])

@@ -2,8 +2,8 @@
 import numpy as np
 import pytest
 from types import SimpleNamespace
-from autolife_shelf_grasp_306.grounded_sam2 import normalize_prompt,prompt_for,select_boxes,local_model_paths
-from autolife_shelf_grasp_306.perception import Perception,model_paths
+from autolife_atlas_operations.grounded_sam2 import normalize_prompt,prompt_for,select_boxes,local_model_paths
+from autolife_atlas_operations.perception import Perception,model_paths
 
 
 @pytest.mark.parametrize('text,result',[

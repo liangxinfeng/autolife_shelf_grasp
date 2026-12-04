@@ -1,5 +1,5 @@
 import pytest
-from autolife_shelf_grasp_306.vendor_grasp_trajectory import NativeTrajectoryAdapter
+from autolife_atlas_operations.vendor_grasp_trajectory import NativeTrajectoryAdapter
 
 
 def adapter():
@@ -48,7 +48,7 @@ def test_checked_paths_in_streamed_return(situation,method):
     from types import SimpleNamespace
     from unittest.mock import Mock
     from autolife_handeye_calibration_306.core import BODY,NECK,ARMS
-    from autolife_shelf_grasp_306.vendor_grasp_trajectory import NativeTrajectoryAdapter
+    from autolife_atlas_operations.vendor_grasp_trajectory import NativeTrajectoryAdapter
     q=dict.fromkeys(BODY+NECK+ARMS['left']+ARMS['right'],0.)
     active=BODY[2:]+ARMS['left']
     p=dict(source_q=q,controlled_joints=active,config=dict(arm='left'))
@@ -77,7 +77,7 @@ def test_tracking_delay_reuses_issued_route_without_a_dense_recheck(carrying):
     from types import SimpleNamespace
     from unittest.mock import Mock
     from autolife_handeye_calibration_306.core import BODY,NECK,ARMS
-    from autolife_shelf_grasp_306.measured_path import CheckedGraspBlock
+    from autolife_atlas_operations.measured_path import CheckedGraspBlock
     names=BODY+ARMS['left']+ARMS['right']
     joint=ARMS['left'][0];source=dict.fromkeys(names+NECK,0.)
     rows=[[x if n==joint else 0. for n in names] for x in range(15)]
@@ -93,7 +93,7 @@ def test_tracking_delay_reuses_issued_route_without_a_dense_recheck(carrying):
 def test_displaced_passive_body_is_validated_once_for_remaining_block():
     from unittest.mock import Mock
     from autolife_handeye_calibration_306.core import BODY,NECK,ARMS
-    from autolife_shelf_grasp_306.measured_path import CheckedGraspBlock
+    from autolife_atlas_operations.measured_path import CheckedGraspBlock
     names=BODY+ARMS['left']+ARMS['right']; source=dict.fromkeys(names+NECK,0.)
     joint=ARMS['left'][0];rows=[[i if n==joint else 0. for n in names] for i in range(12)]
     review=Mock(carrying=True)
@@ -108,7 +108,7 @@ def test_displaced_passive_body_is_validated_once_for_remaining_block():
 def test_lag_before_bend_checks_join_and_never_publishes_a_collision():
     from unittest.mock import Mock
     from autolife_handeye_calibration_306.core import ARMS,BODY,NECK
-    from autolife_shelf_grasp_306.measured_path import CheckedGraspBlock
+    from autolife_atlas_operations.measured_path import CheckedGraspBlock
     names=BODY+ARMS['left']+ARMS['right']; source=dict.fromkeys(names+NECK,0.)
     first,second=ARMS['left'][:2]
     points=[(i,0.) for i in range(7)]+[(6.,i) for i in range(1,7)]
@@ -126,7 +126,7 @@ def test_lag_before_bend_checks_join_and_never_publishes_a_collision():
 
 
 def test_return_handoff_follows_single_endpoint_without_intermediate_hold():
-    from autolife_shelf_grasp_306.vendor_grasp_trajectory import finish_return
+    from autolife_atlas_operations.vendor_grasp_trajectory import finish_return
     t = [0.0]
     samples = iter([9.05, 4.56, 1.6, 0.4])
     def feedback():
@@ -137,7 +137,7 @@ def test_return_handoff_follows_single_endpoint_without_intermediate_hold():
 
 
 def test_return_handoff_does_not_require_arrival_and_honours_stop():
-    from autolife_shelf_grasp_306.vendor_grasp_trajectory import finish_return
+    from autolife_atlas_operations.vendor_grasp_trajectory import finish_return
     t = [0.0]
     def lag():
         t[0] += 0.1
@@ -152,7 +152,7 @@ def test_return_handoff_does_not_require_arrival_and_honours_stop():
 def test_return_speed_reserves_tracking_room_only_for_joint_path_bends():
     import numpy as np
     from unittest.mock import Mock
-    from autolife_shelf_grasp_306.vendor_grasp_trajectory import return_speed_limit
+    from autolife_atlas_operations.vendor_grasp_trajectory import return_speed_limit
     path=Mock()
     path.curve.side_effect=[np.array([[1.,0.],[1.,0.]]),np.array([[30.,0.],[0.,30.]])]
     limits=return_speed_limit(path,np.array([.2,.8]))

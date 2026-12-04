@@ -2,7 +2,7 @@
 import argparse
 import json
 import numpy as np
-from autolife_shelf_grasp_306.planning import Planner
+from autolife_atlas_operations.planning import Planner
 
 parser=argparse.ArgumentParser()
 parser.add_argument('plans',nargs='+')

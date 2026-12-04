@@ -2,8 +2,8 @@ import json
 from concurrent.futures import Future
 from types import SimpleNamespace as NS
 import pytest
-from autolife_shelf_grasp_306.feedback_refresh import GroupRead,FeedbackReadUnavailable,wait_for_measured
-from autolife_shelf_grasp_306.held_receipt import has_held,release_payload
+from autolife_atlas_operations.feedback_refresh import GroupRead,FeedbackReadUnavailable,wait_for_measured
+from autolife_atlas_operations.held_receipt import has_held,release_payload
 
 
 def test_release_pending_success_and_retreat_failure(tmp_path):
@@ -64,7 +64,7 @@ def test_persistent_loss_cancel_and_eventual_recovery():
 
 
 def test_stale_pre_enable_snapshot_has_recoverable_feedback_code():
-    from autolife_shelf_grasp_306.feedback_refresh import await_snapshot
+    from autolife_atlas_operations.feedback_refresh import await_snapshot
     with pytest.raises(FeedbackReadUnavailable) as missing:
         await_snapshot(lambda:{'shoulder':0.},lambda:None,{'shoulder':4.},timeout=0.)
     assert missing.value.code=='FEEDBACK_UNAVAILABLE'

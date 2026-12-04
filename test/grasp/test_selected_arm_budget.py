@@ -2,7 +2,7 @@
 from types import SimpleNamespace as NS
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306 import arm_selection as a,reach_precheck as r,planning_control as pc
+from autolife_atlas_operations import arm_selection as a,reach_precheck as r,planning_control as pc
 
 
 def make_pool(monkeypatch,rows,finish_time=1.):
@@ -74,7 +74,7 @@ def test_every_allowed_hand_needs_evidence_before_proposing_a_new_stop(monkeypat
 
 @pytest.mark.parametrize('outcome',['recovered','second_exit','deadline','cancel','exit_during_screen'])
 def test_solver_exit_recovery_is_bounded_to_one_fresh_process(monkeypatch,outcome):
-    from autolife_shelf_grasp_306.vendor_ik_process import VendorSolverExited
+    from autolife_atlas_operations.vendor_ik_process import VendorSolverExited
     fault=VendorSolverExited(20,-11,'ik',dict(pose=[.4,.1,.5,0.,0.,0.,1.]))
     screen=[dict(arm='left',status='unresolved',solver_exit=fault.details)] if outcome=='exit_during_screen' else []
     pool,now,_,_=make_pool(monkeypatch,screen)

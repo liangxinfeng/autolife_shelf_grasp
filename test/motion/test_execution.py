@@ -4,7 +4,7 @@ import sys
 import pytest
 import numpy as np
 from types import SimpleNamespace
-from autolife_shelf_grasp_306 import execution as e
+from autolife_atlas_operations import execution as e
 from autolife_handeye_calibration_306.core import ARMS,BODY,NECK
 
 
@@ -110,13 +110,13 @@ def test_execution_finishes_without_stop(tmp_path,monkeypatch,mode,handoff='unch
     import autolife_handeye_calibration_306.core as core
     monkeypatch.setattr(core,'digest',lambda _:'hash')
     monkeypatch.setattr(core,'Kinematics',lambda _:SimpleNamespace(fk=lambda *args:np.eye(4)))
-    from autolife_shelf_grasp_306.calibration_profiles import CalibrationProfiles
+    from autolife_atlas_operations.calibration_profiles import CalibrationProfiles
     # Isolate model/camera resources while retaining the executor's digest check.
     monkeypatch.setattr(CalibrationProfiles,'resolve',lambda self,cfg:({},'hash'))
-    from autolife_shelf_grasp_306 import prepare
+    from autolife_atlas_operations import prepare
     monkeypatch.setattr(prepare,'digest',lambda _:'hash')
     if mode.startswith('grasp_place') or mode.startswith('grasp_observe'):
-        from autolife_shelf_grasp_306 import demo_protocol
+        from autolife_atlas_operations import demo_protocol
         monkeypatch.setattr(demo_protocol,'validate_place',lambda *args:None)
         monkeypatch.setattr(demo_protocol,'StationaryBaseGuard',lambda node:SimpleNamespace(last=True,check=lambda:None,close=lambda:None))
     cfg={'arm':'left','head_offsets_deg':[0.,0.,0.],'reset_hardware_enabled':True,'plan_ttl_sec':20,'urdf_path':'fake','reset_tolerance_deg':1.,
@@ -140,7 +140,7 @@ def test_execution_finishes_without_stop(tmp_path,monkeypatch,mode,handoff='unch
         curve.write_text(json.dumps(dict(hardware='dm_type1',measured=True,
             arms={'left':[[0.,330.],[45.,180.],[90.,10.]]})))
         cfg['gripper_width_calibration']=str(curve)
-        from autolife_shelf_grasp_306.grip_width import closing_command
+        from autolife_atlas_operations.grip_width import closing_command
         plan.update(grasp_width_m=.05,grip_command=closing_command(.05,50.,cfg))
         plan.update(kind='grasp',geometry_version=2,tcp=[0,0,0],up_torso=[0,0,-1],calibration_sha256='hash',tcp_offset_mm=15.,
                     plan_id='plan-token',run_id=tmp_path.name,prepare_token='reset-token',

@@ -3,7 +3,7 @@ import hashlib
 from types import SimpleNamespace as NS
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.visual_reference import ReferenceStore,make_binding,corrected_tcp
+from autolife_atlas_operations.visual_reference import ReferenceStore,make_binding,corrected_tcp
 from control_center_joint_control.joint_definitions import JOINT_LIMITS
 
 
@@ -45,7 +45,7 @@ def test_supplement_position_never_replaces_saved_initial_anchor(tmp_path):
 
 
 def test_worker_compatibility_does_not_capture_recognize_or_refresh(tmp_path):
-    from autolife_shelf_grasp_306.visual_action_worker import VisualActions
+    from autolife_atlas_operations.visual_action_worker import VisualActions
     store,ident,geo,old,_=fixture(tmp_path)
     class Forbidden:
         def __getattr__(self,name):pytest.fail('Unexpected hardware/perception access: '+name)
@@ -57,15 +57,15 @@ def test_worker_compatibility_does_not_capture_recognize_or_refresh(tmp_path):
 
 def test_ui_binding_no_worker_request_and_survives_camera_unavailable(tmp_path,monkeypatch):
     from PyQt5 import QtWidgets as Q
-    from autolife_shelf_grasp_306.visual_action_panel import VisualPanel
-    from autolife_shelf_grasp_306.pose_workspace_data import PoseStore,frame,compose
-    from autolife_shelf_grasp_306.teaching_library import TeachingLibrary
+    from autolife_atlas_operations.visual_action_panel import VisualPanel
+    from autolife_atlas_operations.pose_workspace_data import PoseStore,frame,compose
+    from autolife_atlas_operations.teaching_library import TeachingLibrary
     app=Q.QApplication.instance() or Q.QApplication([])
     store,ident,geo,old,_=fixture(tmp_path)
-    monkeypatch.setattr('autolife_shelf_grasp_306.pose_geometry.ModelGeometry',lambda _:geo)
+    monkeypatch.setattr('autolife_atlas_operations.pose_geometry.ModelGeometry',lambda _:geo)
     workspace=NS(owner=NS(),available=lambda:None,studio=NS(cfg={'urdf_path':str(geo.path)},library=NS(directory=store.directory.parent),
         visual=NS(busy=False,request=lambda *a,**kw:pytest.fail('No vision request when saving'))))
-    from autolife_shelf_grasp_306.pose_workspace import PoseWorkspace
+    from autolife_atlas_operations.pose_workspace import PoseWorkspace
     p=VisualPanel(workspace);workspace.visual_panel=p;workspace.tcp_geometry=geo
     spec=dict(side='auto',mode='position',reference=ident);row=frame('双手',joints())
     try:

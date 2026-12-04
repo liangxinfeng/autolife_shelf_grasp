@@ -9,7 +9,7 @@ from unittest.mock import patch
 import pytest
 from control_center_joint_control.joint_definitions import ALL_JOINTS, JOINT_LIMITS, GROUP_ORDER, GROUPS
 from control_center_joint_control.joint_bridge import JointBridge
-from autolife_shelf_grasp_306.action_pose_arrival import settled_arm_arrival, PoseEnvelope
+from autolife_atlas_operations.action_pose_arrival import settled_arm_arrival, PoseEnvelope
 
 
 def fixture():
@@ -117,7 +117,7 @@ def test_stability_drift_gap_and_goal_change_reset():
 
 
 def receipt_class(tmp_path):
-    from autolife_shelf_grasp_306.pose_execution_bridge import make_bridge
+    from autolife_atlas_operations.pose_execution_bridge import make_bridge
     return make_bridge(JointBridge,NS(owner=NS(run=tmp_path)))
 
 
@@ -146,7 +146,7 @@ def test_published_frame_advances_from_feedback_without_reissuing_arm_hold(tmp_p
 
 
 def test_real_343_encoder_sample_can_be_used_as_legal_start_without_mutation():
-    from autolife_shelf_grasp_306.teaching_motion import measured_joints,measured_position
+    from autolife_atlas_operations.teaching_motion import measured_joints,measured_position
     from control_center_joint_control.joint_definitions import JOINT_LIMITS
     _,feedback=fixture()
     feedback['Joint_Right_Shoulder_Outer']=9.514312744140623
@@ -159,7 +159,7 @@ def test_real_343_encoder_sample_can_be_used_as_legal_start_without_mutation():
 
 
 def test_real_urdf_envelope_if_available():
-    from autolife_shelf_grasp_306.runtime_config import load_config
+    from autolife_atlas_operations.runtime_config import load_config
     cfg=load_config(Path(__file__).parents[2])
     env=PoseEnvelope(cfg['urdf_path'])
     b,goal=fixture()

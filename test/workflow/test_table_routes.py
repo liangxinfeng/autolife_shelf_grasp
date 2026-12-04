@@ -5,11 +5,11 @@ import uuid
 import pytest
 from test.workflow.test_task_combinations import window,qt,action_record,held,finish_motion
 from test.cleanup.test_table_cleanup import seen
-from autolife_shelf_grasp_306 import disposal, parallel_prepare_ui
-from autolife_shelf_grasp_306.cleanup_catalog import save_types
-from autolife_shelf_grasp_306.task_flow import validate_navigation_step,Cursor
-from autolife_shelf_grasp_306.task_flow_ui import FlowDialog
-from autolife_shelf_grasp_306.table_visits import CURRENT,POSE_GOAL
+from autolife_atlas_operations import disposal, parallel_prepare_ui
+from autolife_atlas_operations.cleanup_catalog import save_types
+from autolife_atlas_operations.task_flow import validate_navigation_step,Cursor
+from autolife_atlas_operations.task_flow_ui import FlowDialog
+from autolife_atlas_operations.table_visits import CURRENT,POSE_GOAL
 
 @pytest.mark.parametrize('sites,loop,counts,expected',[
     (['A'],False,[2],['A','桶']),
@@ -38,7 +38,7 @@ def run_route(window,qt,monkeypatch,sites,loop,counts,expected,replay=None):
     f.results.enqueue=lambda receipt,text:receipts.append((receipt,text))
     nav.data.update(names=['A','B链','桶'],parking_chains={'B链':{'points':[[1,1],[2,1]]}},pose=[1.,2.,.3])
     if replay:
-        from autolife_shelf_grasp_306.operation_docking import chain_api
+        from autolife_atlas_operations.operation_docking import chain_api
         chain=dict(replay.get('chain',dict(points=[[1,1],[2,1]],spacing=.05)),name='B链')
         nav.data['parking_chains']['B链']=chain
         fingerprint=chain_api().chain_fingerprint(chain)
@@ -75,7 +75,7 @@ def run_route(window,qt,monkeypatch,sites,loop,counts,expected,replay=None):
             if replay:
                 dispatches.append('return_dock' in cmd)
                 if cmd.get('return_dock'):
-                    from autolife_shelf_grasp_306.navigation_bridge import navigation_request
+                    from autolife_atlas_operations.navigation_bridge import navigation_request
                     service,request,_=navigation_request(cmd,nav.data['parking_chains'])
                     assert service=='return_pose'
                     if 'goal' in replay:assert [request.x,request.y,request.yaw]==pytest.approx(replay['goal'])
@@ -147,7 +147,7 @@ def test_bound_chain_returns_to_last_item(window,qt,monkeypatch):
 
 
 def test_return_memory_is_scoped_and_never_reselects_unconfirmed_items():
-    from autolife_shelf_grasp_306.return_pick import pending_targets,preferred
+    from autolife_atlas_operations.return_pick import pending_targets,preferred
     t=dict(map='A',chain='桌',point=[1.,2.,.6])
     info=dict(receipt='old',targets=[dict(return_target=t)])
     assert pending_targets(info,'A','桌')==[t] and not pending_targets(info,'B','桌')
@@ -159,8 +159,8 @@ def test_return_memory_is_scoped_and_never_reselects_unconfirmed_items():
 
 
 def test_return_dock_must_match_chain_revision_and_task_destination():
-    from autolife_shelf_grasp_306.navigation_bridge import navigation_request
-    from autolife_shelf_grasp_306.operation_docking import chain_api
+    from autolife_atlas_operations.navigation_bridge import navigation_request
+    from autolife_atlas_operations.operation_docking import chain_api
     chain=dict(name='桌',points=[[0,0],[1,0]])
     cmd=dict(name='桌',workflow=True,return_dock=dict(index=1,fingerprint=chain_api().chain_fingerprint(chain)))
     assert navigation_request(cmd,{'桌':chain})[0]=='return_pose'
@@ -170,8 +170,8 @@ def test_return_dock_must_match_chain_revision_and_task_destination():
 
 
 def test_return_pose_uses_real_service_and_actual_manager_status_label():
-    from autolife_shelf_grasp_306.navigation_bridge import navigation_request
-    from autolife_shelf_grasp_306.navigation_logic import GoalProgress
+    from autolife_atlas_operations.navigation_bridge import navigation_request
+    from autolife_atlas_operations.navigation_logic import GoalProgress
     service,request,label=navigation_request(dict(name=POSE_GOAL,workflow=True,return_pose=[1.,2.,.3]))
     assert (service,request.frame_id,request.x,request.y,request.yaw)==('return_pose','map',1.,2.,.3)
     progress=GoalProgress(label,0.)
@@ -199,7 +199,7 @@ def test_loop_without_cleanup_continues_until_stopped(window,qt):
 
 def test_inventory_uses_confirmed_picks_and_keeps_uncertainty():
     from types import SimpleNamespace as NS
-    from autolife_shelf_grasp_306 import table_visits as v
+    from autolife_atlas_operations import table_visits as v
     c=NS(step={'tables':['A','B']},index=0,step_id='one',metadata={'automatic':{'mode':'loop'}})
     def scene(ids,partial=False):
         items=[dict(id=i,cleanup={'kind':'纸团'}) for i in ids]
@@ -221,8 +221,8 @@ def test_inventory_uses_confirmed_picks_and_keeps_uncertainty():
 
 def test_table1_relabelled_remainder_is_settled_once():
     from types import SimpleNamespace
-    from autolife_shelf_grasp_306 import table_visits as v
-    from autolife_shelf_grasp_306.return_pick import pending_targets
+    from autolife_atlas_operations import table_visits as v
+    from autolife_atlas_operations.return_pick import pending_targets
     c=SimpleNamespace(step={'tables':['餐桌1','餐桌2']},index=0,step_id='first',
                       metadata={'automatic':{'mode':'loop'}})
     def row(i,name,point,x):
@@ -252,7 +252,7 @@ def test_table1_relabelled_remainder_is_settled_once():
 
 def test_two_close_scraps_remain_independent_and_keep_last_depth():
     from types import SimpleNamespace
-    from autolife_shelf_grasp_306 import table_visits as v
+    from autolife_atlas_operations import table_visits as v
     c=SimpleNamespace(step={'tables':['桌']},index=0,step_id='trip',metadata={})
     def row(i,x):
         return dict(id=i,cleanup={'kind':'scrap'},return_target=dict(
@@ -270,8 +270,8 @@ def test_two_close_scraps_remain_independent_and_keep_last_depth():
 @pytest.mark.parametrize('features,expect_direct',[([[1.,0.],[0.,1.]],True),([[1.,0.],[1.,0.]],False)])
 def test_partially_occluded_neighbours_return_only_to_identifiable_remainder(features,expect_direct):
     from types import SimpleNamespace
-    from autolife_shelf_grasp_306 import table_visits as v
-    from autolife_shelf_grasp_306.return_pick import pending_targets
+    from autolife_atlas_operations import table_visits as v
+    from autolife_atlas_operations.return_pick import pending_targets
     c=SimpleNamespace(step={'tables':['A','B']},index=0,step_id='first',metadata={'automatic':{'mode':'loop'}})
     def row(i,x,feature):
         return dict(id=i,cleanup={'kind':'scrap'},cleanup_feature=feature,
@@ -294,7 +294,7 @@ def test_partially_occluded_neighbours_return_only_to_identifiable_remainder(fea
 
 def test_feature_dropout_then_relabel_without_depth():
     from types import SimpleNamespace
-    from autolife_shelf_grasp_306 import table_visits as v
+    from autolife_atlas_operations import table_visits as v
     c=SimpleNamespace(step={'tables':['A']},index=0,step_id='first',metadata={})
     for ident,name,x,f in ((1,'纸屑',20,[1.,0.]),(2,'纸屑',21,None),(3,'scrap',440,[1.,0.])):
         item=dict(id=ident,cleanup={'kind':name},box=[x,15,x+25,35],cleanup_feature=f)
@@ -305,7 +305,7 @@ def test_feature_dropout_then_relabel_without_depth():
 
 def test_finished_loop_retires_queued_directions_only(qt,monkeypatch):
     from PyQt5.QtCore import QObject
-    from autolife_shelf_grasp_306.task_speech import ResultSpeech
+    from autolife_atlas_operations.task_speech import ResultSpeech
     owner=QObject();voice=ResultSpeech(owner)
     played=[]
     def start(key,line):
@@ -322,7 +322,7 @@ def test_finished_loop_retires_queued_directions_only(qt,monkeypatch):
 
 def test_retry_uses_new_ids_and_one_trip_per_failed_object():
     from types import SimpleNamespace as NS
-    from autolife_shelf_grasp_306 import table_visits as v
+    from autolife_atlas_operations import table_visits as v
     c=NS(step={'tables':['A','B']},index=0,step_id='trip1',metadata={'automatic':{'mode':'loop'}})
     def scan(*rows):
         items=[dict(id=k,cleanup={'kind':name,'box':[x,30,x+50,80]}) for k,name,x in rows]

@@ -5,7 +5,7 @@ import numpy as np
 from types import SimpleNamespace
 from autolife_handeye_calibration_306.core import BODY,ARMS,NECK
 from control_center_joint_control.joint_definitions import GROUPS
-from autolife_shelf_grasp_306.vendor_place_trajectory import build_blocks,validate_blocks,execute_blocks
+from autolife_atlas_operations.vendor_place_trajectory import build_blocks,validate_blocks,execute_blocks
 
 
 def fixture(side='right'):

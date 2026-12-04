@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace as NS
 import pytest
-from autolife_shelf_grasp_306.cleanup_observation import load_preference,save_arrival
+from autolife_atlas_operations.cleanup_observation import load_preference,save_arrival
 
 
 def receipt(tmp):

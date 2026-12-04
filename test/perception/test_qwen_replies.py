@@ -4,8 +4,8 @@ from unittest.mock import patch,Mock
 import requests
 import pytest
 from PIL import Image
-from autolife_shelf_grasp_306 import qwen_rules as rules
-from autolife_shelf_grasp_306.qwen_recognition import LocalQwen
+from autolife_atlas_operations import qwen_rules as rules
+from autolife_atlas_operations.qwen_recognition import LocalQwen
 
 @pytest.mark.parametrize('rule,value',[
  ('T',{'table':[0,1,900,999]}),('T',{'table':None}),
@@ -73,7 +73,7 @@ def test_protect_whole_tissue_supply_but_keep_detached_scrap_eligible():
 
 def test_review_uses_same_whole_instance_for_point_inside_print():
     import numpy as np
-    from autolife_shelf_grasp_306.point_selection import choose_mask
+    from autolife_atlas_operations.point_selection import choose_mask
     masks=np.zeros((3,100,130),bool)
     masks[0,40:52,52:64]=True
     masks[1,20:80,26:94]=True
@@ -103,6 +103,6 @@ def test_missing_full_frame_box_preserves_crop_candidate():
 
 
 def test_protected_object_and_review_never_enter_cleanup_queue_without_reason():
-    from autolife_shelf_grasp_306.table_cleanup import candidates
+    from autolife_atlas_operations.table_cleanup import candidates
     items=[dict(id=i,cleanup=dict(on_table=True,decision=d,reason='')) for i,d in enumerate(('KEEP','REVIEW','CLEAR'))]
     assert candidates(items)==[2]

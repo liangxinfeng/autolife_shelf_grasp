@@ -4,10 +4,10 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306 import execution as executor
-from autolife_shelf_grasp_306.arm_selection import gripper_targets,gripper_name
-from autolife_shelf_grasp_306.core import open_tolerance
-from autolife_shelf_grasp_306.motion import Arrival
+from autolife_atlas_operations import execution as executor
+from autolife_atlas_operations.arm_selection import gripper_targets,gripper_name
+from autolife_atlas_operations.core import open_tolerance
+from autolife_atlas_operations.motion import Arrival
 
 
 @pytest.mark.parametrize('arm',['left','right'])

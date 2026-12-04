@@ -1,7 +1,7 @@
 import itertools
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.demo_planning import placement_trials,jaw_envelope_bounds
+from autolife_atlas_operations.demo_planning import placement_trials,jaw_envelope_bounds
 
 
 def test_deadline_prefix_covers_headings_positions_and_branches():

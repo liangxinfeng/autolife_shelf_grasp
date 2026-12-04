@@ -1,11 +1,11 @@
 import json
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.unregistered import target_id,same_target,temporary_product,estimate_temporary,combine_product
-from autolife_shelf_grasp_306.bottle import DepthQualityError
-from autolife_shelf_grasp_306.demo_config import require_placeable,footprint_radius,validate
-from autolife_shelf_grasp_306.placement_request import new_standalone_request,standalone_source
-from autolife_shelf_grasp_306.core import atomic_json
+from autolife_atlas_operations.unregistered import target_id,same_target,temporary_product,estimate_temporary,combine_product
+from autolife_atlas_operations.bottle import DepthQualityError
+from autolife_atlas_operations.demo_config import require_placeable,footprint_radius,validate
+from autolife_atlas_operations.placement_request import new_standalone_request,standalone_source
+from autolife_atlas_operations.core import atomic_json
 
 
 def item(label='bottle'):
@@ -64,7 +64,7 @@ def test_bad_geometry_cannot_place(field,value):
 
 
 def test_unknown_solid_uses_observed_top_not_fake_thickness(monkeypatch):
-    import autolife_shelf_grasp_306.unregistered as module
+    import autolife_atlas_operations.unregistered as module
     y,x=np.meshgrid(np.linspace(.075,.125,40),np.linspace(.58,.62,40))
     top=np.c_[x.ravel(),y.ravel(),np.full(x.size,.18)]
     z,y=np.meshgrid(np.linspace(.10,.18,40),np.linspace(.075,.125,40))

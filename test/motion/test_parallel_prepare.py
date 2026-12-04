@@ -4,7 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306 import parallel_prepare as p
+from autolife_atlas_operations import parallel_prepare as p
 
 
 def config(tmp_path):
@@ -23,8 +23,8 @@ def test_preparation_process_single_lease_and_handoff(monkeypatch,tmp_path,kind,
     manual=fault in ('manual_left','manual_right')
     side=fault.split('_')[1] if manual else None
     import yaml,rclpy
-    from autolife_shelf_grasp_306 import execution as e
-    from autolife_shelf_grasp_306 import trajectory_preload,feedback_refresh,pose_manual_session,demo_protocol
+    from autolife_atlas_operations import execution as e
+    from autolife_atlas_operations import trajectory_preload,feedback_refresh,pose_manual_session,demo_protocol
     import autolife_handeye_calibration_306.bridge as bridge
     cfg=config(tmp_path);(tmp_path/'config').mkdir();(tmp_path/'config/grasp.yaml').write_text(yaml.safe_dump(cfg))
     (tmp_path/'heartbeat').touch();now=[100.];monkeypatch.setattr(time,'monotonic',lambda:now[0])
@@ -147,7 +147,7 @@ def test_preparation_process_single_lease_and_handoff(monkeypatch,tmp_path,kind,
 
 def test_actual_session_reuse_never_enables_again():
     import textwrap
-    from autolife_shelf_grasp_306 import execution
+    from autolife_atlas_operations import execution
     source=Path(execution.__file__).read_text();a=source.index("        mark('enable_requested')");b=source.index('        if native_motion:\n            response=node.enable_planned_waist',a)
     events=[];env=dict(prepared={'token':'T'},session=NS(tick=lambda:events.append('tick')),spin=lambda:events.append('spin'),mark=lambda x:events.append(x),execution_progress=execution.ExecutionProgress())
     exec(textwrap.dedent(source[a:b]),env)
@@ -156,7 +156,7 @@ def test_actual_session_reuse_never_enables_again():
 
 @pytest.mark.parametrize('order',['vision_first','enable_first'])
 def test_visual_action_requires_both_branches_once(order):
-    from autolife_shelf_grasp_306.teaching_studio import TeachingStudio
+    from autolife_atlas_operations.teaching_studio import TeachingStudio
     launches=[]
     pnd=dict(token='a',prepare_token='p',body_ready=False,result=None,kwargs=dict(preserve_grippers_at_entry=True))
     fake=NS(parallel_action=pnd,engine=NS(execute=lambda *a,**kw:launches.append((a,kw))))
@@ -171,7 +171,7 @@ def test_visual_action_requires_both_branches_once(order):
 
 def test_prepared_opening_reuses_completed_command_without_second_open():
     import ast
-    from autolife_shelf_grasp_306 import execution
+    from autolife_atlas_operations import execution
     samples=[]
     state=dict(closing=False)
     ns=dict(__package__=execution.__package__,prepared={'preopened':True},vendor_grasp=True,
@@ -190,7 +190,7 @@ def test_prepared_opening_reuses_completed_command_without_second_open():
 
 @pytest.mark.parametrize('placing',[False,True])
 def test_actual_ui_launch_reuses_preparation_process(tmp_path,placing):
-    from autolife_shelf_grasp_306.app import Window
+    from autolife_atlas_operations.app import Window
     submissions=[]
     data=dict(filename='plan.json',plan_id='P',target=dict(instance_id=1,product_id='O'))
     fake=NS(cancel_pending=False,run=tmp_path,root=tmp_path,demo_active=False,placement_active=placing,demo_phase='place',
@@ -203,7 +203,7 @@ def test_actual_ui_launch_reuses_preparation_process(tmp_path,placing):
 
 
 def test_late_cancelled_visual_reply_cannot_stop_new_action():
-    from autolife_shelf_grasp_306.teaching_studio import TeachingStudio
+    from autolife_atlas_operations.teaching_studio import TeachingStudio
     replies=[];stops=[]
     fake=NS(_acquire=lambda:None,ensure=lambda:None,_unlock=lambda:None,
         engine=NS(bridge=None,moving=lambda:False,stop=lambda:stops.append(1)),
@@ -216,8 +216,8 @@ def test_late_cancelled_visual_reply_cannot_stop_new_action():
 
 @pytest.mark.parametrize('fault',[None,'cancel','load_failure'])
 def test_idle_warm_is_readonly_and_cancellable(monkeypatch,fault):
-    from autolife_shelf_grasp_306.arm_selection import ArmPlannerPool
-    from autolife_shelf_grasp_306 import vendor_ik_process
+    from autolife_atlas_operations.arm_selection import ArmPlannerPool
+    from autolife_atlas_operations import vendor_ik_process
     cfg=dict(grasp_backend='vendor_ik_trajectory',arm='right',auto_arm_selection=False,urdf_path='model')
     pool=ArmPlannerPool(cfg,None,None,None);events=[]
     planner=NS(solver=None,close=lambda:events.append('close'))

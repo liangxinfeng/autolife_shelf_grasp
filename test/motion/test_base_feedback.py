@@ -2,7 +2,7 @@
 import sys
 from types import SimpleNamespace as NS
 import pytest
-from autolife_shelf_grasp_306 import base_feedback as b, demo_protocol as d
+from autolife_atlas_operations import base_feedback as b, demo_protocol as d
 
 
 def message(stamp=10., x=0., speed=0.):

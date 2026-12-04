@@ -1,9 +1,9 @@
 import json,math
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.demo_config import DEFAULTS,validate,require_drink
-from autolife_shelf_grasp_306.demo_surface import surfaces,stable_tables,obstacle_boxes,surface_obstacles
-from autolife_shelf_grasp_306.demo_protocol import validate_place
+from autolife_atlas_operations.demo_config import DEFAULTS,validate,require_drink
+from autolife_atlas_operations.demo_surface import surfaces,stable_tables,obstacle_boxes,surface_obstacles
+from autolife_atlas_operations.demo_protocol import validate_place
 
 
 def test_parameter_limits_and_non_drink():

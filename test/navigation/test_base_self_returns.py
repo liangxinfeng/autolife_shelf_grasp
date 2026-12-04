@@ -1,7 +1,7 @@
 import math
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.base_sequence import scan_points,clearance
+from autolife_atlas_operations.base_sequence import scan_points,clearance
 
 
 def observation(point,front):

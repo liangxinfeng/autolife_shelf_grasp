@@ -4,7 +4,7 @@ from pathlib import Path
 os.environ['ROS_DOMAIN_ID']='0';os.environ['RMW_IMPLEMENTATION']='rmw_cyclonedds_cpp'
 os.environ['CYCLONEDDS_URI']='<CycloneDDS><Domain><General><Interfaces><NetworkInterface name="lo"/></Interfaces></General><Discovery><ParticipantIndex>auto</ParticipantIndex><MaxAutoParticipantIndex>200</MaxAutoParticipantIndex></Discovery></Domain></CycloneDDS>'
 run=Path(tempfile.mkdtemp(prefix='grasp_nav_readonly_'));(run/'heartbeat').touch()
-proc=subprocess.Popen(['/usr/bin/python3','-m','autolife_shelf_grasp_306.navigation_bridge','--run',str(run)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+proc=subprocess.Popen(['/usr/bin/python3','-m','autolife_atlas_operations.navigation_bridge','--run',str(run)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
 messages=queue.Queue()
 def read():
     for line in proc.stdout:

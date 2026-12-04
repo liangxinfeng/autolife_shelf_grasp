@@ -4,7 +4,7 @@ import sys
 from types import ModuleType
 
 import yaml
-from autolife_shelf_grasp_306.runtime_config import load_config
+from autolife_atlas_operations.runtime_config import load_config
 
 
 def write_config(root,data):

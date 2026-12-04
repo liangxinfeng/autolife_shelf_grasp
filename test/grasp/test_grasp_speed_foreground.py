@@ -2,8 +2,8 @@ import json
 import numpy as np
 import pytest
 from test.grasp.test_auto_grasp import window,qt,plan
-from autolife_shelf_grasp_306.grasp_speed import checked_percent,read_percent
-from autolife_shelf_grasp_306.bottle import cylinder_foreground,DepthQualityError
+from autolife_atlas_operations.grasp_speed import checked_percent,read_percent
+from autolife_atlas_operations.bottle import cylinder_foreground,DepthQualityError
 
 
 @pytest.mark.parametrize('value',[0,19,101,float('nan'),float('inf')])
@@ -42,7 +42,7 @@ def test_foreground_preserves_full_vertical_extent_and_rejects_background():
 
 
 def test_wide_observed_surface_survives_gripper_width_change():
-    from autolife_shelf_grasp_306.bottle import cylinder_foreground
+    from autolife_atlas_operations.bottle import cylinder_foreground
     angle,height=np.meshgrid(np.linspace(-1.4,1.4,80),np.linspace(-.1,.15,50))
     theta=angle.ravel()
     body=np.column_stack([.14*np.sin(theta),.55+.14*np.cos(theta),height.ravel()])

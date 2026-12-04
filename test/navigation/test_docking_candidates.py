@@ -3,7 +3,7 @@ import json
 from types import SimpleNamespace as NS
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306 import operation_docking as dock
+from autolife_atlas_operations import operation_docking as dock
 
 
 def row(index,arm='left',yaw=0.):
@@ -17,7 +17,7 @@ def context():
 
 
 def replies(monkeypatch,accept):
-    from autolife_shelf_grasp_306 import core
+    from autolife_atlas_operations import core
     original=core.atomic_json;queries=[]
     def write(path,value):
         original(path,value)
@@ -88,7 +88,7 @@ def test_navigation_timeout_does_not_claim_exhaustive_rejection(tmp_path,monkeyp
 
 
 def test_navigation_timeout_retains_already_allowed_candidates(tmp_path,monkeypatch):
-    from autolife_shelf_grasp_306 import core
+    from autolife_atlas_operations import core
     original=core.atomic_json;queries=[];now=[0.]
     monkeypatch.setattr(dock.time,'monotonic',lambda:now[0])
     def sleep(seconds):now[0]+=.2
@@ -126,7 +126,7 @@ def test_all_clearance_rejections_report_navigation_stage_not_ik(tmp_path,monkey
 
 
 def test_rejected_grasp_path_prevents_observation_only_move(tmp_path,monkeypatch):
-    from autolife_shelf_grasp_306 import reach_precheck
+    from autolife_atlas_operations import reach_precheck
     replies(monkeypatch,lambda c:True)
     monkeypatch.setattr(dock,'context',lambda *a:context())
     monkeypatch.setattr(dock,'shortlist',lambda *a:[row(0)])

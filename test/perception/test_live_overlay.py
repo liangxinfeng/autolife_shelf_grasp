@@ -2,8 +2,8 @@ import json
 import cv2
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.live_overlay import LiveOverlay,encode_packet,decode_packet,transform_points
-from autolife_shelf_grasp_306.grounded_sam2 import detection_query,normalize_prompt,category_label_matches
+from autolife_atlas_operations.live_overlay import LiveOverlay,encode_packet,decode_packet,transform_points
+from autolife_atlas_operations.grounded_sam2 import detection_query,normalize_prompt,category_label_matches
 
 
 @pytest.mark.parametrize('name',['盒子','瓶子','纸巾','袋子','鼠标'])

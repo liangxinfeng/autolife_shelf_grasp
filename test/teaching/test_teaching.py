@@ -3,10 +3,10 @@ from copy import deepcopy
 import numpy as np
 import pytest
 from control_center_joint_control.joint_definitions import *
-from autolife_shelf_grasp_306.teaching_motion import *
-from autolife_shelf_grasp_306.teaching_trajectory import build,evaluate,sample
-from autolife_shelf_grasp_306.teaching_library import TeachingLibrary
-from autolife_shelf_grasp_306.teaching_feedback import FeedbackState
+from autolife_atlas_operations.teaching_motion import *
+from autolife_atlas_operations.teaching_trajectory import build,evaluate,sample
+from autolife_atlas_operations.teaching_library import TeachingLibrary
+from autolife_atlas_operations.teaching_feedback import FeedbackState
 
 def pose(**kwargs):
     q={n:max(lo,min(hi,0.)) for n,(lo,hi) in JOINT_LIMITS.items()};q.update(kwargs);return q
@@ -91,7 +91,7 @@ def test_full_body_and_limits_required():
 
 
 def test_library_cache_observes_exact_content_and_returns_independent_documents(tmp_path,monkeypatch):
-    from autolife_shelf_grasp_306.teaching_library import TeachingLibrary
+    from autolife_atlas_operations.teaching_library import TeachingLibrary
     from unittest.mock import Mock
     import yaml
     library=TeachingLibrary(tmp_path)

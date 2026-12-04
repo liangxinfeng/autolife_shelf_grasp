@@ -13,7 +13,7 @@ from tf2_ros import TransformBroadcaster
 from std_srvs.srv import Trigger,Empty
 from control_center_navigation.srv import ListWaypoints,NavigateToWaypoint
 from autolife_handeye_calibration_306.core import BODY,NECK,ARMS
-from autolife_shelf_grasp_306.navigation_logic import active_map
+from autolife_atlas_operations.navigation_logic import active_map
 rclpy.init();node=rclpy.create_node('dummy_pause_localization_test');tf=TransformBroadcaster(node)
 latched=QoSProfile(depth=10,durability=DurabilityPolicy.TRANSIENT_LOCAL)
 status=node.create_publisher(String,'/waypoints/navigation_status',latched)
@@ -65,7 +65,7 @@ def tick():
     if target and not paused and time.monotonic()>end:send_status('succeeded');target=None
 node.create_timer(.04,tick)
 m=OccupancyGrid();m.header.frame_id='map';m.info.width=100;m.info.height=100;m.info.resolution=.1;m.info.origin.orientation.w=1.;m.data=[0]*10000;mp.publish(m)
-code='import redis; from types import SimpleNamespace; redis.Redis=lambda **kw:SimpleNamespace(get=lambda key:None,close=lambda:None); from autolife_shelf_grasp_306.navigation_bridge import main; main()'
+code='import redis; from types import SimpleNamespace; redis.Redis=lambda **kw:SimpleNamespace(get=lambda key:None,close=lambda:None); from autolife_atlas_operations.navigation_bridge import main; main()'
 proc=subprocess.Popen(['/usr/bin/python3','-c',code,'--run',str(run)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
 events=queue.Queue()
 def read():

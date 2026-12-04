@@ -5,11 +5,11 @@ import numpy as np
 import pytest
 from PyQt5 import QtWidgets as Q,QtCore as C
 from test.teaching.test_teaching import pose,draft
-from autolife_shelf_grasp_306.teaching_motion import compile_action
-from autolife_shelf_grasp_306.teaching_trajectory import plan
-from autolife_shelf_grasp_306.pose_gripper_intent import stable_held_grippers
-from autolife_shelf_grasp_306.pose_synchronized_output import before_tick
-from autolife_shelf_grasp_306.pose_start_ready import ready
+from autolife_atlas_operations.teaching_motion import compile_action
+from autolife_atlas_operations.teaching_trajectory import plan
+from autolife_atlas_operations.pose_gripper_intent import stable_held_grippers
+from autolife_atlas_operations.pose_synchronized_output import before_tick
+from autolife_atlas_operations.pose_start_ready import ready
 
 
 def held_fixture(tmp_path):
@@ -48,7 +48,7 @@ def test_hold_tag_only_on_body_phase(tmp_path):
 
 def test_actual_bridge_leaves_body_stage_with_recorded_residual(tmp_path,monkeypatch):
     from control_center_joint_control.joint_bridge import JointBridge
-    from autolife_shelf_grasp_306.pose_execution_bridge import make_bridge
+    from autolife_atlas_operations.pose_execution_bridge import make_bridge
     from test.poses.test_pose_arrival import fixture
     original,goal=fixture();goal['Joint_Right_Gripper']=108.9777778
     clock=[100.];monkeypatch.setattr('time.monotonic',lambda:clock[0])
@@ -101,7 +101,7 @@ def test_enable_gate_waits_without_sending_goals(monkeypatch,fault):
 
 
 def ui():
-    from autolife_shelf_grasp_306.pose_workspace import PoseWorkspace
+    from autolife_atlas_operations.pose_workspace import PoseWorkspace
     app=Q.QApplication.instance() or Q.QApplication([])
     w=PoseWorkspace.__new__(PoseWorkspace);Q.QWidget.__init__(w)
     w.mode=Q.QTabWidget(w);layout=Q.QVBoxLayout(w);layout.addWidget(w.mode)
@@ -131,7 +131,7 @@ def test_first_direction_auto_captures_and_subsequent_direction_accumulates():
 
 
 def test_single_pose_runs_as_saved_even_with_legacy_reference():
-    from autolife_shelf_grasp_306.pose_workspace import PoseWorkspace
+    from autolife_atlas_operations.pose_workspace import PoseWorkspace
     q=pose();records=[]
     w=NS(capture=lambda:q,pose_list=NS(currentText=lambda:'p'),pose_speed=lambda:70,
          store=NS(read=lambda:{'p':q},binding=lambda _:dict(reference_id='object')),

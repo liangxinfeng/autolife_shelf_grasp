@@ -3,7 +3,7 @@ import json
 from types import SimpleNamespace as NS
 import pytest
 from PyQt5 import QtWidgets as Q,QtCore as C
-from autolife_shelf_grasp_306.pose_manual_session import ManualHoldSession
+from autolife_atlas_operations.pose_manual_session import ManualHoldSession
 from control_center_joint_control.joint_definitions import ALL_JOINTS
 
 
@@ -26,7 +26,7 @@ def session_fixture(monkeypatch,loaded=False):
         s.on_state(NS(data=json.dumps({'state':2 if calls else 0})))
         s.tick()
     # 任何重复主动读取均视为失败。
-    monkeypatch.setattr('autolife_shelf_grasp_306.pose_feedback_read.PoseFeedbackRead',
+    monkeypatch.setattr('autolife_atlas_operations.pose_feedback_read.PoseFeedbackRead',
         lambda *a:pytest.fail('duplicated hardware refresh'))
     return n,s,clock,calls,sent,spin
 
@@ -67,27 +67,27 @@ def test_prepared_entry_never_starts_on_invalid_state(monkeypatch,fault):
 
 
 def test_workflow_keeps_only_owned_session_between_actions_and_navigation(tmp_path,monkeypatch):
-    from autolife_shelf_grasp_306.task_flow_ui import Workflow
-    from autolife_shelf_grasp_306.task_flow import Cursor
+    from autolife_atlas_operations.task_flow_ui import Workflow
+    from autolife_atlas_operations.task_flow import Cursor
     app=Q.QApplication.instance() or Q.QApplication([])
     calls=[];label=NS(setText=lambda *a:None)
     studio=NS(release=lambda:calls.append('release'))
     owner=NS(run=tmp_path,root=tmp_path,ready=True,studio=studio,flow_label=label,
         navigation=NS(proc=NS(state=lambda:C.QProcess.Running),data={'active_map':'map','names':['A']}),controls=lambda:None)
-    monkeypatch.setattr('autolife_shelf_grasp_306.task_flow_ui.require_perception',lambda *a:None)
+    monkeypatch.setattr('autolife_atlas_operations.task_flow_ui.require_perception',lambda *a:None)
     steps=[dict(kind='navigate',target='A'),dict(kind='action',target='one'),dict(kind='grasp',target='bottle')]
     w=NS(owner=owner,active=True,cursor=Cursor({'steps':steps}),map='map',navigation_available=lambda:True,send_navigation=lambda:calls.append('nav'),
         adjust_posture=lambda fn:fn(),start_fixed_action=lambda:calls.append('action'),
         start_scan=lambda:calls.append('scan'),fail=lambda e:pytest.fail(str(e)))
-    monkeypatch.setattr('autolife_shelf_grasp_306.grasp_start.requires_reset',lambda _:False)
+    monkeypatch.setattr('autolife_atlas_operations.grasp_start.requires_reset',lambda _:False)
     Workflow.next(w);assert calls==['nav']
     w.cursor.complete(w.cursor.token);Workflow.next(w);assert calls==['nav','action']
     w.cursor.complete(w.cursor.token);Workflow.next(w);assert calls==['nav','action','release','scan']
 
 
 def test_workflow_completion_releases_session_before_success(tmp_path):
-    from autolife_shelf_grasp_306.task_flow_ui import Workflow
-    from autolife_shelf_grasp_306.task_flow import Cursor
+    from autolife_atlas_operations.task_flow_ui import Workflow
+    from autolife_atlas_operations.task_flow import Cursor
     app=Q.QApplication.instance() or Q.QApplication([]);calls=[]
     owner=NS(studio=NS(release=lambda:calls.append('release')),flow_label=NS(setText=lambda *a:None),controls=lambda:None)
     class Flow:
@@ -102,7 +102,7 @@ def test_workflow_completion_releases_session_before_success(tmp_path):
 
 @pytest.mark.parametrize('kind,keep',[('navigate',True),('action',True),('grasp',False),('place',False),('base',False)])
 def test_posture_reuse_never_leaks_into_separate_grasp_process(kind,keep):
-    from autolife_shelf_grasp_306.task_flow_ui import Workflow
+    from autolife_atlas_operations.task_flow_ui import Workflow
     calls=[]
     owner=NS(flow_label=NS(setText=lambda *a:None),controls=lambda:None,
         studio=NS(adjust_posture=lambda *a,**kw:calls.append(kw)))
@@ -117,7 +117,7 @@ def test_actual_executor_preparation_branch_one_enable(monkeypatch,native,placin
     # 执行正式main里的准备块，替换外部服务；比较抓取、放置与原复位分支。
     from pathlib import Path
     import textwrap
-    import autolife_shelf_grasp_306.execution as execution
+    import autolife_atlas_operations.execution as execution
     source=Path(execution.__file__).read_text()
     start=source.index("        mark('enable_requested')")
     stop=source.index('        if native_motion:\n            response=node.enable_planned_waist',start)
@@ -126,9 +126,9 @@ def test_actual_executor_preparation_branch_one_enable(monkeypatch,native,placin
         def __init__(self,node,**kw):self.kw=kw;self.requires_grasp_finish=False
         def enter_prepared(self,spin,refreshed):calls.append(('prepared',self.kw,self.requires_grasp_finish))
         def enter(self,spin):calls.append(('sync',self.kw))
-    monkeypatch.setattr('autolife_shelf_grasp_306.pose_manual_session.ManualHoldSession',Session)
+    monkeypatch.setattr('autolife_atlas_operations.pose_manual_session.ManualHoldSession',Session)
     def unlock():calls.append(('unlock',));return NS(success=True)
-    env=dict(prepared=None,__package__='autolife_shelf_grasp_306',native_motion=native,placing=placing,observing=False,
+    env=dict(prepared=None,__package__='autolife_atlas_operations',native_motion=native,placing=placing,observing=False,
         execution_progress=execution.ExecutionProgress(),
         vendor_grasp=native and not placing,node=NS(unlock=unlock,_hardware_ready=True,preserve_loaded_grippers=placing),
         PositionSyncSession=Session,mark=lambda n:calls.append(('mark',n)),spin=lambda:None,
@@ -143,12 +143,12 @@ def test_actual_executor_preparation_branch_one_enable(monkeypatch,native,placin
 
 
 def test_navigation_prepare_height_then_action_share_one_session(monkeypatch,tmp_path):
-    from autolife_shelf_grasp_306.action_studio import ActionExecutor
-    from autolife_shelf_grasp_306.teaching_motion import compile_action
+    from autolife_atlas_operations.action_studio import ActionExecutor
+    from autolife_atlas_operations.teaching_motion import compile_action
     from test.teaching.test_teaching import pose,draft
     import rclpy
     monkeypatch.setattr(rclpy,'spin_once',lambda *a,**k:None)
-    monkeypatch.setattr('autolife_shelf_grasp_306.pose_start_ready.ready',lambda *a:True)
+    monkeypatch.setattr('autolife_atlas_operations.pose_start_ready.ready',lambda *a:True)
     clock=[100.];monkeypatch.setattr('time.monotonic',lambda:clock[0])
     app=Q.QApplication.instance() or Q.QApplication([]);sessions=[];starts=[];lower=[];receipts=[]
     class Session:
@@ -157,7 +157,7 @@ def test_navigation_prepare_height_then_action_share_one_session(monkeypatch,tmp
         def tick(self):pass
         def poll(self):self.verified=True;return True
         def close(self):return True
-    monkeypatch.setattr('autolife_shelf_grasp_306.pose_manual_session.ManualHoldSession',Session)
+    monkeypatch.setattr('autolife_atlas_operations.pose_manual_session.ManualHoldSession',Session)
     q=pose();b=NS(_current=q,_details={n:dict(speed=0.) for n in q},_is_feedback_fresh=lambda:True,
         _communication_lost_joints=lambda _:[],_action_state=None,_active_goals={},_hardware_prepare=None,
         _hardware_enabled=True,_hardware_ready=True,outcome=None,_last_event='',_instance_lock_handle=None,

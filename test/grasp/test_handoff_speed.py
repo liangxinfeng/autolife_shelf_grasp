@@ -3,8 +3,8 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.grasp_gripper import execute
-from autolife_shelf_grasp_306.pose_geometry import ModelGeometry
+from autolife_atlas_operations.grasp_gripper import execute
+from autolife_atlas_operations.pose_geometry import ModelGeometry
 from scipy.spatial.transform import Rotation
 
 def old_geometry():

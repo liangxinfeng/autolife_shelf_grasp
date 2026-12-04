@@ -7,9 +7,9 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
-from autolife_shelf_grasp_306 import task_status as state
-from autolife_shelf_grasp_306.task_reporting import Journal, ReportingStore, post
-from autolife_shelf_grasp_306.task_runtime import TaskRuntime
+from autolife_atlas_operations import task_status as state
+from autolife_atlas_operations.task_reporting import Journal, ReportingStore, post
+from autolife_atlas_operations.task_runtime import TaskRuntime
 from test.workflow.test_task_combinations import window, qt
 
 

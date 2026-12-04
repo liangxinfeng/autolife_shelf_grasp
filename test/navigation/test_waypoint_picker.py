@@ -4,9 +4,9 @@ import tempfile, unittest, json
 from pathlib import Path
 from unittest.mock import patch
 from PyQt5 import QtWidgets as Q
-from autolife_shelf_grasp_306 import navigation_logic as nav
-from autolife_shelf_grasp_306.app import Window
-from autolife_shelf_grasp_306.task_flow_ui import FlowDialog
+from autolife_atlas_operations import navigation_logic as nav
+from autolife_atlas_operations.app import Window
+from autolife_atlas_operations.task_flow_ui import FlowDialog
 import yaml
 
 app=Q.QApplication([])

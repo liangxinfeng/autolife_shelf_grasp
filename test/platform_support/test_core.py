@@ -1,7 +1,7 @@
 import json
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.core import match, ProductStore, unit, stages, execution_blockers, crop_object,corrected_target
+from autolife_atlas_operations.core import match, ProductStore, unit, stages, execution_blockers, crop_object,corrected_target
 
 
 def test_target_correction_moves_toward_robot_right_shoulder():

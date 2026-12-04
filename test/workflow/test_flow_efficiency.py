@@ -2,11 +2,11 @@
 from types import SimpleNamespace as NS
 from unittest.mock import Mock
 import pytest
-from autolife_shelf_grasp_306.navigation_logic import StationaryHistory
-from autolife_shelf_grasp_306.task_capabilities import worker_required_now
+from autolife_atlas_operations.navigation_logic import StationaryHistory
+from autolife_atlas_operations.task_capabilities import worker_required_now
 from test.platform_support.test_cuda_optional import qt, window, nav
 from test.motion.test_transition_session import session_fixture
-from autolife_shelf_grasp_306.task_flow_ui import FlowDialog
+from autolife_atlas_operations.task_flow_ui import FlowDialog
 
 
 def test_arrival_reuses_observed_stop_without_another_timer():

@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.bottle import center_from_points,combine,horizontal_basis,DepthQualityError,estimate,planning_product
-from autolife_shelf_grasp_306.core import stages,reset_blockers,execution_blockers
+from autolife_atlas_operations.bottle import center_from_points,combine,horizontal_basis,DepthQualityError,estimate,planning_product
+from autolife_atlas_operations.core import stages,reset_blockers,execution_blockers
 
 
 def cylinder():

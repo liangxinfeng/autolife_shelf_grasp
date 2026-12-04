@@ -8,7 +8,7 @@ from unittest.mock import patch
 from copy import deepcopy
 from PyQt5 import QtWidgets as Q
 from std_msgs.msg import String
-from autolife_shelf_grasp_306.app import Window
+from autolife_atlas_operations.app import Window
 from control_center_joint_control.joint_definitions import ALL_JOINTS, JOINT_LIMITS, GROUPS, GROUP_ORDER, group_joint_names
 
 app=Q.QApplication([]);root=Path(tempfile.mkdtemp());(root/'data').mkdir();run=root/'run';run.mkdir()

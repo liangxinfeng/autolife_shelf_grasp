@@ -1,11 +1,12 @@
+from autolife_atlas_operations.bundle_layout import bundle_root, location
 import copy
 import json
 from pathlib import Path
 from types import SimpleNamespace
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.calibration_profiles import CalibrationProfiles
-from autolife_shelf_grasp_306 import arm_selection as a
+from autolife_atlas_operations.calibration_profiles import CalibrationProfiles
+from autolife_atlas_operations import arm_selection as a
 
 
 @pytest.fixture
@@ -58,8 +59,8 @@ def test_legacy_profile_still_supported(profiles):
 
 
 def test_nominal_profiles_use_current_model_without_handeye_files(tmp_path):
-    from autolife_shelf_grasp_306.runtime_config import load_config
-    from autolife_shelf_grasp_306.grasp_geometry import same_nominal_camera
+    from autolife_atlas_operations.runtime_config import load_config
+    from autolife_atlas_operations.grasp_geometry import same_nominal_camera
     from autolife_handeye_calibration_306.core import Kinematics
     cfg=load_config(Path(__file__).parents[2]);cfg['geometry_source']='urdf'
     cfg['calibration']=str(tmp_path/'absent_left.json')
@@ -101,10 +102,10 @@ def test_pool_plans_arm_specific_point_and_product(profiles,monkeypatch,fail_rig
 
 def test_real_306_camera_and_tcp():
     """Offline FK only; never opens ROS, camera, driver or command publishers."""
-    from autolife_shelf_grasp_306.runtime_config import load_config
+    from autolife_atlas_operations.runtime_config import load_config
     from autolife_handeye_calibration_306.core import Kinematics
     from autolife_handeye_calibration_306.verification_core import load_geometry,camera_transform
-    root=Path('/home/ubuntu/ros2_ws/src/autolife_shelf_grasp_306')
+    root=bundle_root()
     if not root.exists():pytest.skip('306 offline fixture not available')
     cfg=load_config(root)
     cfg['right_calibration']='/home/ubuntu/ros2_ws/src/autolife_handeye_calibration_306/sessions/20261012_172415_700141/session.json'
@@ -139,7 +140,7 @@ def test_real_306_camera_and_tcp():
 
 def test_worker_binds_profile_before_placement_and_freezes_overlay():
     import ast
-    import autolife_shelf_grasp_306.worker as worker
+    import autolife_atlas_operations.worker as worker
     source=Path(worker.__file__).read_text();ast.parse(source)
     assert source.index('profiles.for_held_plan(grasp)')<source.index("cfg.update({k:v for k,v in grasp['config'].items()")
     assert 'camera_transform(path_calibration,display_fk,current,frame' in source
@@ -151,7 +152,7 @@ def test_worker_binds_profile_before_placement_and_freezes_overlay():
 def test_worker_observation_callback_recomputes_geometry(tmp_path):
     """Execute the actual nested worker function with deterministic RGB-D doubles."""
     import ast
-    import autolife_shelf_grasp_306.worker as worker
+    import autolife_atlas_operations.worker as worker
     tree=ast.parse(Path(worker.__file__).read_text())
     function=next(n for n in ast.walk(tree) if isinstance(n,ast.FunctionDef) and n.name=='observation_for_arm')
     program=compile(ast.fix_missing_locations(ast.Module(body=[function],type_ignores=[])),'worker_callback','exec')

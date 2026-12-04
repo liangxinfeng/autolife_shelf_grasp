@@ -1,9 +1,9 @@
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
-from autolife_shelf_grasp_306.object_extent import coherent_component,oriented_bounds,projected_width,bbox
-from autolife_shelf_grasp_306.bottle import DepthQualityError
-from autolife_shelf_grasp_306.demo_config import footprint_radius,carried_height
+from autolife_atlas_operations.object_extent import coherent_component,oriented_bounds,projected_width,bbox
+from autolife_atlas_operations.bottle import DepthQualityError
+from autolife_atlas_operations.demo_config import footprint_radius,carried_height
 
 
 def product():
@@ -55,8 +55,8 @@ def test_invalid_extent_rejected(key,value):
 
 
 def test_multiframe_hulls_not_rotated_empty_box_corners():
-    from autolife_shelf_grasp_306.unregistered import combine_product
-    from autolife_shelf_grasp_306.demo_config import require_placeable
+    from autolife_atlas_operations.unregistered import combine_product
+    from autolife_atlas_operations.demo_config import require_placeable
     template=dict(id='temporary_test',geometry='solid',temporary=True,dimension_source='multi_frame_rgbd')
     vertices=np.array([[x,y,0.] for x in (-.08,.08) for y in (-.03,.03)])
     samples=[]

@@ -1,8 +1,8 @@
 import copy
 from types import SimpleNamespace
 import numpy as np
-from autolife_shelf_grasp_306.visual_object_memory import memory_prompt,ObjectAppearanceMemory
-from autolife_shelf_grasp_306.grasp_geometry import same_nominal_camera
+from autolife_atlas_operations.visual_object_memory import memory_prompt,ObjectAppearanceMemory
+from autolife_atlas_operations.grasp_geometry import same_nominal_camera
 
 def test_memory_scope_ignores_grasp_filter_and_keeps_identity():
  cfg={'semantic_prompt_overrides':{'all':'纸巾'},'grounded_sam2_prompts':{'all':'bottle. cup. box.'}}
@@ -33,8 +33,8 @@ def test_camera_reuse_only_identical_nominal_optical_chain():
  assert not same_nominal_camera({}, {})
 
 def test_gripper_geometry_frozen_only_inside_one_planning_call(monkeypatch):
- from autolife_shelf_grasp_306.low_object_grasp import grasp_scope,gripper_vertices
- import autolife_shelf_grasp_306.gripper_contact_geometry as module
+ from autolife_atlas_operations.low_object_grasp import grasp_scope,gripper_vertices
+ import autolife_atlas_operations.gripper_contact_geometry as module
  calls=[]
  def geometry(p):calls.append(p.cfg['width']);return {'vertices':np.full((3,3),p.cfg['width'])}
  monkeypatch.setattr(module,'gripper_geometry',geometry)
@@ -48,7 +48,7 @@ def test_gripper_geometry_frozen_only_inside_one_planning_call(monkeypatch):
 
 
 def test_geometry_digest_ignores_routing_identity_only():
- from autolife_shelf_grasp_306.grasp_geometry import profile_digest
+ from autolife_atlas_operations.grasp_geometry import profile_digest
  a=dict(geometry_source='urdf',urdf_sha256='model',T_mount_camera=np.eye(4).tolist(),
         config=dict(robot_id=1,arm='left',head_offsets_deg=[0,0,0]))
  b=copy.deepcopy(a);b['config']['robot_id']=2

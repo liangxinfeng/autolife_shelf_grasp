@@ -4,7 +4,7 @@ import cv2
 import numpy as np
 import pytest
 from test.visual_actions.test_visual_shape_position import scene,CFG
-from autolife_shelf_grasp_306.visual_shape_position import position_from_shape,_estimate
+from autolife_atlas_operations.visual_shape_position import position_from_shape,_estimate
 
 
 @pytest.mark.parametrize('angle',[-11.,-10.,10.,11.])
@@ -41,25 +41,25 @@ def test_shape_alignment_does_not_allow_occluded_half_object():
 
 
 def test_local_segmentation_recovers_without_recording_new_reference(tmp_path,monkeypatch):
-    from autolife_shelf_grasp_306.visual_action_worker import VisualActions
+    from autolife_atlas_operations.visual_action_worker import VisualActions
     a=scene();a.update(image=np.zeros((240,320,3),np.uint8),points=np.zeros((10,3)),pixels=np.zeros((10,2)),descriptors=np.zeros((10,128)),cloud=np.zeros((40,3)))
     meta=dict(camera_pose=np.eye(4).tolist(),object_pose=np.eye(4).tolist(),created=1)
     v=VisualActions.__new__(VisualActions);v.cfg=CFG;v.perception=None;v.reference_cache={};v.run=tmp_path
     v.store=NS(views=lambda _: [(meta,a)],view_ids=lambda _:['first'])
-    monkeypatch.setattr('autolife_shelf_grasp_306.visual_multiview.resolve_views',lambda x:x)
-    monkeypatch.setattr('autolife_shelf_grasp_306.visual_registration.image_features',lambda *a,**k:(_ for _ in ()).throw(ValueError('use stored')))
-    monkeypatch.setattr('autolife_shelf_grasp_306.visual_multiview.seed_match',lambda *args:(np.eye(4),dict(inliers=20),meta,a))
-    monkeypatch.setattr('autolife_shelf_grasp_306.visual_box_selection.projected_box',lambda *a:[.3,.2,.7,.8])
+    monkeypatch.setattr('autolife_atlas_operations.visual_multiview.resolve_views',lambda x:x)
+    monkeypatch.setattr('autolife_atlas_operations.visual_registration.image_features',lambda *a,**k:(_ for _ in ()).throw(ValueError('use stored')))
+    monkeypatch.setattr('autolife_atlas_operations.visual_multiview.seed_match',lambda *args:(np.eye(4),dict(inliers=20),meta,a))
+    monkeypatch.setattr('autolife_atlas_operations.visual_box_selection.projected_box',lambda *a:[.3,.2,.7,.8])
     calls=[]
     def segment(p,frame,box):
         calls.append((id(frame),box));mask=a['mask'].copy()
         if len(calls)==1:mask[120:]=False
         return dict(mask=mask,box=[130,60,190,180])
-    monkeypatch.setattr('autolife_shelf_grasp_306.visual_box_selection.segment_box',segment)
-    monkeypatch.setattr('autolife_shelf_grasp_306.visual_action_worker.features',lambda *a,**k:{})
-    monkeypatch.setattr('autolife_shelf_grasp_306.visual_action_worker.register_views',lambda *a:(_ for _ in ()).throw(ValueError('different surface')))
-    monkeypatch.setattr('autolife_shelf_grasp_306.bottle.object_points',lambda *a:(np.zeros((40,3)),None,None))
-    monkeypatch.setattr('autolife_shelf_grasp_306.visual_action_worker.validate_surface',lambda *a:1.)
+    monkeypatch.setattr('autolife_atlas_operations.visual_box_selection.segment_box',segment)
+    monkeypatch.setattr('autolife_atlas_operations.visual_action_worker.features',lambda *a,**k:{})
+    monkeypatch.setattr('autolife_atlas_operations.visual_action_worker.register_views',lambda *a:(_ for _ in ()).throw(ValueError('different surface')))
+    monkeypatch.setattr('autolife_atlas_operations.bottle.object_points',lambda *a:(np.zeros((40,3)),None,None))
+    monkeypatch.setattr('autolife_atlas_operations.visual_action_worker.validate_surface',lambda *a:1.)
     delta,stats,*_=v.observe('id',a,np.eye(4),position_only=True)
     assert stats['segmentation_attempts']==2 and np.allclose(delta,np.eye(4))
     assert calls[0][0]==calls[1][0] and calls[1][1][0]<calls[0][1][0]
@@ -68,7 +68,7 @@ def test_local_segmentation_recovers_without_recording_new_reference(tmp_path,mo
     calls.clear()
     def partial(*args):
         calls.append(1);mask=a['mask'].copy();mask[120:]=False;return dict(mask=mask)
-    monkeypatch.setattr('autolife_shelf_grasp_306.visual_box_selection.segment_box',partial)
+    monkeypatch.setattr('autolife_atlas_operations.visual_box_selection.segment_box',partial)
     with pytest.raises(ValueError):v.observe('id',a,np.eye(4),position_only=True)
     assert len(calls)==2
     report=tmp_path/'visual_observation_failed.npz'

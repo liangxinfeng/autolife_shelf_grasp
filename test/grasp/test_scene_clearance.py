@@ -1,5 +1,5 @@
 import numpy as np
-from autolife_shelf_grasp_306.navigation.operation_docking import transform_product
+from autolife_atlas_operations.navigation.operation_docking import transform_product
 
 
 def test_old_neighbours_do_not_follow_target_to_docking_pose():
@@ -13,8 +13,8 @@ def test_measured_outline_stays_at_observation_with_compensated_grasp(monkeypatc
     import itertools
     import pytest
     from types import SimpleNamespace
-    from autolife_shelf_grasp_306 import pregrasp_clearance as transit
-    from autolife_shelf_grasp_306.planning import IKFailure
+    from autolife_atlas_operations import pregrasp_clearance as transit
+    from autolife_atlas_operations.planning import IKFailure
 
     vertices=np.array(list(itertools.product([-.003,.003],repeat=3)))
     monkeypatch.setattr(transit,'gripper_vertices',lambda planner:vertices)
@@ -34,7 +34,7 @@ def test_measured_outline_stays_at_observation_with_compensated_grasp(monkeypatc
 
 
 def test_inward_heading_follows_bent_arm_workspace_on_both_sides(monkeypatch):
-    from autolife_shelf_grasp_306 import mobile_reach,reach_precheck
+    from autolife_atlas_operations import mobile_reach,reach_precheck
     for side,sign in [('left',-1),('right',1)]:
         shoulder=np.array([0.,-sign*.15,.27])
         monkeypatch.setattr(mobile_reach,'arm_envelope',lambda *args:(shoulder,.87))

@@ -1,7 +1,7 @@
 """Transparent-shell recovery must not turn missing/ambiguous depths into targets."""
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.bottle import foreground_cylinder,center_from_points,DepthQualityError
+from autolife_atlas_operations.bottle import foreground_cylinder,center_from_points,DepthQualityError
 
 
 def cloud(fraction=.36):

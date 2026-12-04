@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 from types import SimpleNamespace as NS
-from autolife_shelf_grasp_306 import mobile_reach as m,bottle,reach_precheck as reach
+from autolife_atlas_operations import mobile_reach as m,bottle,reach_precheck as reach
 
 
 def identify(monkeypatch,items,request=None):

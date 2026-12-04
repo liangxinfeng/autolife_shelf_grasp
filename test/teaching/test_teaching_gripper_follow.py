@@ -1,7 +1,7 @@
 from types import SimpleNamespace as NS
 import pytest
 from control_center_joint_control.joint_definitions import JOINT_LIMITS
-from autolife_shelf_grasp_306.teaching_gripper_follow import check
+from autolife_atlas_operations.teaching_gripper_follow import check
 
 JAW='Joint_Right_Gripper'
 

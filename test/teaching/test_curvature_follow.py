@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.motion import Follower,configure_grasp_path
+from autolife_atlas_operations.motion import Follower,configure_grasp_path
 from autolife_handeye_calibration_306.verification_trajectory import JointPath
 
 

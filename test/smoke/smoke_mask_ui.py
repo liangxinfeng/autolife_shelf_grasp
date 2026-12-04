@@ -2,7 +2,7 @@
 import json,tempfile,shutil
 from pathlib import Path
 from PyQt5 import QtWidgets as Q,QtGui as G,QtCore as C
-from autolife_shelf_grasp_306.app import Window,ImageView,STYLE
+from autolife_atlas_operations.app import Window,ImageView,STYLE
 app=Q.QApplication([]);app.setStyleSheet(STYLE)
 root=Path('/home/ubuntu/grasp306_mask_display_candidate_20260930');run=Path(tempfile.mkdtemp(prefix='mask_gui_'))
 shutil.copy2(root/'evidence/scene.jpg',run/'scene.jpg')

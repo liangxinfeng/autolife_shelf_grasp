@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.placement_support import footprint_outline,support_candidates,pack_support,unpack_support,supported
-from autolife_shelf_grasp_306.demo_planning import check_release_departure,CollisionFailure
+from autolife_atlas_operations.placement_support import footprint_outline,support_candidates,pack_support,unpack_support,supported
+from autolife_atlas_operations.demo_planning import check_release_departure,CollisionFailure
 
 
 def test_measured_rectangle_fits_where_enclosing_circle_does_not():

@@ -4,8 +4,8 @@ from types import SimpleNamespace as NS
 import xml.etree.ElementTree as ET
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.visual_model import check_reference_model
-from autolife_shelf_grasp_306.visual_action_worker import VisualActions
+from autolife_atlas_operations.visual_model import check_reference_model
+from autolife_atlas_operations.visual_action_worker import VisualActions
 
 MODELS=Path(__file__).resolve().parents[2]/'urdf'
 
@@ -13,7 +13,7 @@ MODELS=Path(__file__).resolve().parents[2]/'urdf'
 def pair():
     old=next((MODELS/'reference_models').glob('*.urdf'))
     meta={'model_sha256':hashlib.sha256(old.read_bytes()).hexdigest(),'frame':'Link_Zero_Point'}
-    from autolife_shelf_grasp_306.runtime_config import load_config
+    from autolife_atlas_operations.runtime_config import load_config
     cfg=load_config(MODELS.parent)
     return old,meta,NS(root='Link_Zero_Point',path=Path(cfg.get('teaching_urdf_path') or cfg['urdf_path']))
 

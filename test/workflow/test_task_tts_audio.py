@@ -6,7 +6,7 @@ import subprocess
 import sys
 import wave
 import pytest
-from autolife_shelf_grasp_306 import task_tts_audio as audio,task_tts_worker as worker
+from autolife_atlas_operations import task_tts_audio as audio,task_tts_worker as worker
 
 
 def alsa_cards(tmp_path):
@@ -75,7 +75,7 @@ def test_worker_uses_selected_desktop_route_once_and_does_not_retry_raw_device(m
 def test_cleanup_speech_is_bounded_and_never_preempts_custom_audio(monkeypatch,tmp_path):
     from PyQt5.QtCore import QObject
     from unittest.mock import Mock
-    from autolife_shelf_grasp_306 import task_speech as voice
+    from autolife_atlas_operations import task_speech as voice
     root=QObject();root.root=tmp_path
     model=tmp_path/'models/task_tts/models/hifigan_v2.onnx';model.parent.mkdir(parents=True);model.touch()
     player=voice.TaskSpeech(root)
@@ -94,7 +94,7 @@ def test_cleanup_speech_is_bounded_and_never_preempts_custom_audio(monkeypatch,t
 def test_cleanup_cue_failure_does_not_stop_task(monkeypatch,tmp_path):
     from PyQt5.QtCore import QObject
     from unittest.mock import Mock
-    from autolife_shelf_grasp_306.task_speech import TaskSpeech
+    from autolife_atlas_operations.task_speech import TaskSpeech
     root=QObject();root.root=tmp_path
     model=tmp_path/'models/task_tts/models/hifigan_v2.onnx';model.parent.mkdir(parents=True);model.touch()
     player=TaskSpeech(root);player.start=Mock(side_effect=OSError('no speaker'))
@@ -105,7 +105,7 @@ def test_cleanup_cue_failure_does_not_stop_task(monkeypatch,tmp_path):
 
 def test_result_queue_waits_for_previous_audio_and_deduplicates(monkeypatch):
     from PyQt5.QtCore import QObject
-    from autolife_shelf_grasp_306.task_speech import ResultSpeech
+    from autolife_atlas_operations.task_speech import ResultSpeech
     owner=QObject()
     player=ResultSpeech(owner)
     calls=[]

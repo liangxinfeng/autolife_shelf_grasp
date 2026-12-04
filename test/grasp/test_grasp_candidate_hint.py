@@ -5,10 +5,10 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 
-from autolife_shelf_grasp_306.grasp_candidate_hint import matching_hint,joint_transit
-from autolife_shelf_grasp_306 import reach_precheck as reach
-from autolife_shelf_grasp_306 import planning as planning
-from autolife_shelf_grasp_306.vendor_grasp_planning import VendorGraspPlanner
+from autolife_atlas_operations.grasp_candidate_hint import matching_hint,joint_transit
+from autolife_atlas_operations import reach_precheck as reach
+from autolife_atlas_operations import planning as planning
+from autolife_atlas_operations.vendor_grasp_planning import VendorGraspPlanner
 
 
 def probe(collision=None):
@@ -123,7 +123,7 @@ def test_full_prechecked_route_uses_saved_geometry_and_still_checks_transit(monk
 @pytest.mark.parametrize('extent_m',[.035,.18])
 @pytest.mark.parametrize('offset_mm', [[30,0,30], [10,-10,30], [-65,15,-10], [0,0,0]])
 def test_pregrasp_and_contact_share_torso_translation(monkeypatch,offset_mm,extent_m):
-    from autolife_shelf_grasp_306 import pregrasp_clearance as descent
+    from autolife_atlas_operations import pregrasp_clearance as descent
     monkeypatch.setattr(descent,'gripper_vertices',lambda p:np.array([[0,0,-.08]]))
     p=planning.Planner.__new__(planning.Planner)
     p.cfg={'arm':'left','gripper_max_width_m':.15,'approach_yaw_deg':10.,'up_torso':[0,0,1],
@@ -151,8 +151,8 @@ def test_pregrasp_and_contact_share_torso_translation(monkeypatch,offset_mm,exte
 def test_descent_starts_at_measured_height_and_removes_mid_transit_rebound(monkeypatch):
     from types import SimpleNamespace
     import numpy as np
-    from autolife_shelf_grasp_306 import pregrasp_clearance as descent
-    from autolife_shelf_grasp_306.planning import IKFailure
+    from autolife_atlas_operations import pregrasp_clearance as descent
+    from autolife_atlas_operations.planning import IKFailure
     import pytest
     monkeypatch.setattr(descent,'gripper_vertices',lambda p:np.array([[0.,0.,-.08]]))
     planner=SimpleNamespace(cfg={'up_torso':[0.,0.,1.]})
@@ -173,9 +173,9 @@ def test_descent_starts_at_measured_height_and_removes_mid_transit_rebound(monke
 
 
 def test_pad_only_failure_skips_target_without_docking():
-    from autolife_shelf_grasp_306.planning import exhausted_paths
-    from autolife_shelf_grasp_306.auto_grasp import CandidateUnavailable,StationaryPathsExhausted
-    from autolife_shelf_grasp_306.worker import plan_before_docking
+    from autolife_atlas_operations.planning import exhausted_paths
+    from autolife_atlas_operations.auto_grasp import CandidateUnavailable,StationaryPathsExhausted
+    from autolife_atlas_operations.worker import plan_before_docking
     import pytest
     reasons=[dict(pad_contact_only=True)]
     def missed():raise exhausted_paths('contact',reasons)
@@ -187,7 +187,7 @@ def test_pad_only_failure_skips_target_without_docking():
 
 
 def test_nonsparse_fused_target_preserves_observed_table():
-    from autolife_shelf_grasp_306.bottle import combine,planning_product
+    from autolife_atlas_operations.bottle import combine,planning_product
     import numpy as np
     planes=[dict(source='local_rgbd_plane',normal=[0.,0.,1.],offset=z) for z in (.1,.101,.15)]
     rows=[(np.array([.48,0.,.11]),dict(geometry='solid',observed_height_mm=17.,measured_support=p)) for p in planes]
@@ -200,8 +200,8 @@ def test_nonsparse_fused_target_preserves_observed_table():
 def test_local_pad_miss_can_switch_contact_without_sending_base_goal(monkeypatch,other_finds_path):
     from types import SimpleNamespace
     from test.grasp.test_selected_arm_budget import make_pool
-    from autolife_shelf_grasp_306.auto_grasp import CandidateUnavailable,StationaryPathsExhausted
-    from autolife_shelf_grasp_306.worker import plan_before_docking
+    from autolife_atlas_operations.auto_grasp import CandidateUnavailable,StationaryPathsExhausted
+    from autolife_atlas_operations.worker import plan_before_docking
     rows=[dict(arm=s,status='unresolved',pad_contact_only=True) for s in ('left','right')]
     pool,_,calls,_=make_pool(monkeypatch,rows,finish_time=1.)
     def planner(cfg,ctx):
@@ -225,8 +225,8 @@ def test_local_pad_miss_can_switch_contact_without_sending_base_goal(monkeypatch
 
 @pytest.mark.parametrize('yaw',[-80.,-30.,0.,35.,75.])
 def test_fingers_are_centered_on_the_chassis_entry_line(yaw):
-    from autolife_shelf_grasp_306.low_object_grasp import basis,centered_entry_attitude
-    from autolife_shelf_grasp_306.core import straight_entry_direction
+    from autolife_atlas_operations.low_object_grasp import basis,centered_entry_attitude
+    from autolife_atlas_operations.core import straight_entry_direction
     d=straight_entry_direction(np.array([1.,0,0]),np.array([0.,0,1.]))
     R=centered_entry_attitude(basis([0.,0,1.],np.deg2rad(yaw),15.),d)
     np.testing.assert_allclose(R.T@R,np.eye(3),atol=1e-12)

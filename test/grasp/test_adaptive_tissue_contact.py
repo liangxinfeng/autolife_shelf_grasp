@@ -2,9 +2,9 @@ import copy
 import numpy as np
 import pytest
 from test.grasp.test_complete_gripper import fixture
-from autolife_shelf_grasp_306 import low_object_grasp as low
-from autolife_shelf_grasp_306.gripper_contact_geometry import gripper_geometry,contact_tcp
-from autolife_shelf_grasp_306.planning import IKFailure
+from autolife_atlas_operations import low_object_grasp as low
+from autolife_atlas_operations.gripper_contact_geometry import gripper_geometry,contact_tcp
+from autolife_atlas_operations.planning import IKFailure
 
 @pytest.mark.parametrize('side',['left','right'])
 def test_adaptive_contact_preserves_full_model_and_reference(tmp_path,monkeypatch,side):

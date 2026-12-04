@@ -2,9 +2,9 @@
 import copy,time
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.carry import carry_goal,validate_carry_plan
-from autolife_shelf_grasp_306.motion import feedback_lead,Follower,configure_grasp_path
-from autolife_shelf_grasp_306.planning import Planner,IKFailure,CollisionFailure
+from autolife_atlas_operations.carry import carry_goal,validate_carry_plan
+from autolife_atlas_operations.motion import feedback_lead,Follower,configure_grasp_path
+from autolife_atlas_operations.planning import Planner,IKFailure,CollisionFailure
 from autolife_handeye_calibration_306.verification_trajectory import JointPath
 
 

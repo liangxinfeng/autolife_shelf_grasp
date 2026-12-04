@@ -3,8 +3,8 @@ from copy import deepcopy
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
-from autolife_shelf_grasp_306.low_object_grasp import enabled,basis,support,fit_support,orientation,check_clearance
-from autolife_shelf_grasp_306.core import stages
+from autolife_atlas_operations.low_object_grasp import enabled,basis,support,fit_support,orientation,check_clearance
+from autolife_atlas_operations.core import stages
 
 
 @pytest.mark.parametrize('height,expected',[(.03,True),(.0999,True),(.1,False),(.15,False),(0,False)])
@@ -80,7 +80,7 @@ def test_empty_angle_candidates_fail_without_horizontal_fallback():
 
 
 def test_grasp_scope_cannot_leak_to_placement_or_reset():
-    from autolife_shelf_grasp_306.low_object_grasp import grasp_scope
+    from autolife_atlas_operations.low_object_grasp import grasp_scope
     class P:
         @grasp_scope
         def run(self,fail=False):
@@ -103,5 +103,5 @@ def test_unreachable_orientation_is_not_reported_as_table_collision():
 
 @pytest.mark.parametrize('height,expected',[(.0215,True),(.079999,True),(.08,False),(.09,False),(0,False)])
 def test_downward_grasp_boundary(height,expected):
-    from autolife_shelf_grasp_306.low_object_grasp import needs_downward_grasp
+    from autolife_atlas_operations.low_object_grasp import needs_downward_grasp
     assert needs_downward_grasp({'height_m':height}) is expected

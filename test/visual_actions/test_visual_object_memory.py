@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 from types import SimpleNamespace
-from autolife_shelf_grasp_306.visual_object_memory import select_match,ObjectAppearanceMemory,AmbiguousObject
+from autolife_atlas_operations.visual_object_memory import select_match,ObjectAppearanceMemory,AmbiguousObject
 
 
 def test_back_view_does_not_get_averaged_with_front():
@@ -48,7 +48,7 @@ def test_appearance_only_supplement_never_supplies_metric_pose():
 
 
 def test_bound_path_does_not_embed_whole_object_or_require_full_scene_sift(monkeypatch):
-    from autolife_shelf_grasp_306.visual_action_worker import VisualActions
+    from autolife_atlas_operations.visual_action_worker import VisualActions
     worker=VisualActions.__new__(VisualActions);worker.cfg={}
     worker.perception=SimpleNamespace(segmenter=object(),embed=lambda *a:pytest.fail('Whole appearance gate must not run'))
     worker.store=SimpleNamespace(views=lambda ident:[({},dict.fromkeys(('depth','image','mask','K','D')))])
@@ -59,7 +59,7 @@ def test_bound_path_does_not_embed_whole_object_or_require_full_scene_sift(monke
 
 
 def test_ambiguous_binding_never_falls_back_to_one_texture_match():
-    from autolife_shelf_grasp_306.visual_action_worker import VisualActions
+    from autolife_atlas_operations.visual_action_worker import VisualActions
     def ambiguous(*a):raise AmbiguousObject('two objects')
     worker=VisualActions.__new__(VisualActions);worker.cfg={};worker.perception=SimpleNamespace(segmenter=object())
     worker.store=SimpleNamespace(views=lambda ident:[({},dict.fromkeys(('depth','image','mask','K','D')))]);worker.bound_locator=SimpleNamespace(locate=ambiguous)

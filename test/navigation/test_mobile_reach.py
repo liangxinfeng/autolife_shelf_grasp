@@ -3,7 +3,7 @@ import json
 from types import SimpleNamespace as NS
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306 import mobile_reach as m
+from autolife_atlas_operations import mobile_reach as m
 from test.grasp.test_auto_grasp import window,qt,scene,plan
 
 
@@ -30,7 +30,7 @@ def test_shift_support_plane_not_dimensions_or_source():
 
 
 def test_table_support_grid_and_obstacles_translate_together():
-    from autolife_shelf_grasp_306.placement_support import pack_support,unpack_support
+    from autolife_atlas_operations.placement_support import pack_support,unpack_support
     table=dict(minimum=[.5,-.3,.6],maximum=[1,.3,.6],coef=[.1,0,.55],
         obstacles=[dict(minimum=[.7,0,.7],maximum=[.8,.1,.8])],footprint_support=pack_support(np.ones((3,3),bool),[.6,.1],.005))
     t=m.shifted_table(table,[.1,0,0]);grid,origin,res=unpack_support(t['footprint_support'])
@@ -90,7 +90,7 @@ def test_outside_range_uses_only_base_sweep_not_full_grasp_plan(monkeypatch):
 
 def test_preview_offer_never_starts_base_or_enables(monkeypatch):
     from PyQt5 import QtWidgets as Q
-    from autolife_shelf_grasp_306.mobile_reach_ui import MobileReach
+    from autolife_atlas_operations.mobile_reach_ui import MobileReach
     app=Q.QApplication.instance() or Q.QApplication([])
     owner=Q.QWidget();owner.controls=lambda:None;owner.automatic_grasp_enabled=lambda:False
     owner.demo_active=owner.placement_active=False;owner.status=NS(setText=lambda s:None)
@@ -103,7 +103,7 @@ def test_preview_offer_never_starts_base_or_enables(monkeypatch):
 
 def test_ui_late_worker_result_cannot_restart_stopped_compensation():
     from PyQt5 import QtWidgets as Q
-    from autolife_shelf_grasp_306.mobile_reach_ui import MobileReach
+    from autolife_atlas_operations.mobile_reach_ui import MobileReach
     app=Q.QApplication.instance() or Q.QApplication([]);owner=Q.QWidget();mover=MobileReach(owner)
     mover.stage='replan';mover.cancel();mover.worker_event(dict(event='planned',plan_id='late'))
     app.processEvents();assert not mover.active and mover.pending is None
@@ -112,7 +112,7 @@ def test_ui_late_worker_result_cannot_restart_stopped_compensation():
 @pytest.mark.parametrize('held',[False,True])
 def test_real_window_compensation_then_fresh_plan_single_execution(window,qt,monkeypatch,held):
     import time
-    from autolife_shelf_grasp_306 import parallel_prepare_ui
+    from autolife_atlas_operations import parallel_prepare_ui
     w=window;scene(w);w.send('plan',id=1);controller=w.mobile_reach
     record=dict(route_type='parking_chain',kind='grasp',token='d'*32,created=time.monotonic(),
         map='map',chain_name='货架工作区',chain_sha256='e'*64,goal_pose=[.1,0,0],source_map_pose=[0,0,0],
@@ -172,7 +172,7 @@ def test_replan_failure_stops_prepared_session_and_never_runs_old_plan(window):
 
 
 def test_target_reassociation_skips_bad_depth_candidate(monkeypatch):
-    from autolife_shelf_grasp_306 import bottle
+    from autolife_atlas_operations import bottle
     def points(frame,mask,T,cfg,**kwargs):
         if mask=='bad':raise ValueError('no depth')
         return np.tile([.6,0,.7],(50,1)),None,None

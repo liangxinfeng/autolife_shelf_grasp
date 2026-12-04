@@ -9,9 +9,9 @@ import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 from unittest.mock import patch
 from PyQt5 import QtWidgets as Q
-from autolife_shelf_grasp_306.app import Window
-from autolife_shelf_grasp_306.task_flow import Cursor
-from autolife_shelf_grasp_306.task_flow_ui import FlowDialog
+from autolife_atlas_operations.app import Window
+from autolife_atlas_operations.task_flow import Cursor
+from autolife_atlas_operations.task_flow_ui import FlowDialog
 from control_center_joint_control.joint_definitions import ALL_JOINTS, JOINT_LIMITS
 
 app=Q.QApplication([]);root=Path(tempfile.mkdtemp(prefix='flow_ui_'));(root/'data').mkdir();run=root/'run';run.mkdir()

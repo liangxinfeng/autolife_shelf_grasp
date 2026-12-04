@@ -2,7 +2,7 @@
 import json
 from types import SimpleNamespace as NS
 import pytest
-from autolife_shelf_grasp_306 import visual_action_client as module
+from autolife_atlas_operations import visual_action_client as module
 
 
 class ClientHarness:

@@ -3,8 +3,8 @@ from types import SimpleNamespace as NS
 from copy import deepcopy
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.visual_bound_registration import reference_surface,visible_support,BoundReferenceLocator
-from autolife_shelf_grasp_306.visual_object_memory import AmbiguousObject
+from autolife_atlas_operations.visual_bound_registration import reference_surface,visible_support,BoundReferenceLocator
+from autolife_atlas_operations.visual_object_memory import AmbiguousObject
 
 CFG=dict(depth_scale_m=.001,depth_range_m=[.1,2.])
 
@@ -59,7 +59,7 @@ def test_cached_binding_never_uses_supplement_position_or_overwrites_original():
 
 
 def test_binding_locator_never_calls_embed_and_does_not_choose_between_instances(monkeypatch):
-    import autolife_shelf_grasp_306.visual_bound_registration as module
+    import autolife_atlas_operations.visual_bound_registration as module
     meta,ref=scene();item=dict(mask=ref['mask'],box=[40,30,160,130]);items=[item]
     p=NS(segmenter=NS(proposals=lambda *a,**k:items),embed=lambda *a:pytest.fail('appearance gate'))
     store=NS(view_ids=lambda _:['original']);locator=BoundReferenceLocator(p,CFG)
@@ -79,7 +79,7 @@ def test_geometry_linked_supplement_uses_registered_camera_not_capture_position(
     assert len(surfaces)==2 and np.allclose(surfaces[1][1]['points']-surfaces[0][1]['points'],[.03,0,0])
 
 def test_appearance_proposes_both_instances_and_ignores_uniform_references():
-    from autolife_shelf_grasp_306.visual_bound_registration import appearance_boxes
+    from autolife_atlas_operations.visual_bound_registration import appearance_boxes
     rng=np.random.default_rng(78)
     patch=rng.integers(5,245,size=(48,60,3),dtype=np.uint8)
     frame=np.zeros((150,240,3),np.uint8)
@@ -92,7 +92,7 @@ def test_appearance_proposes_both_instances_and_ignores_uniform_references():
     assert appearance_boxes([({},dict(ref,image=patch*0))],frame)==[]
 
 def test_appearance_proposes_both_instances_and_ignores_uniform_references():
-    from autolife_shelf_grasp_306.visual_bound_registration import appearance_boxes
+    from autolife_atlas_operations.visual_bound_registration import appearance_boxes
     rng=np.random.default_rng(78)
     patch=rng.integers(5,245,size=(48,60,3),dtype=np.uint8)
     frame=np.zeros((150,240,3),np.uint8)

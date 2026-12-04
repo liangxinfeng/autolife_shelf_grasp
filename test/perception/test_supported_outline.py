@@ -1,8 +1,8 @@
 import cv2
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306 import supported_outline as outline
-from autolife_shelf_grasp_306.bottle import DepthQualityError
+from autolife_atlas_operations import supported_outline as outline
+from autolife_atlas_operations.bottle import DepthQualityError
 
 
 def scene(monkeypatch):

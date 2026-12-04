@@ -1,5 +1,5 @@
 from types import SimpleNamespace as S
-from autolife_shelf_grasp_306.planner_cache import transfer_idle_solver
+from autolife_atlas_operations.planner_cache import transfer_idle_solver
 
 
 def test_process_moves_without_shared_ownership():

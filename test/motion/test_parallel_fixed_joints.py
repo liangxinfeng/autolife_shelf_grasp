@@ -4,7 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from autolife_shelf_grasp_306 import execution as e
+from autolife_atlas_operations import execution as e
 
 
 def callback(tmp_path,arm,*,native=True,reset=False):
@@ -81,7 +81,7 @@ def test_measured_path_handles_fixed_waist_drift_after_release(tmp_path,arm):
 
 
 def test_only_registered_passive_head_overlap_is_reused():
-    from autolife_shelf_grasp_306.vendor_grasp_planning import WaistAwareCollisionGuard
+    from autolife_atlas_operations.vendor_grasp_planning import WaistAwareCollisionGuard
     from autolife_handeye_calibration_306.core import NECK
     head='Link_Waist_Yaw_to_Shoulder_Inner_0 <-> Link_Neck_Yaw_to_Head_0'
     wrist='wrist <-> torso'
@@ -100,7 +100,7 @@ def test_only_registered_passive_head_overlap_is_reused():
 
 
 def test_fixed_housing_overlap_uses_relative_motion_inside_sensor_jitter():
-    from autolife_shelf_grasp_306.static_head_contact import StaticHeadContact
+    from autolife_atlas_operations.static_head_contact import StaticHeadContact
     from autolife_handeye_calibration_306.core import NECK
     c=StaticHeadContact.__new__(StaticHeadContact)
     c.neck=(0.,35.,0.);c.depth=.006035;c.noise_m=.000430

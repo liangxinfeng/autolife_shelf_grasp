@@ -2,11 +2,11 @@ from copy import deepcopy
 from types import SimpleNamespace
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.teaching_track import make_draft,NAMES
-from autolife_shelf_grasp_306.teaching_motion import compile_action,total_time
-from autolife_shelf_grasp_306.teaching_trajectory import plan,sample
-from autolife_shelf_grasp_306.teaching_replay import advance,edited_samples
-from autolife_shelf_grasp_306.teaching_library import TeachingLibrary,digest
+from autolife_atlas_operations.teaching_track import make_draft,NAMES
+from autolife_atlas_operations.teaching_motion import compile_action,total_time
+from autolife_atlas_operations.teaching_trajectory import plan,sample
+from autolife_atlas_operations.teaching_replay import advance,edited_samples
+from autolife_atlas_operations.teaching_library import TeachingLibrary,digest
 from control_center_joint_control.joint_definitions import GRIPPER_JOINTS,JOINT_LIMITS
 from test.teaching.test_teaching import pose
 

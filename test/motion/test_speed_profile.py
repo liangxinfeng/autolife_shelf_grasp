@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 from autolife_handeye_calibration_306.verification_trajectory import JointPath
-from autolife_shelf_grasp_306.motion import Follower,PathSpeedProfile,configure_grasp_path
+from autolife_atlas_operations.motion import Follower,PathSpeedProfile,configure_grasp_path
 
 
 def path():
@@ -71,7 +71,7 @@ def test_analytic_bound_is_tighter_than_global_curvature_bound():
 @pytest.mark.parametrize('version',[2,3])
 def test_protocol_two_validates_profiles_before_execution(tmp_path,version):
     import json
-    from autolife_shelf_grasp_306.demo_protocol import validate_place
+    from autolife_atlas_operations.demo_protocol import validate_place
     from autolife_handeye_calibration_306.core import ARMS
     for name,data in [('demo_run.json',dict(grasp_plan_id='one',product_id='drink',settings={})),
                       ('held_object.json',dict(status='completed',plan_id='one')),

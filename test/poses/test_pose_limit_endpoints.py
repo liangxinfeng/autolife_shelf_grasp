@@ -4,9 +4,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from autolife_shelf_grasp_306.pose_gripper_intent import publish_pose
-from autolife_shelf_grasp_306.teaching_motion import curve
-from autolife_shelf_grasp_306.teaching_trajectory import build, evaluate
+from autolife_atlas_operations.pose_gripper_intent import publish_pose
+from autolife_atlas_operations.teaching_motion import curve
+from autolife_atlas_operations.teaching_trajectory import build, evaluate
 from control_center_joint_control.joint_definitions import GRIPPER_JOINTS, JOINT_LIMITS
 
 

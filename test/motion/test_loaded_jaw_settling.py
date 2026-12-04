@@ -1,5 +1,5 @@
 import pytest
-from autolife_shelf_grasp_306.pose_handoff import LoadedJawSettling,await_loaded_pose
+from autolife_atlas_operations.pose_handoff import LoadedJawSettling,await_loaded_pose
 
 
 def test_window_requires_fresh_span_not_same_frame():
@@ -52,14 +52,14 @@ def test_frozen_feedback_cannot_pass():
 
 def test_final_receipt_after_sync_exit_in_executor():
     from pathlib import Path
-    text=(Path(__file__).parents[2]/'autolife_shelf_grasp_306/motion/execution.py').read_text()
+    text=(Path(__file__).parents[2]/'autolife_atlas_operations/motion/execution.py').read_text()
     # 结束接口已支持 preserve_grippers 参数，检查调用顺序而非旧赋值拼写。
     assert text.index('session.close(')<text.index('diagnostics=record_grasp_handoff(')<text.index("atomic_json(run/'held_object.json',record)")
 
 
 @pytest.mark.parametrize('joint,drift',[('Joint_Right_Shoulder_Inner',3.52),('Joint_Left_Shoulder_Inner',-4.8),('Joint_Right_Gripper',18.)])
 def test_completed_grasp_stores_actual_pose_without_requiring_arrival(joint,drift):
-    from autolife_shelf_grasp_306.pose_handoff import record_grasp_handoff
+    from autolife_atlas_operations.pose_handoff import record_grasp_handoff
     before={joint:40.};after={joint:40.+drift}
     record=dict(status='completed',q=before,grip_success_verified=False)
     report=record_grasp_handoff(record,lambda:after,lambda:1.,1.02)
@@ -70,7 +70,7 @@ def test_completed_grasp_stores_actual_pose_without_requiring_arrival(joint,drif
 
 @pytest.mark.parametrize('stamp,sample',[(0.,{}),(1.,{}),(1.,{'joint':float('nan')})])
 def test_optional_post_hold_sample_cannot_undo_a_completed_grasp(stamp,sample):
-    from autolife_shelf_grasp_306.pose_handoff import record_grasp_handoff
+    from autolife_atlas_operations.pose_handoff import record_grasp_handoff
     record=dict(status='completed',q={'joint':40.})
     result=record_grasp_handoff(record,lambda:sample,lambda:stamp,1.02)
     assert result['pose_source']=='motion_end' and not record['hold_feedback_confirmed']

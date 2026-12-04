@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.motion import Arrival,Follower,GoalSender,configure_grasp_path,configure_reset_path
-from autolife_shelf_grasp_306.core import execution_blockers,open_tolerance,check_plan_identity
+from autolife_atlas_operations.motion import Arrival,Follower,GoalSender,configure_grasp_path,configure_reset_path
+from autolife_atlas_operations.core import execution_blockers,open_tolerance,check_plan_identity
 from autolife_handeye_calibration_306.verification_trajectory import JointPath
 
 

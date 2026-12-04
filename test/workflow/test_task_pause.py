@@ -5,9 +5,9 @@ from copy import deepcopy
 from unittest.mock import patch
 import pytest
 from PyQt5 import QtWidgets as Q
-from autolife_shelf_grasp_306.task_pause import BridgePause,archive_held,defer_call
-from autolife_shelf_grasp_306.base_sequence import Controller
-from autolife_shelf_grasp_306.app import Window
+from autolife_atlas_operations.task_pause import BridgePause,archive_held,defer_call
+from autolife_atlas_operations.base_sequence import Controller
+from autolife_atlas_operations.app import Window
 from control_center_joint_control.joint_definitions import ALL_JOINTS
 
 
@@ -122,7 +122,7 @@ def test_prepare_failure_preserves_task_without_navigation(window):
 def test_pause_countdown_frozen_and_second_click_resumes(window):
     w=window;started(w);w.workflow.advance();p=w.automatic
     clock=[100.];p.deadline=120.
-    with patch('autolife_shelf_grasp_306.auto_task_ui.time.monotonic',side_effect=lambda:clock[0]):
+    with patch('autolife_atlas_operations.auto_task_ui.time.monotonic',side_effect=lambda:clock[0]):
         p.toggle_pause();clock[0]=200;p.tick()
         assert '20 秒' in p.state.text() and p.completed==1
         assert (w.run/'task_pause').exists()

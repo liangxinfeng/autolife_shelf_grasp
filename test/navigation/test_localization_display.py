@@ -1,5 +1,5 @@
 import math
-from autolife_shelf_grasp_306.navigation_logic import LocalizationGate
+from autolife_atlas_operations.navigation_logic import LocalizationGate
 
 
 def test_three_initial_repeats_keep_first_boundary():

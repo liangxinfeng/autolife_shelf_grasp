@@ -1,4 +1,6 @@
 """Run explicitly for installation verification. Never imports execution/bridge."""
+from autolife_atlas_operations.bundle_layout import location
+from autolife_atlas_operations.bundle_layout import bundle_root, location
 import json
 import time
 from pathlib import Path
@@ -6,15 +8,15 @@ import tempfile
 import yaml
 import rclpy
 import numpy as np
-from autolife_shelf_grasp_306.camera import Camera
-from autolife_shelf_grasp_306.robot import Robot
-from autolife_shelf_grasp_306.perception import Perception
-from autolife_shelf_grasp_306.core import ProductStore,match
-from autolife_shelf_grasp_306.planning import Planner
+from autolife_atlas_operations.camera import Camera
+from autolife_atlas_operations.robot import Robot
+from autolife_atlas_operations.perception import Perception
+from autolife_atlas_operations.core import ProductStore,match
+from autolife_atlas_operations.planning import Planner
 from autolife_handeye_calibration_306.verification_core import camera_transform,load_geometry
 
-root=Path('/home/ubuntu/ros2_ws/src/autolife_shelf_grasp_306')
-cfg=yaml.safe_load((root/'config/grasp.yaml').read_text());rclpy.init(args=[])
+root=bundle_root()
+cfg=yaml.safe_load((location(root, 'config/grasp.yaml')).read_text());rclpy.init(args=[])
 camera=Camera(cfg,'/tmp/shelf306_probe.jpg');robot=Robot();result={}
 try:
     seen=set();paired=set();until=time.monotonic()+5
@@ -30,7 +32,7 @@ try:
     elapsed=[];counts=[];last=None
     for _ in range(5):
         frame,error=camera.get()
-        items,ms=model.infer(frame,ProductStore(root/'data'));elapsed.append(ms);counts.append(len(items));last=items
+        items,ms=model.infer(frame,ProductStore(location(root, 'data')));elapsed.append(ms);counts.append(len(items));last=items
     result.update(inference_ms=elapsed,detected_counts=counts,shape=list(frame['image'].shape))
     feature=model.embed([frame['image']])[0]
     result['embedding_dimension']=len(feature)

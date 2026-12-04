@@ -3,10 +3,10 @@ import json
 from types import SimpleNamespace
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306 import arm_selection as a
-from autolife_shelf_grasp_306.pose_handoff import start_pose_diagnostic
-from autolife_shelf_grasp_306.placement_request import held_grasp,check_held_gripper,new_standalone_request
-from autolife_shelf_grasp_306.demo_protocol import validate_place
+from autolife_atlas_operations import arm_selection as a
+from autolife_atlas_operations.pose_handoff import start_pose_diagnostic
+from autolife_atlas_operations.placement_request import held_grasp,check_held_gripper,new_standalone_request
+from autolife_atlas_operations.demo_protocol import validate_place
 
 
 def fake_fk():
@@ -59,8 +59,8 @@ def test_right_held_gripper_guard():
 
 
 def test_right_standalone_place_end_to_end_provenance(tmp_path):
-    from autolife_shelf_grasp_306.core import atomic_json
-    from autolife_shelf_grasp_306.demo_config import validate
+    from autolife_atlas_operations.core import atomic_json
+    from autolife_atlas_operations.demo_config import validate
     pid='b'*32
     product=dict(id='water',name='water',geometry='cylinder',height_m=.2,diameter_m=.07)
     grasp=dict(plan_id=pid,run_id=tmp_path.name,product=product,config={'arm':'right'})
@@ -101,7 +101,7 @@ def test_pool_prefers_near_hand_and_bounded_fallback(monkeypatch,failing):
 
 
 def test_cancel_never_enters_next_arm(monkeypatch):
-    from autolife_shelf_grasp_306.planning_control import PlanningCancelled
+    from autolife_atlas_operations.planning_control import PlanningCancelled
     pool=a.ArmPlannerPool({'arm':'left'}, {},fake_fk(),lambda cfg:None)
     with pytest.raises(PlanningCancelled,match='停止'):pool.plan({},[.4,.3,0.],{}, {},stopped=lambda:True)
 

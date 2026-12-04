@@ -1,5 +1,5 @@
 import pytest
-from autolife_shelf_grasp_306.chassis import InputWatchdog
+from autolife_atlas_operations.chassis import InputWatchdog
 
 
 def packet(seq,stamp,values=(.1,0.,0.)):

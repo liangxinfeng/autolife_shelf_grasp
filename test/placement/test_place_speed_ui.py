@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
-from autolife_shelf_grasp_306.point_cloud_filter import outside_boxes
+from autolife_atlas_operations.point_cloud_filter import outside_boxes
 
 
 def old_filter(world,poses,boxes):
@@ -37,13 +37,13 @@ def test_mismatched_geometry_rejected():
     np.array([[-2,-3],[0,-5],[-2,1],[-2,-3]]),
     np.array([[-2**40,-2**40],[2**40,2**40]])])
 def test_cell_keys_exact(cells):
-    from autolife_shelf_grasp_306.point_cloud_filter import group_cells
+    from autolife_atlas_operations.point_cloud_filter import group_cells
     a,b=group_cells(cells);x,y=np.unique(cells,axis=0,return_inverse=True)
     assert np.array_equal(a,x) and np.array_equal(b,y)
 
 
 def test_grouped_columns_identical_to_old():
-    from autolife_shelf_grasp_306.demo_surface import surface_obstacles,obstacle_boxes
+    from autolife_atlas_operations.demo_surface import surface_obstacles,obstacle_boxes
     rng=np.random.default_rng(2);points=rng.uniform([.4,-.5,.68],[1.2,.5,.92],(55000,3))
     table={'coef':[.02,-.01,.67],'minimum':[.4,-.5,.67],'maximum':[1.2,.5,.71],
            'support_method':'observed_semantic_plane'}
@@ -61,8 +61,8 @@ def test_grouped_columns_identical_to_old():
 
 def test_wheel_ignored_focused_unfocused_and_direct_edit_preserved(tmp_path):
     from PyQt5 import QtWidgets as Q,QtCore as C,QtGui as G
-    from autolife_shelf_grasp_306.app import Window
-    from autolife_shelf_grasp_306.no_wheel import NoWheelDoubleSpinBox,NoWheelComboBox
+    from autolife_atlas_operations.app import Window
+    from autolife_atlas_operations.no_wheel import NoWheelDoubleSpinBox,NoWheelComboBox
     app=Q.QApplication.instance() or Q.QApplication([])
     (tmp_path/'data').mkdir();run=tmp_path/'run';run.mkdir()
     w=Window(tmp_path,run,start_worker=False)

@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <package format="3">
-  <name>autolife_shelf_grasp_306</name><version>0.1.0</version>
-  <description>306桌面饮料分割、商品匹配与约束抓取实验</description>
+  <name>autolife_atlas_operations</name><version>1.0.0</version>
+  <description>Atlas 双臂抓放、桌面清理与任务编排</description>
   <maintainer email="robot@example.com">Robot development</maintainer>
   <license>Proprietary</license>
   <buildtool_depend>ament_python</buildtool_depend>

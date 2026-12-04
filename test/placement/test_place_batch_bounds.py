@@ -1,6 +1,6 @@
 import numpy as np
 from scipy.spatial.transform import Rotation
-from autolife_shelf_grasp_306.demo_planning import geometry_box_separations,box_separations
+from autolife_atlas_operations.demo_planning import geometry_box_separations,box_separations
 
 
 def test_batch_preserves_every_scalar_collision_candidate():

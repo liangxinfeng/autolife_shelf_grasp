@@ -1,6 +1,6 @@
 from types import SimpleNamespace as NS
 import pytest
-from autolife_shelf_grasp_306.teaching_output import publish,command_lead
+from autolife_atlas_operations.teaching_output import publish,command_lead
 from control_center_joint_control.joint_definitions import GROUP_ORDER,JOINT_LIMITS
 from test.teaching.test_teaching import pose
 
@@ -40,13 +40,13 @@ def test_all_validation_precedes_publication(fault):
 @pytest.mark.parametrize('limit,success',[(5.,False),(12.,True)])
 def test_recorded_loop_with_motor_lag_not_instantaneous_feedback(tmp_path,monkeypatch,limit,success):
     import numpy as np
-    from autolife_shelf_grasp_306.teaching_track import NAMES,make_draft
-    from autolife_shelf_grasp_306.teaching_motion import compile_action
-    from autolife_shelf_grasp_306.teaching_trajectory import plan
-    from autolife_shelf_grasp_306.teaching_replay import advance
+    from autolife_atlas_operations.teaching_track import NAMES,make_draft
+    from autolife_atlas_operations.teaching_motion import compile_action
+    from autolife_atlas_operations.teaching_trajectory import plan
+    from autolife_atlas_operations.teaching_replay import advance
     from control_center_joint_control.joint_definitions import GROUPS,group_joint_names
     from test.teaching.test_recorded_timing import Controller
-    monkeypatch.setattr('autolife_shelf_grasp_306.teaching_output.ARM_LEAD_DEG',limit)
+    monkeypatch.setattr('autolife_atlas_operations.teaching_output.ARM_LEAD_DEG',limit)
     t=np.arange(0.,8.0001,.02);entry=pose(Joint_Right_Shoulder_Inner=20)
     q=np.tile([entry[n] for n in NAMES],(len(t),1))
     q[:,NAMES.index('Joint_Right_Shoulder_Inner')]-=22.5*(1-np.cos(2*np.pi*np.minimum(t,6.)/6.))

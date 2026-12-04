@@ -3,9 +3,9 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 from autolife_handeye_calibration_306.core import BODY,ARMS,NECK
-from autolife_shelf_grasp_306 import placement_arm_reset as reset
-from autolife_shelf_grasp_306 import docking_view as view
-from autolife_shelf_grasp_306.vendor_grasp_trajectory import NativeTrajectoryAdapter
+from autolife_atlas_operations import placement_arm_reset as reset
+from autolife_atlas_operations import docking_view as view
+from autolife_atlas_operations.vendor_grasp_trajectory import NativeTrajectoryAdapter
 
 
 def pose():return {n:0. for n in BODY+ARMS['left']+ARMS['right']+NECK+['Joint_Left_Gripper','Joint_Right_Gripper']}
@@ -71,12 +71,12 @@ def test_cleanup_keeps_visible_contact_of_partly_cropped_object():
 
 
 def test_budget_is_ten_seconds_including_precheck():
-    from autolife_shelf_grasp_306.reach_precheck import STATIONARY_SECONDS,SCREEN_SECONDS
+    from autolife_atlas_operations.reach_precheck import STATIONARY_SECONDS,SCREEN_SECONDS
     assert STATIONARY_SECONDS==10 and SCREEN_SECONDS<=2
 
 
 def test_localized_pose_reassociation_ignores_odom_drift(monkeypatch):
-    from autolife_shelf_grasp_306 import mobile_reach as m,bottle
+    from autolife_atlas_operations import mobile_reach as m,bottle
     monkeypatch.setattr(bottle,'object_points',lambda *a,**kw:(np.tile([.6,0,.7],(50,1)),None,None))
     original=dict(id=3,feature=[1,0],product=None,name='纸巾')
     ref=dict(target_base=[.7,0,.7],base_anchor=[0,0,0],source_map_pose=[10,2,0],arrival_map_pose=[10.1,2,0])

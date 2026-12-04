@@ -1,8 +1,8 @@
 """自然名称、物体/包装区分与任务识别保持一致。无机器人接口。"""
 import pytest
-from autolife_shelf_grasp_306.grounded_sam2 import (
+from autolife_atlas_operations.grounded_sam2 import (
     normalize_prompt,detection_query,category_label_matches,semantic_display_name)
-from autolife_shelf_grasp_306.task_recognition import task_detection_request
+from autolife_atlas_operations.task_recognition import task_detection_request
 
 
 @pytest.mark.parametrize('name,text',[

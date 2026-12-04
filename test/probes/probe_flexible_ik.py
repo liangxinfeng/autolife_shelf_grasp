@@ -1,16 +1,18 @@
 """Offline pose feasibility measurements from saved RGB-D, no ROS node."""
+from autolife_atlas_operations.bundle_layout import location
+from autolife_atlas_operations.bundle_layout import bundle_root, location
 import json
 from pathlib import Path
 import numpy as np
 import yaml
 from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
-from autolife_shelf_grasp_306.planning import Planner
-from autolife_shelf_grasp_306.bottle import estimate,horizontal_basis
+from autolife_atlas_operations.planning import Planner
+from autolife_atlas_operations.bottle import estimate,horizontal_basis
 from autolife_handeye_calibration_306.verification_core import load_geometry
 
-root=Path('/home/ubuntu/ros2_ws/src/autolife_shelf_grasp_306')
-cfg=yaml.safe_load((root/'config/grasp.yaml').read_text());p=Planner(cfg)
+root=bundle_root()
+cfg=yaml.safe_load((location(root, 'config/grasp.yaml')).read_text());p=Planner(cfg)
 f=np.load('/tmp/shelf306_support_fixture.npz');m=json.loads(str(f['meta']))
 frame={k:f[k] for k in ['image','depth','K','D']}
 frame.update(frame_id=m['frame_id'],depth_id=m['frame_id'],intrinsics=m['intrinsics'],depth_intrinsics=m['intrinsics'])

@@ -1,18 +1,20 @@
 """Real worker/camera, isolated COPY of catalog; never prepare or execute."""
+from autolife_atlas_operations.bundle_layout import location
+from autolife_atlas_operations.bundle_layout import bundle_root, location
 import hashlib,json,os,queue,shutil,subprocess,tempfile,threading,time
 from pathlib import Path
 
-source=Path('/home/ubuntu/ros2_ws/src/autolife_shelf_grasp_306')
+source=bundle_root()
 before=hashlib.sha256((source/'data/products.json').read_bytes()).hexdigest()
-root=Path(tempfile.mkdtemp(prefix='shelf_catalog_probe_'));(root/'data').mkdir();(root/'run').mkdir()
-shutil.copytree(source/'config',root/'config');(root/'models').symlink_to(source/'models',target_is_directory=True)
-shutil.copy2(source/'data/products.json',root/'data/products.json')
-shutil.copytree(source/'data/examples',root/'data/examples')
+root=Path(tempfile.mkdtemp(prefix='shelf_catalog_probe_'));(location(root, 'data')).mkdir();(root/'run').mkdir()
+shutil.copytree(source/'config',location(root, 'config'));(location(root, 'models')).symlink_to(source/'models',target_is_directory=True)
+shutil.copy2(source/'data/products.json',location(root, 'data/products.json'))
+shutil.copytree(source/'data/examples',location(root, 'data/examples'))
 os.environ['ROS_DOMAIN_ID']='0';os.environ['RMW_IMPLEMENTATION']='rmw_cyclonedds_cpp'
 os.environ['CYCLONEDDS_URI']='<CycloneDDS><Domain><General><Interfaces><NetworkInterface name="lo"/></Interfaces></General><Discovery><ParticipantIndex>auto</ParticipantIndex><MaxAutoParticipantIndex>200</MaxAutoParticipantIndex></Discovery></Domain></CycloneDDS>'
 messages=queue.Queue()
 with (root/'worker.log').open('w') as log:
-    proc=subprocess.Popen(['/home/ubuntu/miniconda3/envs/robot_env/bin/python','-m','autolife_shelf_grasp_306.worker',
+    proc=subprocess.Popen(['/home/ubuntu/miniconda3/envs/robot_env/bin/python','-m','autolife_atlas_operations.worker',
         '--root',str(root),'--run',str(root/'run')],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=log,text=True)
     def reader():
         for line in proc.stdout:
@@ -47,7 +49,7 @@ with (root/'worker.log').open('w') as log:
         drinks=request('set_mode','scene',mode='beverages');assert drinks['mode']=='beverages'
         for item in drinks['items']:
             if item.get('product_id')==gum['id']:assert item['dimensions_mm'][:2]==[50.,80.]
-        assert json.loads((root/'data/settings.json').read_text())['recognition_mode']=='beverages'
+        assert json.loads((location(root, 'data/settings.json')).read_text())['recognition_mode']=='beverages'
         print('CATALOG_WORKER_OK',{'all_candidates':len(scene['items']),'drink_candidates':len(drinks['items']),
             'dimensions_mm':selected['dimensions_mm'],'isolated_root':str(root)},flush=True)
     finally:

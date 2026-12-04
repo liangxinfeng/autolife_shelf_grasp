@@ -3,9 +3,9 @@ import math
 from types import SimpleNamespace as NS
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306 import mobile_reach as m
-from autolife_shelf_grasp_306.base_sequence import Controller,clearance,normalize,ObstacleHold
-from autolife_shelf_grasp_306.chassis import InputWatchdog
+from autolife_atlas_operations import mobile_reach as m
+from autolife_atlas_operations.base_sequence import Controller,clearance,normalize,ObstacleHold
+from autolife_atlas_operations.chassis import InputWatchdog
 
 
 def request(delta):

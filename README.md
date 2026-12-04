@@ -1,32 +1,36 @@
-# 抓取与任务流程
+# Atlas 作业中枢
 
-现场从桌面「抓取与任务流程」或工作区的 `bin/grasp` 启动。在已安装的 ROS 工作区内也可运行包根目录的 `./start`，它调用同一入口。
+S3 双臂抓取、放置和多桌任务编排。在包根运行 `./start` 或使用桌面「Atlas 作业中枢」。只读检查使用 `./start --check`。ROS 入口是 `ros2 run autolife_atlas_operations atlas_operations`。正式启动统一由控制中心授权 grasp 资源。
 
-## 去哪里改
+| 目录 | 内容 |
+|---|---|
+| autolife_atlas_operations | 按既有职责划分的业务源码，窗口和视觉进程入口分别是 app.py、worker.py |
+| assets | S3 模型、网格、识别和语音模型、默认配置 |
+| data/machine | 本机驱动配置快照、夹爪标定、实测补偿和设置 |
+| data/library | 姿态、动作、轨迹、纠偏参考、任务和播报音频 |
+| data/runtime | 本版本的会话、持物记录、诊断和状态上报队列 |
+| deployment | 启动环境、桌面模板、原厂适配和依赖说明 |
+| test、docs | 离线测试、现场诊断和功能说明 |
 
-源码在 `autolife_shelf_grasp_306/`。窗口入口是 `app.py`，相机、识别和规划工作进程入口是 `worker.py`。
+## 从 GitHub 恢复模型
 
-| 目录 | 职责及常用入口 |
-| --- | --- |
-| `workflow/` | 任务步骤、顺序、缺失目标策略、暂停恢复、播报。由 `task_flow_ui.py` 调用 `task_runtime.py`。 |
-| `cleanup/` | 垃圾类别录入、桌面候选和跳过规则，从 `table_cleanup.py` 开始。 |
-| `perception/` | 相机、识别分割、深度、目标几何和跨帧匹配。 |
-| `grasp/` | 左右手选择、原地可达性、预抓与抓取规划、夹爪及补偿。 |
-| `placement/` | 持物记录、放置请求、支撑面、下降松爪和退出路径。 |
-| `navigation/` | 航点、停靠链、底盘调整和导航交接。 |
-| `motion/` | 执行器、控制权、反馈、准备和复位。 |
-| `poses/` | 姿态与动作页面、固定动作运行、镜像和关节输出。 |
-| `teaching/` | 示教录制、编辑、轨迹回放和遥操接口。 |
-| `visual_actions/` | 物体参照、动作纠偏与视觉参考图。 |
-| `platform_support/` | 运行配置、标定、资源查找与机器人接口。 |
+从本分支检出后，在包根目录执行以下两条命令。第一条使用 Git LFS 获取 Grounding DINO、SAM、DINOv2 和语音的 5 个权重。第二条从 Qwen 官方固定版本获取两个 GGUF 权重，按大小和 SHA-256 校验，已有且匹配的文件会复用。
 
-这些目录是同一个 Python 包的源码搜索目录，保留原有模块名。例如，文件 `workflow/task_runtime.py` 仍通过 `autolife_shelf_grasp_306.task_runtime` 导入。ROS、子进程和外部调用方沿用同一个模块身份。
+```bash
+git lfs pull
+python3 assets/models/qwen3-vl-4b/restore_weights.py
+```
 
-## 配置、数据与测试
+## 恢复机器人和现场资料
 
-- `config/`、`models/`、`urdf/` 分别保存配置、模型和机械结构资源。
-- `data/fixed_actions/` 保存动作、轨迹和视觉参考，`data/task_flows.json` 保存任务。每次运行的实录在 `data/sessions/`。
-- `test/` 中的回归用例按相同业务领域归类。`test/probes/` 是现场诊断工具，`test/replay/` 是回放工具，`test/smoke/` 是启动或界面检查。现场工具与离线用例分开运行。
-- `docs/guides/` 是专题说明，`docs/history/` 保存历史发布记录，`deployment/`、`integration/` 保存部署和厂商集成资料。
+部署到已有 Atlas 安装的机器人时，保留该机的 `data/machine/` 和 `data/library/`。全新检出只提供这两个目录的占位文件。使用对应机器的配置备份恢复 `data/machine/`，使用经授权的任务库备份恢复 `data/library/`。设置、任务模板、动作轨迹和视觉纠偏参考须保持原有相对路径。随后可用 `./start --check` 执行只读检查。
 
-[现场功能说明](README_ZH.md) · [任务编排说明](docs/guides/WORKFLOWS_ZH.txt) · [项目维护约定](AGENTS.md)
+公开分支的两桌清理回归样例使用合成数据。终端凭据、现场动作库、相机实录和执行中的任务保存在对应机器上。
+
+## 迁移和使用
+
+将整包放在同款 S3 的工作区 src 下。外部工作区可通过 ATLAS_WORKSPACE 指定。导航、原厂安装和本机配置分别可用 ATLAS_NAVIGATION_ROOT、ATLAS_FACTORY_ROOT、ATLAS_FACTORY_CONFIG 指定。校准和夹爪参数须匹配目标机器。更新软件前保留目标机的 data/machine 和 data/library。运行中的任务和上报队列仅用于原安装。新旧应用分别保存修改。
+
+ROS、关节服务、原厂驱动、控制权和地图服务由目标机提供。地图、航点和链继续归导航模块管理。平台上报的配置与设备凭据由本机 ~/.config/autolife 管理。原厂扩展在 deployment 内保存，启动应用不会安装或重启驱动。
+
+ROS 建议使用 colcon build --symlink-install --packages-select autolife_atlas_operations。桌面和 ROS 入口统一经过包内 start。

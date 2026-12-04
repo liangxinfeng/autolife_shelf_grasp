@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 import pytest
-from autolife_shelf_grasp_306 import prepare
+from autolife_atlas_operations import prepare
 
 
 def test_worker_checks_original_vr_pose_before_executor(monkeypatch):

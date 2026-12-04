@@ -1,7 +1,7 @@
 """Exercise the real grasp override without constructing ROS/motor objects."""
 from types import SimpleNamespace
-from autolife_shelf_grasp_306.bridge import GraspBridge,CalibrationBridge
-import autolife_shelf_grasp_306.bridge as module
+from autolife_atlas_operations.bridge import GraspBridge,CalibrationBridge
+import autolife_atlas_operations.bridge as module
 
 
 def test_hold_enable_keeps_measured_pose_without_system_reset(monkeypatch):

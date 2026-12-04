@@ -3,7 +3,7 @@ import json
 from unittest.mock import patch
 import pytest
 from PyQt5 import QtWidgets as Q
-from autolife_shelf_grasp_306.app import Window
+from autolife_atlas_operations.app import Window
 
 
 @pytest.fixture(scope='session')
@@ -151,7 +151,7 @@ def test_loop_interval_reboot_snapshot_points_to_next_cycle(window):
 
 
 def test_optional_speech_startup_failure_also_continues(window):
-    from autolife_shelf_grasp_306.task_flow_ui import Workflow
+    from autolife_atlas_operations.task_flow_ui import Workflow
     w=window;f=w.workflow
     f.next=lambda:Workflow.next(f)
     def failed_start(*args):raise OSError('no audio output')
@@ -238,9 +238,9 @@ def test_expired_undispatched_plan_goes_to_fresh_scan(window):
 
 @pytest.mark.parametrize('side',['left','right'])
 def test_recovery_goal_uses_only_selected_arm_and_preserves_jaws(side):
-    from autolife_shelf_grasp_306.workspace_reset import reset_target
+    from autolife_atlas_operations.workspace_reset import reset_target
     from control_center_joint_control.joint_definitions import BODY_JOINTS,GRIPPER_JOINTS,group_joint_names
-    from autolife_shelf_grasp_306.teaching_motion import JOINT_LIMITS
+    from autolife_atlas_operations.teaching_motion import JOINT_LIMITS
     source={n:sum(JOINT_LIMITS[n])/2 for n in BODY_JOINTS};source.update({n:50. for n in GRIPPER_JOINTS});saved=dict(source)
     for group in ('left_arm','right_arm','neck'):
         for n in group_joint_names(group):saved[n]+=1.

@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 import pytest
-from autolife_shelf_grasp_306 import reset_collision_scope as mod
-from autolife_shelf_grasp_306.grasp_collision import STATIC_NECK_PAIR,GROUPS
+from autolife_atlas_operations import reset_collision_scope as mod
+from autolife_atlas_operations.grasp_collision import STATIC_NECK_PAIR,GROUPS
 
 HEAD='Link_Waist_Yaw_to_Shoulder_Inner_0 <-> Link_Neck_Yaw_to_Head_0'
 NECK=' <-> '.join(sorted(STATIC_NECK_PAIR))

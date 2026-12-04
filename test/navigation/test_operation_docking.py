@@ -4,7 +4,7 @@ import time
 from types import SimpleNamespace as NS
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306 import operation_docking as d
+from autolife_atlas_operations import operation_docking as d
 
 
 def test_se2_reprojection_roundtrip():
@@ -36,7 +36,7 @@ def test_shortlist_uses_actual_height_and_avoids_boundary():
 
 
 def test_rotated_table_support_keeps_holes():
-    from autolife_shelf_grasp_306.placement_support import pack_support,unpack_support
+    from autolife_atlas_operations.placement_support import pack_support,unpack_support
     grid=np.ones((40,40),np.uint8);grid[15:25,15:25]=0
     table=dict(minimum=[0,0,.3],maximum=[.2,.2,.3],coef=[0,0,.3],
                footprint_support=pack_support(grid,[0,0],.005))
@@ -58,7 +58,7 @@ def test_protocol_rejects_old_translation_and_expired_goal():
 
 
 def test_navigation_result_does_not_advance_outer_task(tmp_path):
-    from autolife_shelf_grasp_306.mobile_reach_ui import MobileReach
+    from autolife_atlas_operations.mobile_reach_ui import MobileReach
     state=NS(pending={'token':'a'},stage='moving',preparation=NS(token='prep'),
              owner=NS(run=tmp_path,navigation=NS(inflight=True),status=NS(setText=lambda s:None)))
     assert MobileReach.navigation_event(state,{'event':'nav_done','success':True,'run_id':'a','leg':'operation_dock'})
@@ -68,7 +68,7 @@ def test_navigation_result_does_not_advance_outer_task(tmp_path):
 
 
 def test_placement_completion_does_not_send_prepare():
-    from autolife_shelf_grasp_306.app import Window
+    from autolife_atlas_operations.app import Window
     events=[]
     owner=NS(live=lambda:events.append('live'),workflow=NS(active=False,pending=False),
              status=NS(setText=lambda s:events.append(s)),controls=lambda:None,
@@ -79,7 +79,7 @@ def test_placement_completion_does_not_send_prepare():
 
 def test_withdraw_completion_allows_waist_to_hold_landing_branch():
     from test.placement.test_vendor_place import fixture
-    from autolife_shelf_grasp_306.vendor_place_trajectory import build_blocks,validate_blocks
+    from autolife_atlas_operations.vendor_place_trajectory import build_blocks,validate_blocks
     from autolife_handeye_calibration_306.core import BODY
     p=fixture();p['placement_completion']='withdraw_hold'
     p['segments'][-1]['waypoints'][-1][BODY[2]]=.2
@@ -91,7 +91,7 @@ def test_withdraw_completion_allows_waist_to_hold_landing_branch():
 
 def test_navigation_screen_does_not_turn_unknown_into_free(tmp_path,monkeypatch):
     import threading,json
-    from autolife_shelf_grasp_306.core import atomic_json
+    from autolife_atlas_operations.core import atomic_json
     def reply():
         while not (tmp_path/'operation_screen_request.json').exists():time.sleep(.005)
         query=json.loads((tmp_path/'operation_screen_request.json').read_text())

@@ -2,12 +2,12 @@ from pathlib import Path
 from copy import deepcopy
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.task_flow import validate,Cursor,full_record
-from autolife_shelf_grasp_306.action_retarget import retarget
-from autolife_shelf_grasp_306.pose_geometry import ModelGeometry
-from autolife_shelf_grasp_306.pose_mirror import mirror_signs
-from autolife_shelf_grasp_306.visual_reference import corrected_tcp
-from autolife_shelf_grasp_306.task_tts_worker import cache_key
+from autolife_atlas_operations.task_flow import validate,Cursor,full_record
+from autolife_atlas_operations.action_retarget import retarget
+from autolife_atlas_operations.pose_geometry import ModelGeometry
+from autolife_atlas_operations.pose_mirror import mirror_signs
+from autolife_atlas_operations.visual_reference import corrected_tcp
+from autolife_atlas_operations.task_tts_worker import cache_key
 from control_center_joint_control.joint_definitions import ALL_JOINTS,JOINT_LIMITS,GROUP_ORDER
 from autolife_handeye_calibration_306.core import ARMS,TORSO
 
@@ -21,10 +21,10 @@ def record():
 def test_dispose_end_to_end(tmp_path,monkeypatch,side,expected):
     import json
     from types import SimpleNamespace as NS
-    from autolife_shelf_grasp_306 import disposal
-    from autolife_shelf_grasp_306.task_runtime import TaskStore
-    from autolife_shelf_grasp_306.task_flow_ui import Workflow
-    from autolife_shelf_grasp_306.arm_selection import gripper_name
+    from autolife_atlas_operations import disposal
+    from autolife_atlas_operations.task_runtime import TaskStore
+    from autolife_atlas_operations.task_flow_ui import Workflow
+    from autolife_atlas_operations.arm_selection import gripper_name
     lib={'左右手优先级低':dict(record(),bound_arm='both'),'B':dict(record(),bound_arm='left'),
          '左手_名字相反':dict(record(),bound_arm='right'),'右手_无属性':record()}
     flow=NS(actions=lib,phase='');calls=[];fails=[];done=[]
@@ -61,10 +61,10 @@ def test_dispose_end_to_end(tmp_path,monkeypatch,side,expected):
 @pytest.mark.parametrize('keep',[True,False])
 def test_disposal_replaces_previous_editor_open_before_playback(tmp_path,side,keep):
     from types import SimpleNamespace as NS
-    from autolife_shelf_grasp_306.action_studio import ActionExecutor
-    from autolife_shelf_grasp_306.arm_selection import gripper_name
-    from autolife_shelf_grasp_306.disposal import carrying_action
-    from autolife_shelf_grasp_306.teaching_trajectory import plan,evaluate
+    from autolife_atlas_operations.action_studio import ActionExecutor
+    from autolife_atlas_operations.arm_selection import gripper_name
+    from autolife_atlas_operations.disposal import carrying_action
+    from autolife_atlas_operations.teaching_trajectory import plan,evaluate
     jaw=gripper_name(side); other=gripper_name('right' if side=='left' else 'left')
     action=record()
     if keep:action['keep_grippers_at']=[0]
@@ -86,7 +86,7 @@ def test_disposal_replaces_previous_editor_open_before_playback(tmp_path,side,ke
 def test_dispose_policy_scopes_source_round_and_consumption(tmp_path):
     import json
     from types import SimpleNamespace as NS
-    from autolife_shelf_grasp_306.disposal import select_for_step,remember_pick,choose
+    from autolife_atlas_operations.disposal import select_for_step,remember_pick,choose
     names=['right','both','none'];lib={'right':dict(bound_arm='right'),'both':dict(bound_arm='both'),'none':{}}
     assert choose(names,lib,'right')=='right' and choose(names,lib,'left')=='both'
     assert choose(['right','none'],lib,'left') is None
@@ -103,11 +103,11 @@ def test_dispose_policy_scopes_source_round_and_consumption(tmp_path):
 
 
 def test_dispose_continuous_never_releases_before_last_sample(tmp_path):
-    from autolife_shelf_grasp_306.teaching_track import NAMES,make_draft
-    from autolife_shelf_grasp_306.teaching_motion import compile_action
-    from autolife_shelf_grasp_306.teaching_replay import edited_samples
-    from autolife_shelf_grasp_306.teaching_library import TeachingLibrary
-    from autolife_shelf_grasp_306.disposal import carrying_action
+    from autolife_atlas_operations.teaching_track import NAMES,make_draft
+    from autolife_atlas_operations.teaching_motion import compile_action
+    from autolife_atlas_operations.teaching_replay import edited_samples
+    from autolife_atlas_operations.teaching_library import TeachingLibrary
+    from autolife_atlas_operations.disposal import carrying_action
     t=np.linspace(0,4,101);q=record()['keyframes'][0]['joints_deg'];j='Joint_Right_Gripper'
     samples=np.tile([q[n] for n in NAMES],(len(t),1));samples[:,NAMES.index(j)]=np.linspace(180,10,len(t))
     d=make_draft(tmp_path,'任意名字',t,samples);d['bound_arm']='right';lib=TeachingLibrary(tmp_path)
@@ -121,12 +121,12 @@ def test_dispose_continuous_never_releases_before_last_sample(tmp_path):
 
 
 def geometry():
-    from autolife_shelf_grasp_306.runtime_config import load_config
+    from autolife_atlas_operations.runtime_config import load_config
     cfg=load_config(Path(__file__).parents[2])
     return ModelGeometry(cfg['urdf_path'])
 
 def test_swap_uses_one_snapshot_and_is_its_own_inverse():
-    from autolife_shelf_grasp_306.pose_mirror import mirror_targets
+    from autolife_atlas_operations.pose_mirror import mirror_targets
     g=geometry();source=record()['keyframes'][0]['joints_deg'];original=dict(source)
     targets=mirror_targets(g,source,'swap')
     assert set(targets)==set(ARMS['left']+ARMS['right'])
@@ -176,7 +176,7 @@ def test_visual_binding_reflects_reference_then_uses_current_object(tmp_path):
     assert r==old
 
 def test_continuous_mirror_keeps_original_times_and_library(tmp_path):
-    from autolife_shelf_grasp_306.teaching_track import save_raw,load_raw,NAMES
+    from autolife_atlas_operations.teaching_track import save_raw,load_raw,NAMES
     r=record();q=r['keyframes'][0]['joints_deg'];times=np.array([0.,.1,.2]);values=np.array([[q[n] for n in NAMES]]*3)
     values[1,NAMES.index('Joint_Right_Elbow')]+=1
     sha=save_raw(tmp_path,times,values)
@@ -192,7 +192,7 @@ def test_continuous_mirror_keeps_original_times_and_library(tmp_path):
 def test_task_editor_roundtrip_voice_and_arm_choice(tmp_path):
     from PyQt5 import QtWidgets as Q
     from types import SimpleNamespace as NS
-    from autolife_shelf_grasp_306.task_flow_ui import FlowDialog
+    from autolife_atlas_operations.task_flow_ui import FlowDialog
     app=Q.QApplication.instance() or Q.QApplication([])
     (tmp_path/'data').mkdir();o=Q.QWidget();o.root=tmp_path;o.ready=True;o.controls=lambda:None
     o.flow_retry=Q.QPushButton();o.flow_label=Q.QLabel();o.navigation=NS(data=dict(names=['桌子1'],ready=True))

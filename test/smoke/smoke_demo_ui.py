@@ -2,7 +2,7 @@
 import json,tempfile
 from pathlib import Path
 from PyQt5 import QtWidgets as Q
-from autolife_shelf_grasp_306.app import Window
+from autolife_atlas_operations.app import Window
 
 app=Q.QApplication([]);root=Path(tempfile.mkdtemp());(root/'data').mkdir();run=root/'run';run.mkdir()
 w=Window(root,run,start_worker=False);w.timer.stop();w.ready=True;w.busy=False;w.preparing=False

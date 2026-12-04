@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.geometry_memory import GeometryMemory
-from autolife_shelf_grasp_306.unregistered import estimate_temporary,combine_product
-from autolife_shelf_grasp_306.bottle import planning_product
+from autolife_atlas_operations.geometry_memory import GeometryMemory
+from autolife_atlas_operations.unregistered import estimate_temporary,combine_product
+from autolife_atlas_operations.bottle import planning_product
 
 
 def item():return dict(feature=np.array([1.,0]),semantic_label='white tissue')
@@ -39,7 +39,7 @@ def test_partial_appearance_matches_without_lowering_identity_threshold(tmp_path
 
 
 def test_partial_views_crop_actual_pixels_not_filled_unknown():
-    from autolife_shelf_grasp_306.geometry_memory import partial_views
+    from autolife_atlas_operations.geometry_memory import partial_views
     image=np.full((120,120,3),100,np.uint8);mask=np.zeros((120,120),bool);mask[20:100,30:90]=True
     views=partial_views(image,mask)
     assert len(views)==8 and all(v.shape[0]<88 for v in views)
@@ -47,7 +47,7 @@ def test_partial_views_crop_actual_pixels_not_filled_unknown():
 
 
 def test_partial_uses_live_depth_not_cached_coordinates(monkeypatch):
-    from autolife_shelf_grasp_306 import object_geometry
+    from autolife_atlas_operations import object_geometry
     mask=np.zeros((120,120),bool);mask[20:,30:90]=True
     reference={**product(),'reference_age_s':12}
     def estimate(*args):return np.array([.55,-.1,.2]),dict(observed_height_mm=60.,geometry='solid',points=800)
@@ -64,8 +64,8 @@ def test_partial_uses_live_depth_not_cached_coordinates(monkeypatch):
 @pytest.mark.parametrize('edge',['top','bottom','left','right'])
 def test_partial_solid_uses_measured_visible_part(edge):
     from test.perception.test_sparse_target import scene,TMP,CFG
-    from autolife_shelf_grasp_306.sparse_target import measure
-    from autolife_shelf_grasp_306.bottle import combine
+    from autolife_atlas_operations.sparse_target import measure
+    from autolife_atlas_operations.bottle import combine
     f,m,T=scene(7,holes=True)
     # Move an isolated planar object and its depth together to the image edge.
     y,x=np.where(m)
@@ -92,7 +92,7 @@ def test_partial_solid_uses_measured_visible_part(edge):
 
 
 def test_no_paired_depth_cannot_reuse_cached_coordinates(monkeypatch):
-    from autolife_shelf_grasp_306 import object_geometry
+    from autolife_atlas_operations import object_geometry
     monkeypatch.setattr(object_geometry,'estimate_object',lambda *a:(np.zeros(3),dict(observed_height_mm=200.)))
     mask=np.zeros((120,120),bool);mask[20:,30:90]=True
     with pytest.raises(ValueError,match='同帧深度'):
@@ -104,7 +104,7 @@ def test_no_paired_depth_cannot_reuse_cached_coordinates(monkeypatch):
     ('visible_face','local_rgbd_plane',.4),
     ('irregular_visible_surface','object_bottom_estimate',.4)])
 def test_clipped_payload_height_uses_measured_surface_evidence(surface,source,expected):
-    from autolife_shelf_grasp_306.unregistered import visible_solid_result
+    from autolife_atlas_operations.unregistered import visible_solid_result
     model={'height_m':.05}
     stats=dict(temporary_product=model,height_source='measured_support_to_top',
                surface_evidence=surface,measured_support={'source':source})

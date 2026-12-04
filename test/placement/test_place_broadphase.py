@@ -2,7 +2,7 @@
 import numpy as np
 import hppfcl as fcl
 from scipy.spatial.transform import Rotation
-from autolife_shelf_grasp_306.demo_planning import box_separation,box_separations
+from autolife_atlas_operations.demo_planning import box_separation,box_separations
 
 
 def test_vectorized_bound_identical_to_scalar():

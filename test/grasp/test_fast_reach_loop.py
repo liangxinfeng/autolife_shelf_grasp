@@ -2,13 +2,13 @@ import json,time
 from types import SimpleNamespace as NS
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306 import operation_docking as dock,reach_precheck as reach
-from autolife_shelf_grasp_306.mobile_reach import RepositionRequired
+from autolife_atlas_operations import operation_docking as dock,reach_precheck as reach
+from autolife_atlas_operations.mobile_reach import RepositionRequired
 
 
 def test_unresolved_precheck_still_finds_a_full_stationary_plan(monkeypatch):
-    from autolife_shelf_grasp_306.arm_selection import ArmPlannerPool
-    from autolife_shelf_grasp_306.worker import plan_before_docking
+    from autolife_atlas_operations.arm_selection import ArmPlannerPool
+    from autolife_atlas_operations.worker import plan_before_docking
     monkeypatch.setattr(reach,'screen',lambda *a:[dict(arm='left',status='unresolved')])
     pool=ArmPlannerPool({'arm':'left','auto_arm_selection':False,'grasp_backend':'vendor_ik_trajectory'},None,None,None)
     pool.arm_config=lambda *a:({'tool_geometry':{}},np.zeros(3))
@@ -21,9 +21,9 @@ def test_unresolved_precheck_still_finds_a_full_stationary_plan(monkeypatch):
 
 @pytest.mark.parametrize('failure',['timeout','width','bad_calibration','cancel','exhausted'])
 def test_docking_requires_completed_stationary_search(failure):
-    from autolife_shelf_grasp_306.worker import plan_before_docking
-    from autolife_shelf_grasp_306.auto_grasp import StationaryPathsExhausted
-    from autolife_shelf_grasp_306.planning_control import PlanningTimeout,PlanningCancelled
+    from autolife_atlas_operations.worker import plan_before_docking
+    from autolife_atlas_operations.auto_grasp import StationaryPathsExhausted
+    from autolife_atlas_operations.planning_control import PlanningTimeout,PlanningCancelled
     error={'timeout':PlanningTimeout,'width':ValueError,'bad_calibration':ValueError,
            'cancel':PlanningCancelled,'exhausted':StationaryPathsExhausted}[failure]
     calls=[]
@@ -66,7 +66,7 @@ def test_tried_points_cannot_cycle_back():
 
 def test_second_reposition_can_start_and_preserves_manual_continue():
     from PyQt5 import QtWidgets as Q
-    from autolife_shelf_grasp_306.mobile_reach_ui import MobileReach
+    from autolife_atlas_operations.mobile_reach_ui import MobileReach
     app=Q.QApplication.instance() or Q.QApplication([]);o=Q.QWidget()
     o.automatic_grasp_enabled=lambda:False;o.demo_active=o.placement_active=False;o.workflow=NS(active=False)
     o.status=NS(setText=lambda _:None);o.navigation=NS(map=NS(update=lambda:None));o.controls=lambda:None
@@ -80,7 +80,7 @@ def test_second_reposition_can_start_and_preserves_manual_continue():
 
 def test_return_reobserves_and_carries_visited_history(tmp_path):
     from PyQt5 import QtWidgets as Q
-    from autolife_shelf_grasp_306.mobile_reach_ui import MobileReach
+    from autolife_atlas_operations.mobile_reach_ui import MobileReach
     app=Q.QApplication.instance() or Q.QApplication([]);o=Q.QWidget();o.run=tmp_path;o.ready=True
     o.parallel_prepare=NS(token='prepare');calls=[];o.send=lambda *a,**k:calls.append((a,k))
     m=MobileReach(o);m.preparation=o.parallel_prepare;m.stage='return';m.deadline=time.monotonic()+6

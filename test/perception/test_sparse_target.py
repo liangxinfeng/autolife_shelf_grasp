@@ -4,9 +4,9 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from autolife_shelf_grasp_306.sparse_target import measure
-from autolife_shelf_grasp_306.bottle import combine,planning_product,DepthQualityError
-from autolife_shelf_grasp_306.unregistered import combine_product
+from autolife_atlas_operations.sparse_target import measure
+from autolife_atlas_operations.bottle import combine,planning_product,DepthQualityError
+from autolife_atlas_operations.unregistered import combine_product
 
 CFG=dict(depth_scale_m=.001,depth_range_m=[.2,1.8],gripper_max_width_m=.10)
 TMP=dict(id='target',geometry='solid',temporary=True)
@@ -125,10 +125,10 @@ def test_archived_paper_to_native_trajectory(through_table):
     archive=os.environ.get('SPARSE_REPLAY')
     if not archive:pytest.skip('现场几何回放需要指定 SPARSE_REPLAY')
     from autolife_handeye_calibration_306.core import Kinematics,TORSO
-    from autolife_shelf_grasp_306.arm_selection import ArmPlannerPool
-    from autolife_shelf_grasp_306.calibration_profiles import CalibrationProfiles
-    from autolife_shelf_grasp_306.planning import Planner
-    from autolife_shelf_grasp_306.vendor_grasp_trajectory import validate_blocks
+    from autolife_atlas_operations.arm_selection import ArmPlannerPool
+    from autolife_atlas_operations.calibration_profiles import CalibrationProfiles
+    from autolife_atlas_operations.planning import Planner
+    from autolife_atlas_operations.vendor_grasp_trajectory import validate_blocks
     d=Path(archive)
     raw=json.loads((d/'grasp_input.json').read_text())
     req=json.loads((d/'mobile_reach_request.json').read_text())
@@ -195,7 +195,7 @@ def test_all_returns_behind_surface_need_independent_localization():
     assert s['points']==0
 
 def test_two_consistent_observations_outvote_one_outlier():
-    from autolife_shelf_grasp_306.multiframe import consensus_indices
+    from autolife_atlas_operations.multiframe import consensus_indices
     assert consensus_indices([[0,0,0],[0,0,.001],[.07,0,0]])==[0,1]
     with pytest.raises(ValueError):
         consensus_indices([[0,0,0],[0,0,.001],[.07,0,0],[.071,0,0]])
