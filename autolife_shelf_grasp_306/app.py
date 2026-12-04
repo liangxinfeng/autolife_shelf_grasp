@@ -522,6 +522,12 @@ class Window(DemoNavigation,Q.QWidget):
         self.mobile_reach.controls()
 
     def send(self,action,**values):
+        if action=='scan_task' and values.get('cleanup') and self.workflow.active:
+            if self.workflow.cursor.metadata.get('automatic',{}).get('mode')=='loop':
+                values['return_chain']=self.workflow.selected_table_chain()
+                if values['return_chain']:
+                    from .table_visits import remembered_positions
+                    values['remembered_positions']=remembered_positions(self.workflow.cursor)
         if action in ('plan','standalone_place','demo_place'):
             values['mobile_reach']=self.mobile_reach_enabled.isChecked()
             chain=self.operation_chain.currentData() or getattr(self.navigation,'last_chain','')
@@ -631,9 +637,16 @@ class Window(DemoNavigation,Q.QWidget):
         if kind=='visual_result':
             self.studio.visual.receive(data);return
         if 'request_id' in data and data['request_id']!=self.request:return
+        if kind=='cleanup_target_measured':
+            if not self.cancel_pending:self.workflow.worker_event(data)
+            return
         if self.cancel_pending:
             if 'request_id' in data:
                 self.busy=False;self.cancel_pending=False;self.status.setText('已取消本次操作，未开始新运动。');self.controls()
+            return
+        if kind=='return_pick_ready':
+            if data.get('request_id')==self.request:
+                self.busy=False;self.workflow.worker_event(data);self.controls()
             return
         if self.automatic.defer_worker_event(data):return
         if kind in ('cleanup_frame','cleanup_point','cleanup_save') or (
@@ -1098,6 +1111,8 @@ class Window(DemoNavigation,Q.QWidget):
         if self.workflow.pending:
             if (self.workflow.phase=='place' and
                     result.get('plan_id')==self.demo_context.get('placement_plan_id')):
+                from .task_status import release
+                release(self.workflow.cursor,result.get('arm') or self.workflow.cursor.metadata.get('report_arm'))
                 self.workflow.cursor.metadata['pick_empty']=True
                 self.workflow.advance()
             return
@@ -1227,7 +1242,7 @@ class Window(DemoNavigation,Q.QWidget):
             self.process.write(b'{"action":"quit"}\n');self.process.closeWriteChannel()
             if not self.process.waitForFinished(2000):self.process.terminate();self.process.waitForFinished(1000)
             if self.process.state()!=C.QProcess.NotRunning:self.process.kill();self.process.waitForFinished(1000)
-        self.pose_workspace.shutdown();self.automatic.shutdown();self.studio.shutdown();event.accept()
+        self.pose_workspace.shutdown();self.automatic.shutdown();self.studio.shutdown();self.workflow.store.close();event.accept()
 
 
 def main():

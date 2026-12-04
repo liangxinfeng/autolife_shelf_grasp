@@ -75,6 +75,9 @@ def sample(record,segments,elapsed):
 
 
 def plan(record,entry,directory):
+    if record.get('disposal_passive'):
+        from .dual_cleanup import protect_passive
+        record=protect_passive(record,entry,record['disposal_passive'])
     if 'trajectory' in record:
         from .teaching_track import plan as plan_track
         return plan_track(record,entry,directory)

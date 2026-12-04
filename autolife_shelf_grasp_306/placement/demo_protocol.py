@@ -1,5 +1,6 @@
 """Prevent release from stale, unrelated or incomplete demo requests."""
 from .runtime_identity import identity
+from .motion_supervision import MotionFault
 import json
 from .arm_selection import require_same_arm,gripper_name,plan_arm
 
@@ -10,7 +11,7 @@ def check_base_anchor(current,reference):
     if len(current)!=3 or len(reference)!=3 or not all(math.isfinite(v) for v in [*current,*reference]):
         raise ValueError('桌面观察的底盘位置无效')
     if math.hypot(current[0]-reference[0],current[1]-reference[1])>.01 or abs(wrap(current[2]-reference[2]))>.02:
-        raise ValueError('观察桌面后底盘位置改变，请重新识别')
+        raise MotionFault('SOURCE_POSE_CHANGED','观察桌面后底盘位置改变，请重新识别')
 
 
 def validate_place(plan,run):
@@ -81,7 +82,7 @@ class StationaryBaseGuard:
         import time,math
         from control_center_chassis_guard import ChassisControlLease
         from .base_feedback import BaseOdometryReader
-        self.time=time;self.math=math;self.origin=None;self.reader=None
+        self.time=time;self.math=math;self.reference_pose=None;self.moving_sample=None;self.reader=None
         self.lease=ChassisControlLease(domain_id=identity().domain_id,robot_id=identity().robot_id)
         if not self.lease.acquire(timeout_sec=0):
             self.lease.shutdown();raise ValueError('动作准备时底盘控制权不可用')
@@ -93,22 +94,37 @@ class StationaryBaseGuard:
     def last(self):
         return self.reader.latest()
 
-    def check(self):
+    def check(self,*,waiting_for_path=False):
         from .demo_config import wrap
         if not self.lease.held:raise ValueError('动作期间底盘控制权丢失')
         # 先直接取最新消息，再判断年龄。主节点处理慢不再等于底盘断流。
         sample=self.last
         if sample is None or self.time.monotonic()-sample[0]>.3:
-            raise ValueError('动作期间底盘实时反馈中断')
+            if waiting_for_path:return False
+            raise MotionFault('FEEDBACK_UNAVAILABLE','动作期间底盘实时反馈中断')
         age=self.reader.source_age
         if age is None or not self.math.isfinite(age) or age<-.1 or age+self.time.monotonic()-sample[0]>.3:
-            raise ValueError('底盘里程计时间无效或数据源未更新')
+            if waiting_for_path:return False
+            raise MotionFault('FEEDBACK_UNAVAILABLE','底盘里程计时间无效或数据源未更新')
         if not all(self.math.isfinite(v) for v in sample):raise ValueError('底盘反馈无效')
-        # Wheel twist can spike as the arm loads the base. The lease and the
-        # measured pose relative to the original anchor supervise this action.
-        if self.origin is None:self.origin=sample
-        if self.math.hypot(sample[1]-self.origin[1],sample[2]-self.origin[2])>.01 or abs(wrap(sample[3]-self.origin[3]))>.02:
-            raise ValueError('动作期间底盘位置改变')
+        if self.reference_pose is not None:
+            check_base_anchor(sample[1:4],self.reference_pose)
+            self.reference_pose=None
+        # A changed odometry origin alone says nothing about physical motion.
+        if sample[4]<.025 and sample[5]<.05:
+            self.moving_sample=None
+            return True
+        start=self.moving_sample
+        if start is None:
+            self.moving_sample=sample
+        elif sample[0]-start[0]>=.3:
+            travel=self.math.hypot(sample[1]-start[1],sample[2]-start[2])
+            turn=abs(wrap(sample[3]-start[3]))
+            if (sample[4]>=.025 and travel>.01) or (sample[5]>=.05 and turn>.02):
+                if waiting_for_path:return False
+                raise MotionFault('BASE_MOVING','检测到底盘持续行驶，已停止手臂动作')
+            self.moving_sample=sample
+        return False  # A pending path can start on a fresh stationary sample.
 
     def close(self):
         try:

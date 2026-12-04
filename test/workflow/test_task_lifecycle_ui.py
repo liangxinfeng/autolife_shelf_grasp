@@ -204,6 +204,16 @@ def empty_collision():
                 effect_certainty='may_have_executed',safe_to_retry=False)
 
 
+@pytest.mark.parametrize('code',['BASE_MOVING','SOURCE_POSE_CHANGED','PLAN_EXPIRED'])
+def test_prepath_hold_rescans_without_releasing_payload(window,code):
+    w=window;start(w);f=w.workflow;f.phase='grasp';f.plan_id='plan'
+    (w.run/'held_object.json').write_text('{"status":"completed","arm":"left","plan_id":"prior"}')
+    receipt=dict(empty_collision(),execution_phase='prepared_waiting_plan',effects=['hold_command_started'],reason_code=code)
+    assert f.motion_done(receipt)
+    assert [a for a,_ in w.commands]==['scan_task']
+    assert 'prior' in (w.run/'held_object.json').read_text()
+
+
 def test_preclose_collision_resets_once_then_reobserves(window):
     w=window;start(w);f=w.workflow;f.phase='grasp';f.plan_id='plan';index=f.cursor.index
     assert f.motion_done(empty_collision()) and f.phase=='prepare'
@@ -251,7 +261,7 @@ def test_no_recovery_when_stopped_or_possibly_holding(window,guard):
 def test_cleanup_recovery_stays_on_table_before_disposal(window):
     w=window;start(w);f=w.workflow;f.cursor.step.update(kind='cleanup',target='当前桌面');step=f.cursor.step_id
     f.phase='grasp';f.plan_id='plan';f.motion_done(empty_collision())
-    assert w.commands[-1]==('prepare',{'recovery_arm':'left'})
+    assert w.commands[-1]==('prepare',{'recovery_arm':'left','recovery_plan_id':'plan'})
     f.motion_done(dict(status='prepared'));assert f.phase=='scan' and f.cursor.step_id==step
     assert w.commands[-1][0]=='scan_task' and w.commands[-1][1]['cleanup'] is True
 
@@ -260,3 +270,32 @@ def test_rejected_recovery_path_does_not_dispatch_again(window):
     w=window;start(w);f=w.workflow;f.phase='grasp';f.plan_id='plan';f.motion_done(empty_collision())
     f.motion_done(dict(status='stopped',reason='复位路径未通过'))
     assert f.waiting and [a for a,_ in w.commands]==['prepare']
+
+
+@pytest.mark.parametrize('side,loaded',[('left','right'),('right','left')])
+def test_collision_with_other_hand_loaded_recovers_only_failed_hand(window,side,loaded):
+    import json
+    w=window;start(w);f=w.workflow;f.phase='grasp';f.plan_id='plan'
+    saved=json.dumps(dict(status='completed',plan_id='carried',arm=loaded))
+    (w.run/'held_object.json').write_text(saved)
+    f.motion_done(dict(empty_collision(),arm=side))
+    assert w.commands==[('prepare',dict(recovery_arm=side,recovery_plan_id='plan'))]
+    f.motion_done(dict(status='prepared',recovery_arm=side))
+    assert w.commands[-1][0]=='scan_task'
+    assert (w.run/'held_object.json').read_text()==saved
+
+
+def test_collision_before_dispatch_replans_without_reset(window):
+    w=window;start(w);f=w.workflow;f.phase='grasp';f.plan_id='plan'
+    f.motion_done(dict(empty_collision(),effects=[],execution_phase='preflight',safe_to_retry=True,
+                       effect_certainty='not_dispatched'))
+    assert [a for a,_ in w.commands]==['scan_task']
+
+
+def test_second_hand_ledger_keeps_loaded_fault_side_out_of_recovery(window):
+    import json
+    w=window;start(w);f=w.workflow;f.phase='grasp';f.plan_id='plan'
+    (w.run/'held_object.json').write_text(json.dumps(dict(status='completed',arm='right',plan_id='b')))
+    (w.run/'cleanup_carry.json').write_text(json.dumps(dict(picks=[
+        dict(arm='left',plan_id='a'),dict(arm='right',plan_id='b')])))
+    assert not f.recover_empty_grasp(empty_collision()) and not w.commands

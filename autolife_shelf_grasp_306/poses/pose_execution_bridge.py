@@ -136,7 +136,8 @@ def make_bridge(base,context):
             old_end=state['frame_started']+frames[index]['transition_sec']
             old_commands=dict(state['commanded_values'])
             from control_center_joint_control.joint_definitions import GRIPPER_JOINTS
-            context.gripper_targets={n:state['commanded_values'][n] for n in GRIPPER_JOINTS}
+            if 'grippers' in state['record']['groups']:
+                context.gripper_targets={n:state['commanded_values'][n] for n in GRIPPER_JOINTS}
             inner._record_action_event('frame_completed')
             name = inner._action_state['name']
             deviations=len(inner._action_state.get('arrival_deviations',[]))

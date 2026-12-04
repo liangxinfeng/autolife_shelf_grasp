@@ -231,7 +231,7 @@ class ActionExecutor(Q.QWidget):
             if handle: handle.close()
             self.bridge = None
 
-    def execute(self, token, record, *, preserve_grippers_at_entry=False,visual_source=None,visual_base_anchor=None,keep_session=False,disposal_targets=None,pickup_hold=None):
+    def execute(self, token, record, *, preserve_grippers_at_entry=False,visual_source=None,visual_base_anchor=None,keep_session=False,disposal_targets=None,pickup_hold=None,passive_arm=None,retract_to=None):
         # 已有保持会话直接复用，禁止先退出再重复逐轴使能。
         record = full_record(record); b = self.ensure()
         if self.moving(): raise ValueError('关节编辑动作未结束')
@@ -239,11 +239,13 @@ class ActionExecutor(Q.QWidget):
             if visual_base_anchor is None:raise ValueError('纠偏动作缺少底盘参考')
             from .demo_protocol import StationaryBaseGuard
             self.visual_base_guard=StationaryBaseGuard(b)
-            self.visual_base_guard.origin=(time.monotonic(),*visual_base_anchor,0.,0.)
+            self.visual_base_guard.reference_pose=visual_base_anchor
         if pickup_hold is not None:
             # 抓取执行器刚交回夹爪控制权，先前示教缓存已过期。另一只手取实时反馈。
             from .disposal import normalize_hold
             self.gripper_targets=normalize_hold(pickup_hold)
+        if passive_arm:record['disposal_passive']=passive_arm
+        if retract_to:record['disposal_retract']=retract_to
         self.panel.setEnabled(False)
         self.job = dict(token=token, record=record, phase='feedback', started=time.monotonic(),
                         preserve_grippers_at_entry=preserve_grippers_at_entry,visual_source=visual_source,keep_session=keep_session,disposal_targets=disposal_targets)
@@ -401,6 +403,7 @@ class ActionExecutor(Q.QWidget):
                         from .teaching_trajectory import plan
                         if not hasattr(self,'plan_pool'):self.plan_pool=ThreadPoolExecutor(max_workers=1,thread_name_prefix='teaching-plan')
                         entry=dict(b._current);record=deepcopy(j['record'])
+                        if record.get('disposal_passive'):entry.update(self.gripper_targets)
                         if j.get('preserve_grippers_at_entry'):record=entry_gripper_hold(record,entry)
                         j['plan_entry']=entry
                         j['plan_future']=self.plan_pool.submit(plan,record,entry,self.owner.root/'data/fixed_actions')

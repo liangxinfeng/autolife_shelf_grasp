@@ -247,17 +247,25 @@ class VisualActions:
             if side not in self.solvers:self.solvers[side]=PoseSolver({**self.cfg,'arm':side})
         stage_started=time.perf_counter()
         fallback_reason=capture_error
+        disposal_arm=cmd.get('disposal_arm')
         try:
             if fallback_reason:raise ValueError(fallback_reason)
             observations,diagnostics=self.observe_bindings(cmd,bindings,frame,source,T)
             timings['recognition_sec']=time.perf_counter()-stage_started
             stage_started=time.perf_counter()
-            result,checked=self.action_frames(cmd,record,source,bindings,observations)
-            timings['ik_sec']=time.perf_counter()-stage_started
-            stage_started=time.perf_counter()
-            checked+=self.check_action_path(cmd,result,source,sides)
+            if disposal_arm:
+                result,checked,release=self.disposal_path(cmd,record,source,bindings,observations,sides)
+                timings['disposal_path_sec']=time.perf_counter()-stage_started
+            else:
+                result,checked=self.action_frames(cmd,record,source,bindings,observations)
+                timings['ik_sec']=time.perf_counter()-stage_started
+                stage_started=time.perf_counter()
+                checked+=self.check_action_path(cmd,result,source,sides)
         except ValueError as exc:
             self.cancelled(cmd)
+            if disposal_arm:
+                if str(exc).startswith('投放点不可达，保持持物'):raise
+                raise ValueError('投放点不可达，保持持物：'+str(exc)) from exc
             if not cmd.get('prepare_token'):raise
             fallback_reason=str(exc)
             timings['correction_attempt_sec']=time.perf_counter()-started
@@ -265,7 +273,8 @@ class VisualActions:
             stage_started=time.perf_counter()
             result,checked=self.action_frames(cmd,record,source,{}, {})
             checked+=self.check_action_path(cmd,result,source,sides)
-        timings['path_check_sec']=time.perf_counter()-stage_started;stage_started=time.perf_counter()
+        if not disposal_arm:timings['path_check_sec']=time.perf_counter()-stage_started
+        stage_started=time.perf_counter()
         self.stable(source,base);self.cancelled(cmd)
         timings['final_validation_sec']=time.perf_counter()-stage_started
         timings['total_sec']=time.perf_counter()-started
@@ -273,6 +282,7 @@ class VisualActions:
         image=self.run/'visual_action_current.png'
         if frame is not None:cv2.imwrite(str(image),frame['image'])
         report=dict(record=result,source=source,base_anchor=base,diagnostics=diagnostics,timings=timings,checked_states=checked,created=time.monotonic(),image=str(image) if frame is not None else None,shape=list(frame['image'].shape) if frame is not None else [])
+        if disposal_arm:report['disposal_release']=release
         if fallback_reason:report['fallback_reason']=fallback_reason
         atomic_json(self.run/'visual_action_last_preview.json',report)
         return report
@@ -294,7 +304,58 @@ class VisualActions:
             observations[ident]=(meta,new);diagnostics.append(dict(reference=ident,name=meta['name'],offset_mm=((new[:3,3]-old[:3,3])*1000).tolist(),angle_deg=angle,distance_mm=distance*1000,range_policy='ik_and_full_path',**stats))
         return observations,diagnostics
 
-    def action_frames(self,cmd,record,source,bindings,observations):
+    def disposal_path(self,cmd,record,source,bindings,observations,sides):
+        from .disposal_endpoint import release_pose,select_release
+        from .visual_reference import arm_bindings
+        arm=cmd['disposal_arm']
+        if arm not in ('left','right'):raise ValueError('持物手无效')
+        last=len(record['keyframes'])-1
+        bound=next((b for b in arm_bindings(bindings.get(str(last))) if b['side']==arm),None)
+        inherited=bound is None
+        if inherited:
+            # The release is a separate command holding the LAST body pose. If only
+            # an intermediate frame was marked, apply its reference to the taught
+            # terminal TCP in this copy. Never persist an extra binding.
+            prior=next((b for i in range(last-1,-1,-1) for b in arm_bindings(bindings.get(str(i)))
+                        if b['side']==arm),None)
+            if prior is None:raise ValueError('此动作已有视觉纠偏，但没有持物手的投放参照')
+            taught_tcp=self.solvers[arm].pose(record['keyframes'][last]['joints_deg'])
+            relative=np.linalg.inv(matrix(prior['taught_object_pose']))@taught_tcp
+            bound=dict(prior,relative_tcp=relative.tolist(),tool_model_sha256=self.model_hash())
+            others=list(arm_bindings(bindings.get(str(last))))
+            bindings={**bindings,str(last):dict(side='auto',arms=[*others,bound])}
+        nominal=self.corrected_pose(bound,observations)
+        passive=cmd.get('disposal_passive')
+        if passive:
+            from .dual_cleanup import protect_passive
+            from .disposal import normalize_hold
+            entry={**source,**normalize_hold(cmd['disposal_hold'])}
+            record=protect_passive(dict(record,disposal_retract=cmd.get('disposal_retract') or {}),entry,passive)
+            sides=sides|{passive}
+            if passive not in self.solvers:
+                from .pose_ik_worker import PoseSolver
+                self.solvers[passive]=PoseSolver({**self.cfg,'arm':passive})
+        else:entry=source
+
+        def attempt(rise_mm,alternate):
+            self.cancelled(cmd)
+            candidate,checked=self.action_frames(cmd,record,entry,bindings,observations,
+                                                disposal_arm=arm,rise_mm=rise_mm,alternate=alternate)
+            if passive:
+                candidate.update(disposal_passive=passive,disposal_retract=cmd.get('disposal_retract') or {})
+            endpoint=arm,release_pose(nominal,rise_mm)
+            return candidate,checked+self.check_action_path(cmd,candidate,entry,sides,endpoint=endpoint)
+
+        (result,checked),rise,alternate=select_release(attempt)
+        return result,checked,dict(method='disposal_release',arm=arm,rise_mm=rise,alternate_seed=alternate,
+                                  inherited_release_reference=inherited)
+
+    def corrected_pose(self,bound,observations):
+        meta,new=observations[bound['reference']]
+        relative=relative_for_model(bound,meta['model_sha256'],self.geometry)
+        return corrected_tcp(bound['taught_object_pose'],new,relative,bound['mode'])
+
+    def action_frames(self,cmd,record,source,bindings,observations,*,disposal_arm=None,rise_mm=0.,alternate=False):
         from .visual_reference import arm_bindings
         from .teaching_motion import measured_joints
         # 反馈保留原始值；继承到关键帧的夹爪位置使用合法的保持指令。
@@ -307,15 +368,31 @@ class VisualActions:
                 taught.update({n:previous[n] for n in GRIPPER_JOINTS});row['joints_deg']=taught.copy()
             for bound in arm_bindings(bound):
                 side=bound['side']
-                solver=self.solvers[side];meta,new=observations[bound['reference']];old=matrix(bound['taught_object_pose'])
+                if disposal_arm and side==cmd.get('disposal_passive'):continue
+                solver=self.solvers[side]
                 # 只改变选中七轴；腰腿、另一只手臂及夹爪仍取该示教帧原值。
-                target=corrected_tcp(old,new,relative_for_model(bound,meta['model_sha256'],self.geometry),bound['mode'])
-                solved=solver.calculate(dict(operation='solve',source=taught,seed=taught if 'trajectory' in result or len(arm_bindings(bindings[str(i)]))>1 else previous,target=target.tolist()))
+                target=self.corrected_pose(bound,observations)
+                seed=taught if 'trajectory' in result or len(arm_bindings(bindings[str(i)]))>1 else previous
+                anchor=taught
+                if side==disposal_arm:
+                    # Start the active joints from their preceding frame at the new
+                    # fixed-body pose. The execution curve itself is checked below.
+                    anchor={**taught,**{n:previous[n] for n in solver.names}}
+                    if alternate:
+                        default=seed
+                        seed=taught if seed is previous else previous
+                        if all(abs(seed[n]-default[n])<1.e-6 for n in solver.names):
+                            initial=self.cfg.get('initial_pose_deg',{}).get(side+'_arm',())
+                            if len(initial)==len(solver.names):seed=dict(zip(solver.names,initial))
+                    if i==len(result['keyframes'])-1:
+                        from .disposal_endpoint import release_pose
+                        target=release_pose(target,rise_mm)
+                solved=solver.calculate(dict(operation='solve',source=anchor,seed=seed,target=target.tolist()))
                 row['joints_deg'].update(solved['joints']);checked+=solved['checked_states']
             previous=row['joints_deg']
         return result,checked
 
-    def check_action_path(self,cmd,result,source,sides):
+    def check_action_path(self,cmd,result,source,sides,*,endpoint=None):
         checked=0
         # 复用实际执行器的C2平滑/夹爪时序，并检查平滑后的整条路径。
         from .teaching_trajectory import plan,evaluate
@@ -330,4 +407,9 @@ class VisualActions:
                     guard=self.solvers[side].planner.guard
                     guard.begin(q);guard.check(q)
                 checked+=1
+        if endpoint is not None:
+            from .disposal_endpoint import verify_release
+            side,target=endpoint
+            actual=self.solvers[side].pose(evaluate(segments[-1],1.) if segments else source)
+            verify_release(actual,target)
         return checked

@@ -93,6 +93,21 @@ def test_submit_is_committed_once_and_keeps_attempt_id(pending):
     assert json.loads((pending.owner.run/'parallel_prepare_execute.json').read_text())==saved
 
 
+@pytest.mark.parametrize('token,phase,stop,released,failed',[
+    ('prepare-token','plan',False,True,False),('old','plan',False,True,True),
+    ('prepare-token','grasp',False,True,True),('prepare-token','plan',True,True,True),
+    ('prepare-token','plan',False,False,True)])
+def test_optional_preparation_exit_preserves_live_plan(pending,token,phase,stop,released,failed):
+    o=pending.owner;pending.workflow_token='step-2';o.workflow.cursor=NS(token='step-2')
+    o.workflow.phase=phase;o.status=NS(setText=lambda text:None)
+    if stop:(o.run/'stop').touch()
+    (o.run/'execution_result.json').write_text(json.dumps(dict(execution_id=token,status='stopped',
+        reason='exit',idle_prepare_released=released)))
+    pending.finished(1)
+    assert any(isinstance(e,tuple) and e[0]=='failed' for e in pending.events)==failed
+    assert o.parallel_prepare is None and o.motion is None
+
+
 def test_preparation_error_ignores_previous_receipt_reason(pending):
     (pending.owner.run/'execution_result.json').write_text(json.dumps(
         dict(execution_id='old',reason='stale failure')))

@@ -1,5 +1,6 @@
 """姿态工作区是抓取复位目标的唯一用户设置入口；不写原厂复位文件。"""
 import json,time,hashlib
+from itertools import chain
 from pathlib import Path
 from .teaching_motion import checked_pose, resolve_pose, measured_joints
 from .core import atomic_json
@@ -75,6 +76,13 @@ def build_plan(planner,source):
     planner.guard.begin_fixed_neck(source,None if 'recovery_arm' in cfg else goal)
     record=reset_record(cfg,source)
     staged,curves,_=plan(record,source,None)
+    scene=cfg.get('recovery_scene')
+    table_guard=None
+    if 'recovery_arm' in cfg:
+        import numpy as np
+        from .demo_planning import TableGuard
+        if not scene:raise ValueError('缺少本次抓取的桌面数据，未启动单臂复位')
+        table_guard=TableGuard(planner,scene['table'],scene['product'],scene['tcp'],np.eye(3))
     # 单姿态的五次曲线在关节空间是一条直线；逐段检查同一几何路径，
     # 执行只使用共用动作桥一次平滑，不再附加Follower或重新插值。
     planner.guard.cache.clear();count=0;neck_notes=[]
@@ -83,14 +91,17 @@ def build_plan(planner,source):
         # 每段独立登记既有模型重叠；不添加抬头中间动作。
         with reset_path_scope(planner.guard,curve['start'],curve['target']) as notes:
             path=JointPath(list(BODY_JOINTS),[curve['start'],curve['target']])
-            for q in path.checks():
-                planner.guard.check({**curve['start'],**q});count+=1
-            planner.guard.check(curve['target']);count+=1
+            for q in chain(path.checks(),(curve['target'],)):
+                state={**curve['start'],**q}
+                planner.guard.check(state)
+                if table_guard is not None:table_guard.check(state,False)
+                count+=1
             neck_notes.extend(p for p in notes if p not in neck_notes)
     return dict(kind='prepare',source_q=source,pose_source_q=source,end_q=goal,checked_states=count,
                 segments=[dict(name='故障侧手臂恢复' if 'recovery_arm' in cfg else '执行工作区全身复位姿态',waypoints=[source]+[f['joints_deg'] for f in record['keyframes']])],
                 reset_protocol_version=4,workspace_reset=True,pose_execution_version=1,pose_action=record,
                 pose_expected_sec=sum(f['transition_sec']+f['hold_sec'] for f in staged['keyframes']),
-                urdf_sha256=planner.fk.sha,self_collision_checked=True,table_height_checked=False,
+                urdf_sha256=planner.fk.sha,self_collision_checked=True,table_height_checked=table_guard is not None,
+                **({'base_anchor':scene['base_anchor']} if scene else {}),
                 config=dict(cfg),neck_model_notes=list(neck_notes),created_monotonic=time.monotonic())
 

@@ -45,6 +45,7 @@ def test_first_grasp_real_selector_and_handler_keep_worker_alive(monkeypatch,tmp
         cfg={'nested':{'value':1}},arm_pool=object(),center=[.7,0,.4],planned_product={},
         robot=NS(base_sample=lambda:[0,0,0]),observation_for_arm=None,
         reposition_proposal=worker.reposition_proposal,operation_docking=operation_docking)
+    env['plan_cfg']=dict(env['cfg'],arm='right',auto_arm_selection=False)
     if stale_ground:env['ground']=np.eye(4)*99
     monkeypatch.setattr(operation_docking,'grasp',lambda *a,**kw:{'token':'test'})
     tree=ast.parse(inspect.getsource(worker))

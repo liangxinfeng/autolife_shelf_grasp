@@ -45,3 +45,38 @@ def test_missing_contour_is_skippable_but_backend_failure_surfaces(monkeypatch):
     monkeypatch.setattr(point_selection,'reobserve',broken)
     with pytest.raises(RuntimeError,match='backend failed'):
         table_cleanup.reobserve_target(None,frame,None,chosen,[chosen])
+
+
+def test_table2_recorded_wrapper_identity_evidence():
+    from autolife_shelf_grasp_306.selection import matches_observation
+    metrics=(.7532119914346895,.9154196486662329,.8369119918831622,.022931260929614856)
+    assert matches_observation(*metrics,False,isolated_trash=True)
+    assert not matches_observation(*metrics,False)
+    assert not matches_observation(*metrics,True,isolated_trash=True)
+
+
+def test_stationary_wrapper_retains_identity_only_for_isolated_confirmed_trash(monkeypatch):
+    chosen=item(25,8)
+    chosen['cleanup'].update(on_table=True,decision='CLEAR',reason='')
+    fresh=item(27,9,(.83691,np.sqrt(1.-.83691**2)))
+    fresh['mask'][8:10]=False
+    fresh.pop('cleanup')
+    monkeypatch.setattr(point_selection,'reobserve',lambda *a,**kw:[fresh])
+    frame=dict(frame_id=10181,image=np.zeros((32,48,3)))
+    isolated=[chosen,item(32,30)]
+    selected,detail=table_cleanup.reobserve_target(None,frame,None,chosen,isolated,cleanup=True)
+    assert selected['id']==25 and selected['mask'] is fresh['mask'] and detail['detector_id']==27
+    assert table_cleanup.reobserve_target(None,frame,None,chosen,isolated)[0] is None
+    assert table_cleanup.reobserve_target(None,frame,None,chosen,[chosen,item(32,9)],cleanup=True)[0] is None
+
+
+def test_second_hand_rescan_requires_matching_disposable_item():
+    chosen=item(25,8)
+    chosen['cleanup'].update(on_table=True,decision='CLEAR',reason='')
+    fresh=item(31,9)
+    fresh['cleanup'].update(on_table=True,decision='CLEAR',reason='')
+    assert table_cleanup.confirm_rescanned_trash(chosen,[fresh])[0]['mask'] is fresh['mask']
+    assert table_cleanup.confirm_rescanned_trash(chosen,[fresh,dict(fresh,id=32)])[0] is None
+    for decision in ('KEEP','REVIEW'):
+        fresh['cleanup']['decision']=decision
+        assert table_cleanup.confirm_rescanned_trash(chosen,[fresh])[0] is None

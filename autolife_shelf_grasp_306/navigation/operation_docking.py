@@ -1,6 +1,6 @@
 """抓放停靠选点：纯模型计算，无底盘输出；执行交给现有停靠链/Nav2。
 
-清理先尝试原地抓取，再按当前视野、工作范围和导航净空选观察位。
+清理优先原地抓取。调整或返桌前验证链上位姿的完整抓取路径，到位重新取景。
 抓取先验证候选停靠位的手臂路径，到位后基于新观测重新规划。
 """
 import copy
@@ -109,12 +109,24 @@ def visited_cleanup_position(pose,visited):
     return any(math.dist(pose[:2],old[:2])<.08 for old in visited)
 
 
+def cleanup_reach_cost(contact, shoulder, radius, approach):
+    # Distances in metres. Compare both ends of the entry against the useful
+    # working zone; an edge-of-reach contact alone is a poor docking target.
+    reference=shoulder[:2]+np.array([.72*radius,0.])
+    pregrasp=contact-approach
+    return max(float(np.linalg.norm(p[:2]-reference))+max(0.,float(np.linalg.norm(p-shoulder))-radius)
+               for p in (pregrasp,contact))
+
+
 def shortlist(ctx,ground,targets,shoulders,view=None,products=None):
     """当前位置不挪；候选至少留6cm链长余量，优先中间工作区而非最小位移。"""
     observation_dock=bool(ctx.get('observation_dock') or ctx.get('cleanup'))
     xy_tol,yaw_tol=ctx.get('arrival_tolerance',(.05,.05))
     position_tolerance,heading_tolerance=(xy_tol,yaw_tol) if observation_dock else (.025,.06)
     rows=[];inverse=np.linalg.inv(ground);before=se2(ctx['pose'])
+    cleanup_pick=ctx.get('cleanup') and ctx.get('grasp')
+    peer_costs={}
+    peers=[inverse @ np.linalg.solve(before,p) for p in ctx.get('return_peers',())]
     counts=dict(samples=len(ctx['samples']),current_position=0,not_visible=0,visited=0,
                 insufficient_margin=0,geometric_rows=0,duplicate_rows=0)
     for candidate in ctx['samples']:
@@ -129,7 +141,7 @@ def shortlist(ctx,ground,targets,shoulders,view=None,products=None):
             for chosen,view_score,visibility in options:
                 # 同一位置可换朝向；只有位姿都未改变时才不值得再次停靠。
                 yaw_change=abs(math.atan2(math.sin(chosen['yaw']-ctx['pose'][2]),math.cos(chosen['yaw']-ctx['pose'][2])))
-                if distance<=position_tolerance and yaw_change<=heading_tolerance:
+                if not ctx.get('return_from') and distance<=position_tolerance and yaw_change<=heading_tolerance:
                     counts['current_position']+=1;continue
                 if any(math.hypot(chosen['x']-p[0],chosen['y']-p[1])<.08 and abs(math.atan2(math.sin(chosen['yaw']-p[2]),math.cos(chosen['yaw']-p[2])))<.35 for p in ctx.get('visited',[])):
                     counts['visited']+=1;continue
@@ -141,16 +153,40 @@ def shortlist(ctx,ground,targets,shoulders,view=None,products=None):
                     counts['insufficient_margin']+=1
                     continue
                 if margin<.06 and not ctx.get('grasp') and not observation_dock:counts['insufficient_margin']+=1;continue
-                score=4.*abs(reach/radius-.72)+.8*distance+.6*abs(math.atan2(math.sin(pose[2]-ctx['pose'][2]),math.cos(pose[2]-ctx['pose'][2])))+1.5*view_score
-                if observation_dock:
-                    # 优先把目标放在肩前，避免侧向伸到底。余量只用于排序。
-                    delta=contact-shoulder
-                    score+=abs(math.atan2(delta[1],delta[0]))+4.*max(0.,.06-margin)/radius
+                if cleanup_pick:
+                    approach=ctx['approach'][side]
+                    score=cleanup_reach_cost(contact,shoulder,radius,approach)
+                    if peers:
+                        # Keep a second confirmed piece inside a useful working zone
+                        # whenever a single stop can serve both. No extra IK call.
+                        key=tuple(pose)
+                        if key not in peer_costs:
+                            peer_costs[key]=min(cleanup_reach_cost(
+                                (T @ p)[:3]+ctx['cleanup_offsets'][s],origin,reach_radius,ctx['approach'][s])
+                                for p in peers for s,(origin,reach_radius) in shoulders.items())
+                        score=max(score,peer_costs[key])
+                else:
+                    score=4.*abs(reach/radius-.72)+.8*distance+.6*yaw_change+1.5*view_score
+                    if observation_dock:
+                        delta=contact-shoulder
+                        score+=abs(math.atan2(delta[1],delta[0]))+4.*max(0.,.06-margin)/radius
                 # Arc tracking can leave a target at the very same point relative
                 # to the gripper. Compare both the new contact and viewing angle.
                 effect=max(np.linalg.norm(moved-point)/(2.*xy_tol),yaw_change/(4.*yaw_tol))
-                rows.append(dict(adjustment_effect=float(effect),candidate=chosen,arm=side,point=moved,T=T,B=B,score=score,margin_m=margin,visibility=visibility))
-    if observation_dock:
+                travel=math.dist(pose[:2],ctx['return_from'][:2]) if ctx.get('return_from') else distance
+                rows.append(dict(travel_m=travel,adjustment_effect=float(effect),candidate=chosen,arm=side,point=moved,T=T,B=B,score=score,margin_m=margin,visibility=visibility))
+    if cleanup_pick and rows:
+        # Differences within parking precision do not warrant a longer move.
+        best=min(row['score'] for row in rows)
+        def rank(row,band):
+            return (int((row['score']-best)/band),(row.get('visibility') or {}).get('near_edge',False),
+                    row['travel_m'],row['score'])
+        nearest=min(rows,key=lambda row:rank(row,xy_tol))
+        # For a return trip retain the nearer first choice. If it cannot grasp,
+        # spend the next probe on better reach rather than another short drive.
+        band=min(.01,xy_tol) if ctx.get('return_from') else xy_tol
+        rows.sort(key=lambda row:(row is not nearest,rank(row,band)))
+    elif observation_dock:
         rows.sort(key=lambda row:(row['adjustment_effect']<1.,max(0.,.06-row['margin_m']),row['score']))
     else:rows.sort(key=lambda row:row['score'])
     counts['geometric_rows']=len(rows)
@@ -194,6 +230,7 @@ def navigation_filter(run,ctx,rows,stopped):
         c=row['candidate']
         key=tuple(round(float(c[k]),7) for k in ('x','y','yaw')) if all(k in c for k in ('x','y','yaw')) else ('index',c['index'])
         groups.setdefault(key,[]).append(row)
+    cleanup_pick=ctx.get('cleanup') and ctx.get('grasp')
     groups=list(groups.values());accepted=[]
     diag=dict(input_rows=len(rows),unique_poses=len(groups),checked_poses=0,allowed_rows=0,
               complete=False,budget_seconds=1.,batches=[])
@@ -202,7 +239,7 @@ def navigation_filter(run,ctx,rows,stopped):
         for begin in range(0,len(groups),6):
             token=uuid.uuid4().hex;batch=groups[begin:begin+6]
             atomic_json(run/'operation_screen_request.json',dict(token=token,created=time.monotonic(),map=ctx['map'],
-                clearance=ctx['chain']['clearance'],candidates=[{**g[0]['candidate'],'index':i} for i,g in enumerate(batch)]))
+                clearance=0. if cleanup_pick else ctx['chain']['clearance'],candidates=[{**g[0]['candidate'],'index':i} for i,g in enumerate(batch)]))
             record=dict(token=token,candidates=[dict(index=i,chain_index=g[0]['candidate']['index'],
                 pose=[g[0]['candidate'].get(k) for k in ('x','y','yaw')],arms=[r.get('arm') for r in g]) for i,g in enumerate(batch)])
             diag['batches'].append(record)
@@ -226,6 +263,9 @@ def navigation_filter(run,ctx,rows,stopped):
                 diag['status']='budget_exhausted';record['status']='no_response_before_deadline'
                 if accepted:break
                 raise ValueError('操作停靠导航预筛在1秒内未完成，尚不能判断其余候选；请确认导航后台状态')
+            if cleanup_pick:
+                # Clear positions can still fail IK. Cover the chain within the same deadline.
+                continue
             if ctx.get('observation_dock') and accepted:break
             if ctx.get('cleanup'):
                 # Check the remaining chain if the only free positions rely on extra waist reach.
@@ -235,7 +275,11 @@ def navigation_filter(run,ctx,rows,stopped):
         diag.setdefault('status','passed' if accepted else 'all_rejected' if groups else 'no_geometric_candidates')
         # 观察位取已通过的最高排名；放置沿用完整路径候选。
         selected={id(row) for row in accepted}
-        result=[row for row in rows if id(row) in selected][:(1 if ctx.get('observation_dock') and not ctx.get('require_grasp_path') else 6)]
+        ranked=[row for row in rows if id(row) in selected]
+        if cleanup_pick:
+            result=ranked
+        else:
+            result=ranked[:(1 if ctx.get('observation_dock') and not ctx.get('require_grasp_path') else 6)]
         diag['allowed_rows']=len(accepted);diag['selected_rows']=len(result)
         return result
     finally:diag['seconds']=round(time.monotonic()-start,3)
@@ -278,6 +322,18 @@ def grasp_outside(pool,q,point,cfg):
     return True
 
 
+def distinct_reach_first(rows,spacing):
+    """Try distinct arm/parking configurations before neighbours with nearly identical reach."""
+    first=[];near=[]
+    for row in rows:
+        c=row['candidate']
+        neighbours=(r['candidate'] for r in first if r['arm']==row['arm'])
+        redundant=any(math.hypot(c['x']-v['x'],c['y']-v['y'])<spacing
+                      and abs(math.remainder(c['yaw']-v['yaw'],2*math.pi))<.45 for v in neighbours)
+        (near if redundant else first).append(row)
+    return first+near
+
+
 def grasp(run,cmd,pool,q,point,product,cfg,anchor,stopped,on_status,observation,view=None):
     from autolife_handeye_calibration_306.core import TORSO
     from .planning_control import PlanningCancelled,PlanningControl,PlanningTimeout
@@ -289,16 +345,29 @@ def grasp(run,cmd,pool,q,point,product,cfg,anchor,stopped,on_status,observation,
         raise ValueError('本轮清理的地图或停靠链已改变，跳过该停靠候选')
     sides=('left','right') if cfg.get('auto_arm_selection',True) else (cfg['arm'],)
     cleanup=bool(cmd.get('cleanup_step'))
-    cfg={**cfg,'cleanup_planning':cleanup}
+    cfg={**cfg,'cleanup_planning':cleanup,'up_torso':ground[2,:3].tolist()}
     targets={};shoulders={};configs={};products={}
     for side in sides:
         c,tcp=pool.arm_config(side,cfg);p,obj=observation(side,c) if observation else (point,product)
         targets[side]=p;products[side]=obj;configs[side]=(c,tcp)
         shoulders[side]=arm_envelope(pool.fk,q,tcp,side)
+    if cmd.get('action')=='return_pick_preview':
+        saved=cmd['target']
+        if (ctx['map'],ctx['chain_sha256'])!=(saved['map'],saved['fingerprint']):
+            raise ValueError('返桌记忆的地图或停靠链已变化')
+        ctx['return_from'],ctx['pose']=ctx['pose'],saved['pose']
+        ctx['return_peers']=[np.r_[p,1.] for p in cmd.get('_return_peers',())]
     ctx['cleanup']=cleanup
     ctx['grasp']=True
     ctx['observation_dock']=True
     ctx['require_grasp_path']=True
+    if cleanup:
+        from .bottle import horizontal_basis
+        from .core import straight_entry_direction
+        ctx['approach']={}
+        for side,(config,_) in configs.items():
+            forward,_,up=horizontal_basis(ground[2,:3],math.radians(config['approach_yaw_deg']))
+            ctx['approach'][side]=config['pregrasp_m']*straight_entry_direction(forward,up)
     ctx['arrival_tolerance']=approach_goal_tolerance()
     if view is None:raise ValueError('当前相机视野不可用')
     ctx['cleanup_offsets']={side:np.asarray(configs[side][0].get('target_offset_torso_mm',[0,0,0]))/1000 for side in sides}
@@ -310,6 +379,9 @@ def grasp(run,cmd,pool,q,point,product,cfg,anchor,stopped,on_status,observation,
     ctx['diagnostics']=diag
     try:
         candidates=shortlist(ctx,ground,targets,shoulders,view,products)
+        if cleanup:
+            diag['reach_ranking']=[dict(chain_index=row['candidate']['index'],arm=row['arm'],
+                                       cost_m=round(row['score'],4)) for row in candidates]
         diag['stage']='navigation'
         rows=navigation_filter(run,ctx,candidates,stopped)
         if not candidates:
@@ -318,14 +390,11 @@ def grasp(run,cmd,pool,q,point,product,cfg,anchor,stopped,on_status,observation,
         if not rows:
             raise ValueError('本停靠链的可见候选均未通过导航净空检查（障碍、未知区域或地图边界）；未进行关键抓取位姿检查，请查看停靠诊断。')
         if stopped():raise PlanningCancelled('用户已停止规划')
-        deadline=time.monotonic()+6.
+        if cleanup:
+            spacing=max(config['pregrasp_m'] for config,_ in configs.values())
+            rows=distinct_reach_first(rows,spacing)
+        deadline=min(time.monotonic()+(8. if cleanup else 6.), cmd.get('_return_deadline', float('inf')))
         diag['stage']='grasp_path'
-        fallback=None
-        # Before spending the rest of the budget on another arm at the same
-        # spot, try a different parking pose with a fresh reachable approach.
-        if cleanup and len(rows)>1:
-            alternate=next((i for i,r in enumerate(rows) if r['candidate']['index']!=rows[0]['candidate']['index']),None)
-            if alternate is not None:rows.insert(1,rows.pop(alternate))
         for row in rows:
             if stopped():raise PlanningCancelled('用户已停止规划')
             remaining=deadline-time.monotonic()
@@ -336,7 +405,7 @@ def grasp(run,cmd,pool,q,point,product,cfg,anchor,stopped,on_status,observation,
             check=dict(arm=side,chain_index=row['candidate']['index'],adjustment_effect=round(row.get('adjustment_effect',0.),3))
             diag['key_pose_checks'].append(check)
             began=time.monotonic()
-            control=PlanningControl(stopped,on_status,timeout_sec=min(3. if cleanup and len(rows)>1 else 4.,remaining))
+            control=PlanningControl(stopped,on_status,timeout_sec=min(2.6 if cleanup and len(rows)>1 else 4.,remaining))
             try:
                 planner=pool.native_planner(c,control)
                 planner.preferred_grasp_yaw=None
@@ -346,9 +415,6 @@ def grasp(run,cmd,pool,q,point,product,cfg,anchor,stopped,on_status,observation,
             except (ValueError,PlanningTimeout) as exc:
                 check.update(status='timeout' if isinstance(exc,PlanningTimeout) else 'rejected',reason=str(exc))
                 if stopped():raise PlanningCancelled('用户已停止规划') from exc
-                if (cleanup and fallback is None and isinstance(exc,PlanningTimeout)
-                        and row.get('adjustment_effect',0.)>=1. and (row.get('visibility') or {}).get('pixel')):
-                    fallback=row
                 continue
             finally:
                 check['seconds']=round(time.monotonic()-began,3)
@@ -358,18 +424,11 @@ def grasp(run,cmd,pool,q,point,product,cfg,anchor,stopped,on_status,observation,
             contact=path['segments'][1]['waypoints'][-1]
             result.update(decision_stage='full_path_docking',navigation_screened=True,
                 arrival_hint=dict(arm=side,yaw_offset_deg=float(path['approach_yaw_deg']-c['approach_yaw_deg']),
+                                  pregrasp_profile=path.get('pregrasp_profile'),
+                                  pregrasp_seed={n:path['segments'][0]['waypoints'][-1][n] for n in planner.names},
                                   contact_seed={n:contact[n] for n in planner.names}))
             if cleanup:result['cleanup_step']=cmd['cleanup_step']
             diag.update(status='selected',selected_arm=side,selected_pose=result['goal_pose'],chain_index=check['chain_index'])
-            return result
-        if fallback is not None:
-            if stopped():raise PlanningCancelled('用户已停止规划')
-            side=fallback['arm'];target=(ground@np.r_[targets[side],1.])[:3]
-            result=package('grasp',ctx,fallback,q,anchor,target,time.monotonic()-started,0)
-            result.update(decision_stage='cleanup_observation',cleanup_step=cmd['cleanup_step'],
-                          navigation_screened=True,path_checked=False,reach_checked=False)
-            diag.update(status='selected',stage='cleanup_observation',selected_arm=side,
-                        selected_pose=result['goal_pose'],chain_index=fallback['candidate']['index'])
             return result
         checks=diag['key_pose_checks']
         reasons=list(dict.fromkeys(c['reason'] for c in checks if c['status']=='rejected'))
@@ -387,7 +446,7 @@ def grasp(run,cmd,pool,q,point,product,cfg,anchor,stopped,on_status,observation,
         if type(cmd.get('request_id')) is int:
             # Retain the real observation BEFORE moving. The live grasp input
             # is replaced after arrival, which can change both depth and hull.
-            if cleanup:
+            if cleanup and not ctx.get('return_from'):
                 try:
                     source=json.loads((Path(run)/'grasp_input.json').read_text('utf8'))
                 except (OSError,ValueError):source={}

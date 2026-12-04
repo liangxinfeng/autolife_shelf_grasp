@@ -28,6 +28,10 @@ def copy_held_evidence(source, destination):
     receipt['recovered_from_session']=origin
     atomic_json(destination/name,grasp)
     atomic_json(destination/'held_object.json',receipt)
+    ledger=source/'cleanup_carry.json'
+    if ledger.is_file() and ledger.resolve().parent==source:
+        import json
+        atomic_json(destination/ledger.name,json.loads(ledger.read_text()))
     held_grasp(destination)  # Validate the pair before committing the new pointer.
     return True
 
@@ -46,7 +50,7 @@ def expects_held_evidence(task):
     previous=task.record['steps'][:task.index]
     if not previous and task.cycle_index>0:previous=task.record['steps']
     operations=[row['kind'] for row in previous if row['kind'] in ('grasp','cleanup','place','action','dispose')]
-    if operations and operations[-1]=='cleanup':return last.get('picked') is not None
+    if operations and operations[-1]=='cleanup':return bool(last.get('carrying')) or last.get('picked') is not None
     return bool(operations and operations[-1]=='grasp')
 
 

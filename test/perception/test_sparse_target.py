@@ -33,6 +33,32 @@ def render(T,normal,offset,center,height,width,length,number,roll=0,table_return
         depth_intrinsics=dict(intr),frame_id=50+roll,depth_id=50+roll)
     return frame,mask
 
+def test_low_solid_grasp_center_from_opposing_views():
+    # Ray-cast a solid above a shared tabletop, then vary viewpoint and depth density.
+    size=np.array([.065,.045,.032]);expected=np.array([0.,0.,size[2]/2])
+    centers=[];sources=[]
+    for side,count in [(-1,12),(1,1200)]:
+        camera=np.array([side*.24,-.21,.58]);forward=expected-camera
+        forward/=np.linalg.norm(forward);right=np.cross(forward,UP);right/=np.linalg.norm(right)
+        T=np.eye(4);T[:3,:3]=np.column_stack([right,np.cross(forward,right),forward]);T[:3,3]=camera
+        frame,_=render(T,UP,0,expected,size[2],size[0],size[1],1)
+        y,x=np.indices(frame['depth'].shape)
+        rays=np.stack([(x-K[0,2])/K[0,0],(y-K[1,2])/K[1,1],np.ones_like(x)],-1)@T[:3,:3].T
+        a=(expected-size/2-camera)/rays;b=(expected+size/2-camera)/rays
+        front=np.minimum(a,b).max(axis=2);back=np.maximum(a,b).min(axis=2)
+        mask=(front>0)&(front<=back)
+        table=-camera[2]/rays[:,:,2]
+        depth=np.where((table>.2)&(table<1.8),np.rint(1000*table),0).astype('uint16')
+        yy,xx=np.where(mask);idx=np.random.default_rng(42).choice(len(xx),min(count,len(xx)),replace=False)
+        depth[mask]=0;depth[yy[idx],xx[idx]]=np.rint(front[yy[idx],xx[idx]]*1000)
+        frame['depth']=depth
+        center,stats=measure(frame,mask,T,UP,TMP,CFG,temporary=True)
+        centers.append(center);sources.append(stats['center_source'])
+    assert sources[-1]=='support_outline_midpoint'
+    assert np.linalg.norm(centers[0]-centers[1])<.001
+    assert max(np.linalg.norm(c-expected) for c in centers)<.006
+
+
 def scene(n,roll=0,**options):
     T=np.diag([1.,-1.,-1.,1.]);T[:3,3]=[0,0,.65]
     return (*render(T,UP,0,np.array([0,0,.02]),.04,.05,.065,n,roll,**options),T)

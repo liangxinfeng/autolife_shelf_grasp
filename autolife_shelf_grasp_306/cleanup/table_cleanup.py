@@ -260,7 +260,7 @@ def prioritize_dock_target(ids, items, history):
     return best
 
 
-def reobserve_target(perception,frame,store,chosen,scene_items):
+def reobserve_target(perception,frame,store,chosen,scene_items,*,cleanup=False):
     """Use the scan as an RGB prompt. Only a fresh, matched mask can supply grasp geometry."""
     from .point_selection import NoPointMask,reobserve
     from .selection import resolve_selected
@@ -272,12 +272,13 @@ def reobserve_target(perception,frame,store,chosen,scene_items):
         fresh=reobserve(perception,frame,store,chosen,box=chosen['box'])
     except NoPointMask:
         return None,dict(detail,reason='原目标位置未分出有效轮廓',candidates=[])
-    selected,identity=resolve_selected(chosen,fresh)
+    nearby=[item for item in scene_items if np.any(item['mask'] & fresh[0]['mask'])]
+    isolated=(cleanup and len(nearby)==1 and nearby[0]['id']==chosen['id'] and not skip_reason(chosen))
+    selected,identity=resolve_selected(chosen,fresh,isolated_trash=isolated)
     detail.update(identity)
     if selected is None:return None,detail
 
     # If two original objects overlap this new mask, check which one it belongs to.
-    nearby=[item for item in scene_items if np.any(item['mask'] & selected['mask'])]
     if len(nearby)>1:
         origin,reverse=resolve_selected(fresh[0],nearby)
         detail['nearby']=reverse['candidates']
@@ -285,6 +286,17 @@ def reobserve_target(perception,frame,store,chosen,scene_items):
             return None,dict(detail,reason='局部轮廓与邻近物体重叠，无法唯一确认原目标')
     selected['semantic_label']=chosen.get('semantic_label','')
     if 'cleanup' in chosen:selected['cleanup']=chosen['cleanup']
+    return selected,detail
+
+
+def confirm_rescanned_trash(chosen,items):
+    """A new table classification must confirm this individual before trying the free arm."""
+    from .selection import resolve_selected
+    nearby=[item for item in items if np.any(item['mask'] & chosen['mask'])]
+    isolated=len(nearby)==1 and not skip_reason(nearby[0])
+    selected,detail=resolve_selected(chosen,nearby,isolated_trash=isolated)
+    if selected is not None and (reason:=skip_reason(selected)):
+        return None,dict(detail,reason=reason)
     return selected,detail
 
 

@@ -16,6 +16,30 @@ def routes(yaws=None, preferred=None, hint=None):
     return result
 
 
+def test_arrival_reuses_only_an_allowed_approach_and_keeps_all_alternatives():
+    planner=SimpleNamespace(cfg={'arm':'right'},context=SimpleNamespace(set_stage=lambda *a,**k:None))
+    original=list(VendorGraspPlanner.candidates(planner))
+    yaw,_,profile=original[-1]
+    planner.arrival_hint={'arm':'right','yaw_offset_deg':yaw,'pregrasp_profile':profile}
+    result=list(VendorGraspPlanner.candidates(planner))
+    assert result==[original[-1],*original[:-1]]
+    planner.arrival_hint['pregrasp_profile']='not_available'
+    assert list(VendorGraspPlanner.candidates(planner))==original
+
+
+def test_low_midline_prefers_active_arm_inward_without_dropping_other_routes():
+    for arm,side in [('left',-1),('right',1)]:
+        planner=SimpleNamespace(cfg={'arm':arm},context=SimpleNamespace(set_stage=lambda *a,**kw:None),
+                                _allow_steep_entry=True,_inward_entry_yaw=side*65.,_prefer_level=True)
+        options=list(VendorGraspPlanner.candidates(planner))
+        assert options[0]==(side*65.,False,'joint_steep')
+        assert (0.,False,'joint_level_entry') in options
+        planner._inward_entry_yaw=side*80.
+        options=list(VendorGraspPlanner.candidates(planner))
+        assert options[0]==(side*80.,False,'joint_steep')
+        assert (0.,False,'joint_level_entry') in options
+
+
 def test_broad_pass_checks_distinct_headings_without_losing_paths():
     result=routes()
     assert result[0]==(0.,False,'joint_direct')

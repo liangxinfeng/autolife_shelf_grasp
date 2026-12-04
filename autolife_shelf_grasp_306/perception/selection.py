@@ -9,7 +9,15 @@ def require_selected(selected,identity,*,task_scan,after_move):
     raise ValueError(identity['reason'])
 
 
-def resolve_selected(chosen,fresh):
+def matches_observation(iou,coverage,similarity,shift,conflicting,*,isolated_trash=False):
+    if conflicting or shift>.30:
+        return False
+    if isolated_trash and iou>=.70 and coverage>=.85 and shift<=.10:
+        return similarity>=.75
+    return (iou>=.55 and similarity>=.85) or (iou>=.40 and coverage>=.75 and similarity>=.92)
+
+
+def resolve_selected(chosen,fresh,*,isolated_trash=False):
     ranked=[];diagnostics=[]
     for item in fresh:
         a,b=np.asarray(chosen['mask'],bool),np.asarray(item['mask'],bool)
@@ -24,8 +32,7 @@ def resolve_selected(chosen,fresh):
         shift=float(np.hypot(ax.mean()-bx.mean(),ay.mean()-by.mean())/diagonal)
         old_product=chosen.get('product');new_product=item.get('product')
         conflicting=bool(old_product and new_product and old_product['id']!=new_product['id'])
-        ok=(not conflicting and shift<=.30 and
-            ((iou>=.55 and similarity>=.85) or (iou>=.40 and coverage>=.75 and similarity>=.92)))
+        ok=matches_observation(iou,coverage,similarity,shift,conflicting,isolated_trash=isolated_trash)
         score=.55*iou+.35*similarity+.10*coverage
         diagnostics.append(dict(id=item['id'],iou=iou,coverage=coverage,similarity=similarity,
                                 normalized_shift=shift,conflicting_product=conflicting,accepted=bool(ok)))

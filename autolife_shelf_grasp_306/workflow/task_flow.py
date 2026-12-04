@@ -74,6 +74,8 @@ def validate(record):
         if len(target) > (500 if kind=='tts' else 160): raise ValueError('名称过长')
         from .step_posture import normalize
         item=dict(kind=kind,target=target);posture=normalize(row.get('posture'))
+        if kind=='cleanup' and row.get('dual_arm') is True:
+            item['dual_arm']=True
         if kind=='cleanup' and row.get('tables'):
             from .table_visits import locations
             item['tables']=locations(row)
@@ -154,10 +156,13 @@ def validate_navigation_step(command, context):
         if (prefix != run_id or command.get('run_id') != run_id or
                 command.get('map') != context.get('map')): raise ValueError()
         name=command.get('name');pose=command.get('return_pose')
+        dock=command.get('return_dock')
+        if dock is not None and (row['kind']!='cleanup' or pose is not None or
+                dock!=(context.get('site_navigation') or {}).get('return_dock')):raise ValueError()
         if row['kind']=='navigate' and not separator and name==row['target'] and pose is None:return
         intent=context.get('site_navigation') or {}
         if (context.get('retry_index')!=index or intent.get('leg')!=command['leg']
-                or intent.get('name')!=name or intent.get('return_pose')!=pose):raise ValueError()
+                or intent.get('name')!=name or intent.get('return_pose')!=pose or intent.get('return_dock')!=dock):raise ValueError()
         from .table_visits import POSE_GOAL,valid_pose
         if row['kind']=='cleanup':
             if pose is None and name in row.get('tables',[]):return

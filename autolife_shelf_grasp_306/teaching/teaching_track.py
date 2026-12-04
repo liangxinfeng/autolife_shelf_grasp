@@ -241,7 +241,11 @@ def plan(record, entry, directory):
         for k in range(len(indices)-1):
             a, b = indices[k:k+2]; u = (t[a:b+1]-t[a])/(t[b]-t[a]); s = u**3*(10-15*u+6*u*u)
             q[a:b+1, j] = original[a:b+1,j]+delta[k]+(delta[k+1]-delta[k])*s
-    for name,value in meta.get('disposal_hold',{}).items():q[:,NAMES.index(name)]=value
+    for name,value in {**meta.get('disposal_hold',{}),**meta.get('disposal_fixed',{})}.items():
+        q[:,NAMES.index(name)]=value
+    if meta.get('return_goal'):
+        from .dual_cleanup import retract_samples
+        retract_samples(q,NAMES,meta['return_arm'],entry,meta['return_goal'])
     validate_arrays(t, q)
     replay_time,_=reset_timing(t,original,load_events(directory,meta['sha256'],len(t)))
     speeds = meta['speeds']; warped = replay_time.copy()

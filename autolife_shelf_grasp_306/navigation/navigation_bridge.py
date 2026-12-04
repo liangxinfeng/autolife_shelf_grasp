@@ -22,15 +22,26 @@ def emit(event,**data):
         print(json.dumps(record,ensure_ascii=False),flush=True)
 
 
-def navigation_request(command):
+def navigation_request(command,chains=None):
     from control_center_navigation.srv import NavigateToWaypoint,NavigateToPoseRefined
     pose=command.get('return_pose')
+    dock=command.get('return_dock')
+    if dock:
+        pose=None
+    if dock and command.get('workflow') is True:
+        from .operation_docking import chain_api
+        chain=(chains or {}).get(command['name'])
+        if chain and chain_api().chain_fingerprint(chain)==dock.get('fingerprint'):
+            samples=chain_api().sample_chain(chain)
+            index=dock.get('index')
+            if type(index) is int and 0<=index<len(samples):
+                pose=[samples[index][k] for k in ('x','y','yaw')]
     if pose is None:
         req=NavigateToWaypoint.Request()
         req.name=command['name']
         return 'navigate',req,req.name
     from .table_visits import POSE_GOAL,valid_pose
-    if command.get('workflow') is not True or command['name']!=POSE_GOAL or not valid_pose(pose):
+    if command.get('workflow') is not True or (command['name']!=POSE_GOAL and not dock) or not valid_pose(pose):
         raise ValueError('本轮桌前坐标无效')
     req=NavigateToPoseRefined.Request()
     req.x,req.y,req.yaw=map(float,pose)
@@ -159,6 +170,10 @@ def main():
                     return
                 if (data.get('state')=='paused' and goal.get('workflow') and
                     pause.owns_paused_status((run/'task_pause').exists(),float(data.get('stamp',0)))):return
+                if (goal.get('used_return_dock') and goal['progress'].seen and data.get('state')=='failed'
+                        and data.get('result_status')==6 and data.get('active_waypoint')==goal['progress'].name
+                        and float(data.get('stamp',0))>goal['progress'].sent_stamp):
+                    goal['return_route_failed']=True
                 result=goal['progress'].update(data)
                 if result=='arrived':arrived=True
         except ValueError as exc:
@@ -386,8 +401,8 @@ def main():
                     expected=transport_reference(cmd,run,operation,arm)
                     check_transport(expected,arm,now)
                     if not navigation_ready():raise ValueError(nav2_readiness.get('reason','导航正在初始化，请等待定位与控制器激活'))
-                    service,req,status_name=navigation_request(cmd)
-                    goal={**cmd,'ab_navigation':ab_navigation,'expected_q':expected,'progress':GoalProgress(status_name,node.get_clock().now().nanoseconds/1e9)}
+                    service,req,status_name=navigation_request(cmd,parking_chains(cmd['map']) if cmd.get('return_dock') else None)
+                    goal={**cmd,'used_return_dock':bool(cmd.get('return_dock') and service=='return_pose'),'ab_navigation':ab_navigation,'expected_q':expected,'progress':GoalProgress(status_name,node.get_clock().now().nanoseconds/1e9)}
                     ack=False;arrived=False;stationary.reset();cancel_reason=None;cancel_sent=False;sent_at=now
                     if operation:
                         chain_publisher.publish(String(data=json.dumps(dict(action='navigate_operation',map_key=cmd['map'],name=cmd['name'],
@@ -520,14 +535,16 @@ def main():
                             cancel_sent=True;cancel_time=now
                         except Exception as exc:emit('nav_error',text=str(exc));time.sleep(.1)
                 if goal and cancel_sent and pending is None and still() and not any(actions.values()):
-                    emit('nav_done',success=False,leg=goal['leg'],run_id=goal['run_id'],text=cancel_reason);goal=None
+                    retry_site=bool(goal.get('return_route_failed') and not stopping and not wanted
+                                    and not (run/'stop').exists() and navigation_ready() and latest.get('active_waypoint') in ('',None,goal['progress'].name))
+                    emit('nav_done',success=False,leg=goal['leg'],run_id=goal['run_id'],text=cancel_reason,retry_site=retry_site);goal=None
                 elif goal and ack and goal.get('reobserve') and not cancel_reason:
                     if still() and not any(actions.values()) and not nav_bool and not wanted:
                         emit('nav_done',success=False,outcome='reobserve',leg=goal['leg'],run_id=goal['run_id'],text=goal['reobserve'])
                         goal=None
                 elif goal and ack and arrived and not cancel_reason:
                     if still() and (goal.get('ab_navigation',False) or stationary.ready(now)):
-                        emit('nav_done',success=True,leg=goal['leg'],run_id=goal['run_id'],name=goal['name'],map=goal['map'])
+                        emit('nav_done',success=True,leg=goal['leg'],run_id=goal['run_id'],name=goal['name'],map=goal['map'],used_return_dock=goal['used_return_dock'])
                         goal=None
             if goal is None:pause=NavigationPause()
             last_pause_tick=now

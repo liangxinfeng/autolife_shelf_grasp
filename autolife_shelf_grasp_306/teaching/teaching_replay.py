@@ -19,7 +19,8 @@ def edited_samples(record,directory):
         for k in range(len(indices)-1):
             a,b=indices[k:k+2];u=(t[a:b+1]-t[a])/(t[b]-t[a]);s=u**3*(10-15*u+6*u*u)
             q[a:b+1,j]=original[a:b+1,j]+delta[k]+(delta[k+1]-delta[k])*s
-    for name,value in meta.get('disposal_hold',{}).items():q[:,NAMES.index(name)]=value
+    for name,value in {**meta.get('disposal_hold',{}),**meta.get('disposal_fixed',{})}.items():
+        q[:,NAMES.index(name)]=value
     validate_arrays(t,q)
     # The runtime carry handoff may retain an already-held object. Keep that
     # opening until the recording explicitly opens beyond it; never tighten it

@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 import numpy as np
 from .core import atomic_json, open_tolerance
-from .motion_supervision import MotionSupervisor,ExecutionProgress,attempt_cleanup
+from .motion_supervision import MotionSupervisor,ExecutionProgress,MotionFault,attempt_cleanup
 
 
 class IdleRelease(Exception):
@@ -70,6 +70,7 @@ def main():
     from .runtime_config import load_config
     status='starting';last_write=-float('inf');started=time.monotonic();paused_total=0.
     opening_info={}
+    path_ready=False
     def motion_time():return time.monotonic()-paused_total
     def report(force=False):
         nonlocal last_write
@@ -79,6 +80,7 @@ def main():
                 seconds=now-started,time=time.time(),opening=dict(opening_info)))
             last_write=now
     def pump():
+        nonlocal path_ready
         if not command and not (run/'stop').exists():
             handoff=run/'mobile_reach_control.json'
             if handoff.is_file():
@@ -93,7 +95,10 @@ def main():
         def callbacks():
             if node is not None:
                 for _ in range(10):rclpy.spin_once(node,timeout_sec=0)
-        supervision.poll(callbacks,session,base)
+        waiting=execution_progress.phase=='prepared_waiting_plan'
+        supervision.poll(callbacks,session,None if waiting else base)
+        if waiting:
+            path_ready=base is not None and base.check(waiting_for_path=True)
         if session is not None and session.active:node._last_operator_activity=time.monotonic()
         report();time.sleep(.005)
     def spin():
@@ -132,7 +137,7 @@ def main():
         deadline=time.monotonic()+3.
         while not node._is_feedback_fresh() or base.last is None:
             spin()
-            if time.monotonic()>deadline:raise ValueError('等待并行准备反馈超时')
+            if time.monotonic()>deadline:raise MotionFault('FEEDBACK_UNAVAILABLE','等待并行准备反馈超时')
         base.check()
         from .feedback_refresh import refresh
         refreshed=refresh(node,spin)
@@ -186,23 +191,26 @@ def main():
                 change=json.loads(mobile.read_text('utf8'))
                 if change.get('prepare_token')==args.token:
                     if change.get('operation')=='finish_idle' and base is not None and not request.exists():
-                        base.check();status='releasing_idle'
+                        status='releasing_idle'
                         return
                     if change.get('operation')=='release_base' and base is not None:
-                        base.check();base.close();base=None
+                        base.close();base=None;path_ready=False
                         status='base_released';deadline=motion_time()+140.;report(True)
                     elif change.get('operation')=='reacquire_base' and base is None:
                         base=StationaryBaseGuard(node)
                         end=time.monotonic()+3.
                         while base.last is None:
                             spin()
-                            if time.monotonic()>end:raise ValueError('补偿后等待底盘反馈超时')
-                        base.check();status='ready';deadline=motion_time()+90.;report(True)
+                            if time.monotonic()>end:raise MotionFault('FEEDBACK_UNAVAILABLE','补偿后等待底盘反馈超时')
+                        path_ready=base.check(waiting_for_path=True)
+                        status='ready';deadline=motion_time()+90.;report(True)
             if request.exists():
-                if base is None:raise ValueError('底盘补偿尚未归还控制权，未执行手臂路径')
-                command=json.loads(request.read_text('utf8'))
-                if command.get('token')==args.token:break
-            if motion_time()>deadline:raise ValueError('规划未提交执行，已退出并行准备')
+                submitted=json.loads(request.read_text('utf8'))
+                if submitted.get('token')==args.token:
+                    if not path_ready:continue
+                    command=submitted
+                    break
+            if motion_time()>deadline:raise MotionFault('PREPARE_EXPIRED','规划未提交执行，已退出并行准备')
         path=(run/command['filename']).resolve()
         if path.parent!=run.resolve():raise ValueError('执行路径不属于当前任务')
         plan=json.loads(path.read_text('utf8'))
@@ -243,6 +251,11 @@ def main():
                 report(True)
         if failure is not None:
             record=dict(execution_progress.receipt('stopped',failure),status='stopped',reason=str(failure))
+            # Only the speculative preparation exited. A later normal execution
+            # still performs its own fresh preflight and acquires its own lease.
+            record['idle_prepare_released']=(not command and not handed and not cleanup_errors and not diagnostic_errors
+                and record['reason_code'] in ('FEEDBACK_UNAVAILABLE','PREPARE_EXPIRED')
+                and set(record['effects'])<={'hold_command_started'})
             if command.get('plan_id'):record['plan_id']=command['plan_id']
             if cleanup_errors:record['cleanup_errors']=cleanup_errors
             if diagnostic_errors:record['diagnostic_errors']=diagnostic_errors

@@ -17,7 +17,7 @@ def config(tmp_path):
 
 
 @pytest.mark.parametrize('kind',['grasp','place'])
-@pytest.mark.parametrize('fault',[None,'stop','blocked','wrong_plan','pause','mobile','manual_left','manual_right','early_cancel','idle_release','handoff_crash'])
+@pytest.mark.parametrize('fault',[None,'stop','blocked','wrong_plan','pause','mobile','manual_left','manual_right','early_cancel','idle_release','handoff_crash','rolling_arrival'])
 def test_preparation_process_single_lease_and_handoff(monkeypatch,tmp_path,kind,fault):
     if kind=='place' and fault in ('manual_left','manual_right'):pytest.skip('selected-arm opening is grasp-only')
     manual=fault in ('manual_left','manual_right')
@@ -57,7 +57,7 @@ def test_preparation_process_single_lease_and_handoff(monkeypatch,tmp_path,kind,
         def __init__(self,n,**kw):self.kw=kw;self.active=False;events.append(('session',kw))
         def enter_prepared(self,spin,refreshed):events.append('enable');self.active=True;spin()
         def tick(self):
-            if fault!='mobile':return
+            if fault not in ('mobile','rolling_arrival'):return
             file=tmp_path/'parallel_prepare_state.json'
             state=json.loads(file.read_text()) if file.exists() else {}
             if state.get('status')=='ready' and 'released' not in events:
@@ -71,7 +71,12 @@ def test_preparation_process_single_lease_and_handoff(monkeypatch,tmp_path,kind,
         def close(self,**kw):events.append(('close',kw))
     class Base:
         def __init__(self,n):self.last=[100,0,0,0,0,0]
-        def check(self):pass
+        def check(self,*,waiting_for_path=False):
+            if fault=='rolling_arrival' and 'returned' in events:
+                if not waiting_for_path:raise p.MotionFault('BASE_MOVING','底盘持续行驶')
+                events.append('checking_stop')
+                return events.count('checking_stop')>8
+            return True
         def close(self):events.append('base_close')
     class Preload:
         def __init__(self,*a):events.append('preload')
@@ -98,7 +103,7 @@ def test_preparation_process_single_lease_and_handoff(monkeypatch,tmp_path,kind,
         sys.argv.extend(['--side','pending'])
         (tmp_path/'early_prepare_arm.json').write_text(json.dumps(dict(token='T',arm=side)))
         (tmp_path/'plan.json').write_text(json.dumps(dict(parallel_prepare_token='T',kind='grasp',arm=side)))
-    if manual or fault=='mobile':(tmp_path/'parallel_prepare_execute.json').unlink()
+    if manual or fault in ('mobile','rolling_arrival'):(tmp_path/'parallel_prepare_execute.json').unlink()
     if fault in ('early_cancel','idle_release'):
         sys.argv.extend(['--side','pending'])
         (tmp_path/'parallel_prepare_execute.json').unlink(missing_ok=True)
@@ -112,6 +117,8 @@ def test_preparation_process_single_lease_and_handoff(monkeypatch,tmp_path,kind,
         assert saved['token']=='T' and saved['status']=='released_idle'
         assert not handoff and not commands and not (tmp_path/'execution_result.json').exists()
         return
+    if fault=='rolling_arrival':
+        assert events.count('checking_stop')>8 and len(handoff)==1
     if fault=='mobile':assert events.count('base_close')==1 and 'returned' in events
     failed=fault in ('stop','wrong_plan','handoff_crash')
     # 放置没有张爪时间，stop/pause注入需在交接前发生才适用。

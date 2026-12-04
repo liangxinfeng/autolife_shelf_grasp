@@ -442,7 +442,7 @@ class Planner:
                 elif hint is not None:
                     goal=dict(hint['key_poses'][0])
                 else:
-                    seed=dict(source)
+                    seed={**source,**(getattr(self,'_dock_pregrasp_seed',None) or {})}
                     if profile=='joint_from_grasp':
                         seed=self.pregrasp_from_contact(source,tcp,center,endpoint,desired,product)
                     elif profile in ('joint_elbow_positive','joint_elbow_negative'):

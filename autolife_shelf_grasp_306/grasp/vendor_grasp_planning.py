@@ -92,6 +92,8 @@ class VendorGraspPlanner(Planner):
         from .object_extent import coarse_yaws
         if yaws is None:
             yaws=[0.,-10.,10.,-20.,20.,-35.,35.,-50.,50.,-60.,60.]
+            if getattr(self,'_inward_entry_yaw',None) is not None:
+                yaws.append(self._inward_entry_yaw)
         yaws=list(dict.fromkeys(yaws))
         hint=getattr(self,'_active_reach_candidate',None)
         preferred=getattr(self,'preferred_grasp_yaw',None)
@@ -140,6 +142,9 @@ class VendorGraspPlanner(Planner):
             if getattr(self,'_prefer_level',False):
                 priority.insert(0,(min(yaws,key=abs),'joint_level_entry'))
             priority[1:1]=[(middle,'joint_steep'),(outer,'joint_direct'),(outer,'joint_steep')]
+        if low and broad and getattr(self,'_inward_entry_yaw',None) is not None and hinted_yaw is None:
+            inward=min(yaws,key=lambda yaw:abs(yaw-self._inward_entry_yaw))
+            priority.insert(0,(inward,'joint_steep'))
         for yaw in broad:
             priority.append((yaw,'joint_direct'))
             if getattr(self,'_allow_steep_entry',False):
@@ -147,6 +152,12 @@ class VendorGraspPlanner(Planner):
         profiles=('joint_direct','joint_from_grasp','joint_elbow_positive','joint_elbow_negative','direct','outward_8')
         fine_yaws=[yaw for yaw,_ in priority[:1]]+yaws
         order=dict.fromkeys(priority+[(yaw,profile) for yaw in fine_yaws for profile in profiles])
+        arrival=getattr(self,'arrival_hint',None) or {}
+        # Retry the successful approach using the new observation and full path checks.
+        choices=[pair for pair in order if pair[1]==arrival.get('pregrasp_profile')]
+        if choices and isinstance(arrival.get('yaw_offset_deg'),(int,float)):
+            first=min(choices,key=lambda p:abs(p[0]-arrival['yaw_offset_deg']))
+            order=dict.fromkeys([first,*order])
         self.total_candidates=len(order)
         self.current_candidate=0
         for index,(yaw,profile) in enumerate(order,1):
@@ -179,7 +190,7 @@ class VendorGraspPlanner(Planner):
     def contact_entry_states(self,source,tcp,center,endpoint,rotation,product,*,validated_contact=True):
         """Trace one continuous arm branch outward, then return its approach knots."""
         if validated_contact:
-            previous=self.solve(source,tcp,center,rotation,global_goal=True)
+            previous=self.solve({**source,**(getattr(self,'_dock_contact_seed',None) or {})},tcp,center,rotation,global_goal=True)
             # A redundant waist turn that is still settling at the pregrasp can
             # move the pads sideways. Prefer the current waist for the contact
             # when the arm alone reaches it; retain the full-body solution otherwise.
@@ -337,7 +348,9 @@ class VendorGraspPlanner(Planner):
     @grasp_scope
     def plan(self, source, tcp, center, product):
         from .low_object_grasp import enabled
+        from .reach_precheck import inward_entry_yaw
         self._allow_steep_entry = enabled(product,self.cfg)
+        self._inward_entry_yaw = inward_entry_yaw(self.fk,source,tcp,center,self.cfg['arm']) if self._allow_steep_entry else None
         self._raised_entry = (not self._allow_steep_entry and 'bbox_axes_torso' in product
                               and bool(product.get('low_object_support')) and not product.get('partial_geometry'))
         self._prefer_level=True
@@ -387,9 +400,15 @@ class VendorGraspPlanner(Planner):
         try:
             route_profile={'joint_frontal_pads':'joint_direct','joint_level_high':'joint_traced_entry','joint_level_entry':'joint_traced_entry','joint_contact_entry':'joint_traced_entry','joint_raised':'joint_direct',
                            'joint_steep':'joint_direct'}.get(profile,profile)
+            arrival=getattr(self,'arrival_hint',None) or {}
+            if arrival.get('pregrasp_profile')==profile and abs(arrival.get('yaw_offset_deg',0)-yaw_offset)<1e-5:
+                from .dock_arrival import contact_seed
+                self._dock_pregrasp_seed=contact_seed(arrival,self.cfg['arm'],self.names,key='pregrasp_seed')
+                self._dock_contact_seed=contact_seed(arrival,self.cfg['arm'],self.names)
             plan=super()._route(source,tcp,center,product,flexible,started,yaw_offset,route_profile)
             plan['pregrasp_profile']=profile
         finally:
+            self._dock_pregrasp_seed=self._dock_contact_seed=None
             self.entry_direction_torso=normal
             self._level_hand=previous_level
             self._contact_rise=0.

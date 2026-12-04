@@ -126,6 +126,7 @@ class TaskRuntime:
             raise ValueError('没有等待恢复的步骤')
         if not confirmed and (self.resume != 'automatic' or self.effect != 'none'):
             raise ValueError('本次执行结果需要确认，禁止自动重复动作')
+        self.metadata.pop('report_recovered',None)
         self.attempt_id += 1
         self.run_id = uuid.uuid4().hex
         self.retry_count = 0 if confirmed else self.retry_count + 1
@@ -183,6 +184,7 @@ class TaskRuntime:
         for key in ('record', 'task_id', 'cycle_index', 'run_id', 'attempt_id', 'index',
                     'retry_count', 'effect', 'phase', 'metadata', 'warnings'):
             setattr(obj, key, deepcopy(data[key]))
+        obj.metadata['report_recovered'] = True
         obj.state = 'waiting'
         obj.reason = '程序重新启动；请确认现场及上一动作结果后恢复任务'
         obj.resume = 'operator'

@@ -21,6 +21,15 @@ class PregraspClearance:
         self.vertices = gripper_vertices(planner) - self.tcp
         self.hull_planes=None
         self.target=target
+        self.outline=None
+        if (target is not None and product.get('grasp_outline_measured')
+                and product.get('measured_footprint_torso') is not None):
+            from .local_contact import prism
+            self.outline=prism(product)[0]
+            # The measured outline is relative to the observation; hand-specific
+            # TCP compensation moves the grasp goal, not the observed obstacle.
+            self.target=np.asarray(surface.get('center',target),dtype=float)
+            self.outline_shapes=None
         if target is not None:
             from .bottle import horizontal_basis
             self.axes=np.column_stack(horizontal_basis(planner.cfg['up_torso']))
@@ -30,7 +39,8 @@ class PregraspClearance:
             else:
                 width=product['diameter_m']
                 extent=np.array([width,product.get('depth_m',width),product['height_m']])
-            self.half=np.asarray(extent)*.5
+            self.half=(np.max(np.abs(self.outline@self.axes),axis=0) if self.outline is not None
+                       else np.asarray(extent)*.5)
         self.start, self.start_height = self.measure(start)
         end, self.end_height = self.measure(goal)
         travel = end - self.start
@@ -46,23 +56,39 @@ class PregraspClearance:
         point, rotation = self.planner.pose(q, self.tcp)
         return point, self.height(point, rotation)
 
+    def outline_overlap(self,point,rotation):
+        import hppfcl as fcl
+        if self.outline_shapes is None:
+            def hull(points):
+                vertices=fcl.StdVec_Vec3s()
+                for vertex in points:vertices.append(vertex)
+                return fcl.ConvexBase.convexHull(vertices,True,'Qt')
+            self.outline_shapes=(hull(self.vertices),hull(self.outline),fcl.CollisionRequest())
+        jaws,outline,request=self.outline_shapes
+        return fcl.collide(jaws,fcl.Transform3s(rotation,point-self.target),
+                           outline,fcl.Transform3s(),request,fcl.CollisionResult())>0
+
     def check(self, q):
         from .planning import IKFailure
         point, rotation = self.planner.pose(q, self.tcp)
         if self.target is not None:
             jaws=(point-self.target)@self.axes+self.vertices@(rotation.T@self.axes)
             if np.all(jaws.min(axis=0)<self.half) and np.all(jaws.max(axis=0)>-self.half):
-                # The three box axes alone give false overlap at a diagonal.
-                # A separating gripper face proves the full solids disjoint.
-                if self.hull_planes is None:
-                    from scipy.spatial import ConvexHull, QhullError
-                    try:self.hull_planes=ConvexHull(self.vertices).equations
-                    except QhullError:self.hull_planes=np.empty((0,4))
-                normals=self.hull_planes[:,:3]
-                object_center=rotation.T@(self.target-point)
-                box_radius=np.abs(normals@rotation.T@self.axes)@self.half
-                if not np.any(normals@object_center+self.hull_planes[:,3]>box_radius+1e-9):
-                    raise IKFailure("移至预抓点途中夹爪扫入目标包络")
+                if self.outline is not None:
+                    if self.outline_overlap(point,rotation):
+                        raise IKFailure("移至预抓点途中夹爪扫入实测物体轮廓")
+                else:
+                    # The three box axes alone give false overlap at a diagonal.
+                    # A separating gripper face proves the full solids disjoint.
+                    if self.hull_planes is None:
+                        from scipy.spatial import ConvexHull, QhullError
+                        try:self.hull_planes=ConvexHull(self.vertices).equations
+                        except QhullError:self.hull_planes=np.empty((0,4))
+                    normals=self.hull_planes[:,:3]
+                    object_center=rotation.T@(self.target-point)
+                    box_radius=np.abs(normals@rotation.T@self.axes)@self.half
+                    if not np.any(normals@object_center+self.hull_planes[:,3]>box_radius+1e-9):
+                        raise IKFailure("移至预抓点途中夹爪扫入目标包络")
         height = self.height(point, rotation)
         floor = self.end_height
         if self.start_height < floor:

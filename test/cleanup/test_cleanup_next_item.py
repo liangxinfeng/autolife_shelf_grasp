@@ -65,7 +65,7 @@ def test_automatic_empty_cleanup_exits_when_visual_recovery_is_exhausted():
     from unittest.mock import Mock
     c=SimpleNamespace(resume='automatic',retry_at=0,retry=Mock(),step={'kind':'cleanup'},effect='none')
     owner=SimpleNamespace(automatic=SimpleNamespace(active=True,paused=False),ready=False,retry_vision_backend=Mock())
-    f=SimpleNamespace(owner=owner,cursor=c,waiting=True,cleanup_vision_deadline=0,failed_phase='vision_ready',
+    f=SimpleNamespace(owner=owner,cursor=c,waiting=True,active=True,phase='vision_ready',cleanup_vision_deadline=0,failed_phase='vision_ready',
                       channels_idle=lambda:True,finish_cleanup=Mock(),cleanup_items=[1],cleanup_failures={1:'old'})
     Workflow.recover_tick(f)
     assert not f.cleanup_items and not f.cleanup_failures

@@ -55,6 +55,21 @@ def test_target_outside_vertical_fov_not_accepted():
     assert rows==[]
 
 
+def test_cleanup_keeps_visible_contact_of_partly_cropped_object():
+    cam=camera()
+    product={'bbox_extents_m':[.45,.35,.26]}
+    goal=dict(x=0.,y=0.,yaw=0.,index=0)
+    normal=dict(pose=[0.,0.,0.])
+    clean=dict(normal,cleanup=True,grasp=True)
+    point=np.array([.5,.77,1.])  # centre projects to u=12 of 640
+    assert not view.candidate_options(goal,normal,np.eye(4),point,product,cam)
+    rows=view.candidate_options(goal,clean,np.eye(4),point,product,cam)
+    assert len(rows)==1 and rows[0][2]['near_edge']
+    assert rows[0][2]['pixel']==pytest.approx([12.,240.])
+    for outside in ([.5,.81,1.],[.15,0.,1.],[2.,0.,1.],[np.nan,0.,1.]):
+        assert not view.candidate_options(goal,clean,np.eye(4),np.array(outside),product,cam)
+
+
 def test_budget_is_ten_seconds_including_precheck():
     from autolife_shelf_grasp_306.reach_precheck import STATIONARY_SECONDS,SCREEN_SECONDS
     assert STATIONARY_SECONDS==10 and SCREEN_SECONDS<=2

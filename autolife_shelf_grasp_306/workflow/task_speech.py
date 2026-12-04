@@ -8,7 +8,7 @@ from PyQt5 import QtCore as C
 
 CLEANUP_LINES={
     'scan':'我来看看桌上有哪些东西需要收拾。',
-    'move':'我换个角度，再试着夹取。',
+    'move':'我挪一下位置，从另一侧够这件物品。',
     'empty':'这次没有取走物品。',
 }
 
@@ -87,13 +87,19 @@ class ResultSpeech(TaskSpeech):
     def __init__(self,owner):
         super().__init__(owner)
         self.pending=deque()
-        self.last_receipt=None
+        self.recent=deque(maxlen=32)
         self.completed.connect(self._next_result)
 
     def enqueue(self,receipt,text):
-        if receipt==self.last_receipt:
+        if receipt in self.recent or any(key==receipt for key,_ in self.pending):
             return
-        self.last_receipt=receipt
+        self.recent.append(receipt)
+        # A finished loop supersedes any queued directions about its next trip.
+        if receipt.endswith('/done'):
+            prefix=receipt.removesuffix('/done')+':'
+            self.pending=deque((key,line) for key,line in self.pending
+                               if not (key.startswith(prefix) and key.endswith('/released')
+                                       and line!='这趟的物品已放入垃圾桶。'))
         self.pending.append((receipt,text))
         self._play_next()
 

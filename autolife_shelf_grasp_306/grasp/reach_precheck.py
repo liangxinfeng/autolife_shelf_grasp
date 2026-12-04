@@ -13,6 +13,23 @@ STATIONARY_SECONDS=10.
 SCREEN_SECONDS=1.5
 
 
+def inward_entry_yaw(fk,source,tcp,center,side):
+    """Order low-object approaches by how far the active arm must reach across the torso."""
+    from .mobile_reach import arm_envelope
+    shoulder,radius=arm_envelope(fk,source,tcp,side)
+    sign=1 if side=='right' else -1
+    lateral=sign*center[1]
+    forward=center[0]-shoulder[0]
+    if forward<=0 or lateral<=-abs(shoulder[1]):
+        return None
+    if lateral>max(abs(shoulder[1])/2,forward/4):
+        return sign*80.
+    # Within the horizontal reach of a bent arm (right-angle elbow for
+    # equal links), try entry from its own side before folding past the waist.
+    horizontal=np.hypot(forward,center[1]-shoulder[1])
+    return sign*65. if horizontal<radius/np.sqrt(2.) else None
+
+
 def slice_control(parent,seconds,on_status):
     """子阶段预算不续期；任何子阶段都先检查整个请求和用户取消。"""
     parent.checkpoint()
@@ -271,6 +288,11 @@ def screen(pool,source,point,product,cfg,order,parent,on_status,observation,hint
             config,tcp,center,obj,distance_margin=available[side] if side in available else geometry(side)
             if distance_margin<0:
                 row=dict(status='outside_workspace',reason='当前腰臂完整外包络仍无法覆盖物体接触区域',best_margin_m=round(distance_margin,6))
+            elif (prefer_first and hasattr(getattr(pool,'fk',None),'joints') and enabled(obj,config)
+                  and inward_entry_yaw(pool.fk,source,tcp,center,side)):
+                # The abbreviated solver checks a level entry; here the full planner
+                # can validate an inward, inclined approach within the same budget.
+                row=dict(status='in_workspace',best_margin_m=round(distance_margin,6))
             else:
                 # 配置、包络与模型冷加载计入整次总预算；短时逆解额度只累计实际预判，
                 # 避免首次加载吞掉额度而把同一可达位置错误地推荐再次移位。

@@ -59,6 +59,7 @@ class TeachingStudio(Q.QWidget):
     def execute(self,token,record,**kwargs):
         self._acquire()
         try:
+            disposal_arm=kwargs.pop('disposal_arm',None)
             if record.get('visual_bindings'):
                 if self.engine.moving():raise ValueError('请等待当前动作结束')
                 self.ensure()
@@ -73,7 +74,11 @@ class TeachingStudio(Q.QWidget):
                         pending['result']=data['result'];self._launch_parallel_action()
                     except Exception as exc:
                         self.parallel_action=None;self.engine.stop();self._completed(token,False,'物体纠偏未执行：'+str(exc))
-                self.visual.request('visual_correct',ready,record=record,prepare_token=prepare_token)
+                visual_args={}
+                if disposal_arm:
+                    visual_args=dict(disposal_arm=disposal_arm,disposal_passive=kwargs.get('passive_arm'),
+                                     disposal_retract=kwargs.get('retract_to'),disposal_hold=kwargs.get('pickup_hold'))
+                self.visual.request('visual_correct',ready,record=record,prepare_token=prepare_token,**visual_args)
             else:self.engine.execute(token,record,**kwargs)
         except Exception:
             self.parallel_action=None

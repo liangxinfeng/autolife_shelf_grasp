@@ -43,7 +43,8 @@ class ParallelPrepare(C.QObject):
             elif getattr(self,'on_idle_release',None) and o.workflow.active:
                 try:state=json.loads((o.run/'parallel_prepare_state.json').read_text('utf8'))
                 except (OSError,ValueError):state={}
-                if state.get('token')==self.token and state.get('status')=='released_idle':
+                if state.get('token')==self.token and (state.get('status')=='released_idle' or
+                        (state.get('idle_prepare_released') is True and not (o.run/'stop').exists())):
                     self.on_idle_release()
                 else:o.workflow.fail(state.get('reason','清理准备未确认释放'))
             elif getattr(self,'side',None) and (
@@ -57,6 +58,14 @@ class ParallelPrepare(C.QObject):
                     record=json.loads(path.read_text('utf8'))
                     reason=record.get('reason','并行准备退出') if record.get('execution_id')==self.token else '并行准备回执缺失或不属于本次准备'
                 except (ValueError,OSError):reason='并行准备退出'
+                else:
+                    recoverable=(record.get('execution_id')==self.token and record.get('idle_prepare_released') is True
+                        and self.workflow_token==o.workflow.cursor.token and o.workflow.phase in ('scan','plan','confirm')
+                        and not (o.run/'stop').exists() and not getattr(getattr(o,'mobile_reach',None),'active',False))
+                    if recoverable:
+                        o.status.setText('提前准备已释放，继续当前规划，执行前将重新准备')
+                        o.controls()
+                        return
                 o.workflow.fail(reason)
             o.controls()
         finally:self.deleteLater()

@@ -113,7 +113,14 @@ def main(argv=None,prepared=None):
         preparing=plan.get('kind')=='prepare';placing=plan.get('kind')=='place';observing=plan.get('kind')=='observe'
         from .held_receipt import has_held,release_payload,begin_grasp_opening
         prior_payload=has_held(run)
-        if preparing and prior_payload and not args.operator_confirmed_empty_grippers:
+        recovery=cfg.get('recovery_arm') if preparing else None
+        if recovery is not None:
+            from .grasp_recovery import carrier
+            recovery_scene=cfg.get('recovery_scene') or {}
+            if (not plan.get('workspace_reset') or not plan.get('table_height_checked') or
+                    not recovery_scene or carrier(run,recovery)!=recovery_scene['carrier']):
+                raise MotionFault('RECOVERY_CONTEXT_CHANGED','单臂复位时持物或预检记录已变化')
+        elif preparing and prior_payload and not args.operator_confirmed_empty_grippers:
             raise MotionFault('HELD_OBJECT_PRESENT','双爪复位前请确认已取出物品')
         vendor_grasp=plan.get('execution_backend')=='vendor_trajectory_v1'
         vendor_place=plan.get('execution_backend')=='vendor_place_trajectory_v1'
@@ -142,6 +149,9 @@ def main(argv=None,prepared=None):
             measured_path=MeasuredPath(plan,run)
             geometry_loader=TrajectoryPreload(lambda _:measured_path.load(),None)
         arm=plan_arm(plan);arm_group=arm+'_arm';other='right' if arm=='left' else 'left';jaw=gripper_name(arm)
+        if not (preparing or placing or observing) and plan.get('carried_plan_id'):
+            from .dual_cleanup import check_carrier
+            check_carrier(run,plan['arm'],plan['carried_plan_id'])
         workspace_reset=bool(preparing and plan.get('workspace_reset'))
         if plan.get('reset_protocol_version')==4 and not workspace_reset:raise ValueError('全身复位请求缺少目标标记')
         if workspace_reset:
@@ -199,7 +209,7 @@ def main(argv=None,prepared=None):
         bridge_lead=max(transfer_lead(cfg,s.get('phase',''),plan.get('kind')) for s in plan['segments'])
         ros_args=bridge_ros_args(command_tolerance,bridge_lead,native_motion,vendor_grasp,cfg)
         mark('preflight_complete')
-        if preparing and args.operator_confirmed_empty_grippers and (run/'held_object.json').exists():
+        if preparing and not recovery and args.operator_confirmed_empty_grippers and (run/'held_object.json').exists():
             # Only after static checks pass, before constructing/enabling a
             # controller. Atomic archival preserves the exact original bytes.
             from .task_pause import archive_held
@@ -216,9 +226,10 @@ def main(argv=None,prepared=None):
             from .workspace_reset_bridge import make_reset_bridge
             from types import SimpleNamespace
             context=SimpleNamespace(owner=SimpleNamespace(root=Path(cfg['workspace_reset_path']).parents[2],run=run))
+            context.recovery_arm=recovery
             node=make_reset_bridge(CalibrationBridge,context)()
         else:node=CalibrationBridge()
-        node.preserve_loaded_grippers=bool(placing or observing or (prior_payload and not preparing) or
+        node.preserve_loaded_grippers=bool(recovery or placing or observing or (prior_payload and not preparing) or
                                            (prepared is not None and prepared.get('selected_side')))
         from .task_pause import BridgePause
         node.task_pause=BridgePause(node,run)
@@ -277,13 +288,13 @@ def main(argv=None,prepared=None):
             _,_,held_record=standalone_source(run)
             check_held_gripper(node.snapshot(),held_record)
         released=False
-        if placing or observing or vendor_grasp:
+        if placing or observing or vendor_grasp or recovery:
             from .demo_protocol import StationaryBaseGuard
             if base_guard is None:base_guard=StationaryBaseGuard(node)
             deadline=time.monotonic()+2
             while base_guard.last is None:
                 spin()
-                if time.monotonic()>deadline:raise ValueError('等待底盘停稳反馈超时')
+                if time.monotonic()>deadline:raise FeedbackReadUnavailable('等待底盘反馈超时')
             base_guard.check()
             if plan.get('base_anchor') is not None:
                 from .demo_protocol import check_base_anchor
@@ -301,7 +312,7 @@ def main(argv=None,prepared=None):
         if prepared is not None:
             spin();mark('enable_ready');mark('sync_ready')
             print('复用并行准备会话，直接衔接已检查轨迹。',flush=True)
-        elif native_motion:
+        elif native_motion or recovery:
             # 抓取/放置共用已验证的单次保持式接管；原厂入口同时完成使能和SYNC。
             from .pose_manual_session import ManualHoldSession
             session=ManualHoldSession(node,preserve_gripper_targets=node.preserve_loaded_grippers)
@@ -336,7 +347,7 @@ def main(argv=None,prepared=None):
         if native_motion:
             response=node.enable_planned_waist(plan)
             if not response.success:raise ValueError(response.message)
-        if workspace_reset:
+        if workspace_reset and not recovery:
             from std_srvs.srv import SetBool
             response=node.enable_workspace_body()
             if not response.success:raise ValueError(response.message)
@@ -610,6 +621,7 @@ def main(argv=None,prepared=None):
             atomic_json(run/'reset_gripper_result.json',dict(arrival_required=False,
                 targets=targets,measured={n:q[n] for n in targets},physical_result_verified=False))
             record={'status':'prepared','q':node.snapshot(),'token':uuid.uuid4().hex,'time':motion_now()}
+            if recovery:record['recovery_arm']=recovery
             if workspace_reset:record['target_feedback_matches']=reset_feedback_matches
             print('已执行保存的复位动作；请重新识别。' if workspace_reset else '复位完成，双夹爪全开；重新识别饮料。',flush=True)
         elif observing:

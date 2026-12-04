@@ -6,9 +6,9 @@ from .planning import CollisionFailure, IKFailure
 from .planning_control import PlanningControl
 
 
-def contact_seed(hint,side,names):
+def contact_seed(hint,side,names,*,key='contact_seed'):
     if not hint or hint.get('arm')!=side:return None
-    seed=hint.get('contact_seed')
+    seed=hint.get(key)
     if not isinstance(seed,dict) or set(seed)!=set(names):return None
     if not all(type(v) in (int,float) and math.isfinite(v) for v in seed.values()):return None
     return seed

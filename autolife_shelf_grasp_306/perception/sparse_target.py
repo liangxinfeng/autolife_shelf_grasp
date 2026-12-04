@@ -31,7 +31,27 @@ def measure(frame,mask,T,up,product,cfg,*,temporary,reference=None,grasp_pixel=N
     except DepthQualityError:
         return result
     plane=observation[-1]
-    if plane is None or float(result[0]@plane[0])-plane[1]>max(.002,3*plane[2]):return result
+    if plane is None:return result
+    if float(result[0]@plane[0])-plane[1]>max(.002,3*plane[2]):
+        center,stats=result
+        model=stats.get('temporary_product') or {}
+        high=stats.get('observed_height_mm',0.)/1000.
+        if (not temporary or model.get('geometry')!='solid' or not stats.get('measured_support')
+                or not 0<high<cfg.get('low_object_height_m',.10)):
+            return result
+        try:
+            contact,_,_,_=outline_contact(frame,mask,T,observation[0],plane[0],plane[1],high,cfg['depth_range_m'],correct_perspective=True)
+        except DepthQualityError:
+            return result
+        # Re-express the measured envelope about the new contact. Keep all its original volume.
+        axes=np.asarray(model['bbox_axes_torso'])
+        shift=center-contact
+        vertices=np.asarray(model['footprint_vertices_torso'])+shift
+        model['footprint_vertices_torso']=(vertices-np.outer(vertices@axes[:,2],axes[:,2])).tolist()
+        model['bbox_extents_m']=(np.asarray(model['bbox_extents_m'])+2*np.abs(shift@axes)).tolist()
+        stats.update(center_source='support_outline_midpoint',measured_support={
+            **stats['measured_support'],'center':contact.tolist(),'normal':plane[0].tolist(),'offset':float(plane[1])})
+        return contact,stats
     refs=(reference() if callable(reference) else reference) if temporary else product
     return sparse_position(frame,mask,T,up,product,cfg,complete_reference(refs,product),observation=observation)
 
@@ -176,6 +196,41 @@ def observe_region(frame,mask,T,up,cfg):
     return contours[0],points,uv,ring,plane
 
 
+def outline_contact(frame,mask,T,contour,normal,offset,high,depth_range,*,correct_perspective):
+    """Locate the middle of the current silhouette at half the measured height."""
+    R=T[:3,:3];camera=T[:3,3];lo,hi=depth_range
+    contour=contour.reshape(-1,2)
+    rays=_rays(frame,contour,R);slope=rays@normal
+    if np.any(slope>=-.05):raise DepthQualityError('视线与桌面过于平行，轮廓无法稳定投影')
+    z=(offset+high*.5-camera@normal)/slope
+    if not np.all((z>=lo)&(z<=hi)):raise DepthQualityError('轮廓投影超出相机有效量程')
+    projected=camera+rays*z[:,None]
+    u,v,_=horizontal_basis(normal);basis=np.column_stack([u,v]);xy=projected@basis
+    middle_xy,sides,angle=cv2.minAreaRect(xy.astype('float32'))
+    if not np.isfinite(sides).all() or min(sides)<=0:raise DepthQualityError('投影轮廓无法形成可用抓取包络')
+    a=np.deg2rad(angle);axis=u*np.cos(a)+v*np.sin(a)
+    if sides[0]>sides[1]:axis=np.cross(normal,axis)
+    axes=np.column_stack([axis,np.cross(normal,axis),normal])
+    if correct_perspective:
+        # Near and far silhouette edges may come from different heights. Undo the
+        # opposing half-height projection scales along each footprint axis.
+        local=projected@axes[:,:2]
+        origin=camera@axes[:,:2]
+        camera_height=float(camera@normal-offset)
+        scale=high/(2*camera_height-high)
+        bias=(np.abs(local.min(axis=0)-origin)-np.abs(local.max(axis=0)-origin))*scale/2
+        middle_xy=np.asarray(middle_xy)+basis.T@axes[:,:2]@bias
+    center=basis@np.array(middle_xy)+normal*(offset+high*.5)
+    camera_center=(center-camera)@R
+    center_px=cv2.projectPoints(camera_center[None],np.zeros(3),np.zeros(3),frame['K'],frame['D'])[0].ravel()
+    i,j=np.rint(center_px).astype(int)
+    if not (0<=i<mask.shape[1] and 0<=j<mask.shape[0] and mask[j,i]):
+        raise DepthQualityError('抓点投影落在物体轮廓以外')
+    hull=cv2.convexHull(xy.astype('float32')).reshape(-1,2)
+    vertices=(hull-np.asarray(middle_xy))@basis.T
+    return center,sides,axes,vertices
+
+
 def sparse_position(frame,mask,T,up,product,cfg,reference=None,dense_error=None,observation=None):
     contour,points,uv,ring,plane=observation or observe_region(frame,mask,T,up,cfg)
     if plane is None:
@@ -183,8 +238,6 @@ def sparse_position(frame,mask,T,up,product,cfg,reference=None,dense_error=None,
             raise dense_error
         return foreground_without_plane(frame,mask,T,up,points,uv,ring,product,cfg,reference)
     normal,offset,noise=plane
-    R=T[:3,:3];camera=T[:3,3]
-    lo,hi=cfg['depth_range_m']
     elevations=points@normal-offset
     # Reject table returns and isolated high tails before estimating height.
     above=elevations>max(.003,3*noise)
@@ -223,15 +276,9 @@ def sparse_position(frame,mask,T,up,product,cfg,reference=None,dense_error=None,
     if reference and not product.get('temporary') and reference.get('geometry','cylinder')==product.get('geometry','cylinder'):
         high=max(high,float(reference['height_m']))
     if not np.isfinite(high) or high>.4:raise DepthQualityError('参考高度无效')
-    contour=contour.reshape(-1,2)
-    rays=_rays(frame,contour,R);slope=rays@normal
-    if np.any(slope>=-.05):raise DepthQualityError('视线与桌面过于平行，轮廓无法稳定投影')
-    z=(offset+high*.5-camera@normal)/slope
-    if not np.all((z>=lo)&(z<=hi)):raise DepthQualityError('轮廓投影超出相机有效量程')
-    projected=camera+rays*z[:,None]
-    u,v,_=horizontal_basis(normal);basis=np.column_stack([u,v]);xy=projected@basis
-    middle_xy,sides,angle=cv2.minAreaRect(xy.astype('float32'))
-    if not np.isfinite(sides).all() or min(sides)<=0:raise DepthQualityError('投影轮廓无法形成可用抓取包络')
+    center,sides,axes,vertices=outline_contact(frame,mask,T,contour,normal,offset,high,cfg['depth_range_m'],
+        correct_perspective=bool(product.get('temporary') and product.get('geometry')=='solid'
+                                 and high<cfg.get('low_object_height_m',.10)))
     reference_agrees=False
     if reference and reference.get('geometry','cylinder')==product.get('geometry','cylinder'):
         dims=sorted([float(reference['diameter_m']),float(reference['depth_m'])])
@@ -242,17 +289,7 @@ def sparse_position(frame,mask,T,up,product,cfg,reference=None,dense_error=None,
             reference_agrees=reference_agrees and abs(float(np.max(heights))-float(reference['height_m']))<=max(.006,4*noise)
             if not reference_agrees and high>np.max(heights)+max(.006,4*noise):
                 raise DepthQualityError('参考尺寸与当前稀疏轮廓或高度矛盾')
-    a=np.deg2rad(angle);axis=u*np.cos(a)+v*np.sin(a)
-    if sides[0]>sides[1]:axis=np.cross(normal,axis)
-    axes=np.column_stack([axis,np.cross(normal,axis),normal])
-    center=basis@np.array(middle_xy)+normal*(offset+high*.5)
-    camera_center=(center-camera)@R
-    center_px=cv2.projectPoints(camera_center[None],np.zeros(3),np.zeros(3),frame['K'],frame['D'])[0].ravel()
-    i,j=np.rint(center_px).astype(int)
-    if not (0<=i<mask.shape[1] and 0<=j<mask.shape[0] and mask[j,i]):
-        raise DepthQualityError('抓点投影落在物体轮廓以外')
-    hull=cv2.convexHull(xy.astype('float32')).reshape(-1,2)
-    vertices=(hull-np.asarray(middle_xy))@basis.T
+
     extent=2*np.max(np.abs(vertices@axes[:,:2]),axis=0)
     model=dict(product,diameter_m=float(extent[0]),depth_m=float(extent[1]),height_m=high,
                bbox_axes_torso=axes.tolist(),bbox_extents_m=[*(extent+.004),high],

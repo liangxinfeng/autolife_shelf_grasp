@@ -295,8 +295,12 @@ class ArmPlannerPool:
                 else:planner=self.for_config(config)
                 arm_point,arm_product=(observation_for_arm(side,config) if observation_for_arm else (point,product))
                 center,correction=corrected_target(arm_point,config.get('target_offset_torso_mm',[0.,0.,0.]))
-                plan=self._stationary_path(planner,source,tcp,center,arm_product,side,
-                                           arm_context if native else None,on_status)
+                if native:planner.arrival_hint=reach_hint if (reach_hint or {}).get('arm')==side else None
+                try:
+                    plan=self._stationary_path(planner,source,tcp,center,arm_product,side,
+                                               arm_context if native else None,on_status)
+                finally:
+                    if native:planner.arrival_hint=None
                 # A fully validated result that has already returned is usable
                 # within the overall deadline; never restart a completed path
                 # just because it crossed a hand's allocation on its last call.

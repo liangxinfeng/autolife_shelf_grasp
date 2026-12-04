@@ -183,6 +183,7 @@ def main():
             def public_items():
                 return [{'id':v['id'],'name':v['name'],'box':v['box'],'mask_contours':display_contours(v),'matched':v['product'] is not None,
                          'product_id':target_id(v,run.name),
+                         **({'return_target':v['return_target']} if 'return_target' in v else {}),
                          'geometry':v['product'].get('geometry','cylinder') if v['product'] else None,
                             'category':product_category(v['product']) if v['product'] else None,
                             **({'cleanup':v['cleanup'], 'cleanup_feature':np.asarray(v['feature'],float).round(4).tolist()} if 'cleanup' in v and v.get('feature') is not None else {}),
@@ -282,6 +283,15 @@ def main():
                         reset_cfg=dict(cfg,arm=cmd['recovery_arm'],recovery_arm=cmd['recovery_arm']) if 'recovery_arm' in cmd else cfg
                         planner=Planner(reset_cfg,for_reset=True)
                         q=robot.sample(stationary=True)
+                        if 'recovery_arm' in reset_cfg:
+                            from .grasp_recovery import environment
+                            from .demo_protocol import check_base_anchor
+                            if not reset_cfg.get('workspace_reset_joints'):
+                                raise ValueError('缺少故障侧已保存的复位姿态')
+                            recovery=environment(run,cmd['recovery_plan_id'],reset_cfg['arm'],planner.fk,q)
+                            if recovery['base_anchor'] is not None:
+                                check_base_anchor(robot.base_sample(),recovery['base_anchor'])
+                            reset_cfg['recovery_scene']=planner.cfg['recovery_scene']=recovery
                         atomic_json(run/'reset_input.json',dict(source_q=q,config=cfg,request_id=ident))
                         result=checked_reset_plan(planner,reset_cfg,q,
                             operator_supported=cmd.get('operator_supported_neck_recovery') is True)
@@ -544,7 +554,23 @@ def main():
                             saved=json.loads(runtime_path.read_text('utf-8')) if runtime_path.exists() else {}
                             atomic_json(runtime_path,{**saved,'recognition_mode':mode})
                         plan=None;selected=None;scene=snapshot(depth=not bool(task_recognition and task_recognition.get('cleanup')))
+                        captured=None
+                        if cmd.get('return_chain'):
+                            from . import return_pick
+                            try:captured=return_pick.observation(run,cmd['return_chain'],scene,transform,fk)
+                            except Exception as exc:print('本帧返桌定位不可用:',exc,file=sys.stderr)
                         store.reload();items,elapsed=infer_scene(perception,scene,store,mode,task_recognition)
+                        if captured is not None:
+                            try:return_pick.remember(items,captured,scene,cfg,run.name)
+                            except Exception as exc:print('本帧返桌记忆不可用:',exc,file=sys.stderr)
+                            if (cmd.get('remembered_positions') and task_recognition and not task_recognition.get('recognition_partial')
+                                    and not (perception.segmenter and perception.segmenter.timings.get('reply_notes'))):
+                                try:
+                                    task_recognition['cleared_tracks']=return_pick.cleared_positions(
+                                        cmd['remembered_positions'],captured,scene,cfg['depth_scale_m'],
+                                        task_recognition.get('table_boxes'),items)
+                                except (ValueError,KeyError,TypeError,ArithmeticError) as exc:
+                                    print('本帧旧位置核对不可用:',exc,file=sys.stderr)
                         diagnostic_json(run/'recognition_diagnostics.json',dict(request_id=ident,action=action,
                             task_recognition=task_recognition,manual_mode=mode,
                             detector=dict(perception.segmenter.timings) if perception.segmenter else {},
@@ -584,6 +610,16 @@ def main():
                         plan=None
                         camera.overlay.rename(overlay_items(items),ident)
                         emit('enrolled',request_id=ident,text='袋口夹取点已设置；请先预览路径',items=public_items(),select_id=item['id'])
+                    elif action=='return_pick_preview':
+                        from .return_pick import preview
+                        try:
+                            dock=preview(run,cmd,arm_pool,cfg,robot.sample(stationary=False),lambda:(run/'stop').exists())
+                            reason=''
+                        except Exception as exc:
+                            dock=None;reason=str(exc)
+                        diagnostic_json(run/f'return_pick_{ident}.json',dict(step=cmd['cleanup_step'],chain=cmd.get('operation_chain_name'),
+                            hands=cmd['hands'],dock=dock,reason=reason))
+                        emit('return_pick_ready',request_id=ident,step=cmd['cleanup_step'],dock=dock,reason=reason)
                     elif action=='plan':
                         from .grasp_speed import checked_percent
                         cfg['grasp_speed_percent']=checked_percent(cmd.get('grasp_speed_percent',100.))
@@ -613,9 +649,16 @@ def main():
                         local_target=local_cleanup or local_qwen
                         if local_target:
                             from .table_cleanup import reobserve_target
-                            selected,identity=reobserve_target(perception,frame,store,chosen,items)
+                            selected,identity=reobserve_target(perception,frame,store,chosen,items,cleanup=local_cleanup)
                             identity.update(request_id=ident,target_name=chosen['name'])
-                            if local_qwen and not local_cleanup and selected is None:
+                            if selected is None and local_cleanup and cmd.get('carried_plan_id'):
+                                from .table_cleanup import confirm_rescanned_trash
+                                refound,_=infer_scene(perception,frame,store,mode,dict(task_recognition))
+                                selected,check=confirm_rescanned_trash(chosen,refound)
+                                identity['table_rescan']=check
+                                if selected is not None:identity.pop('reason',None)
+                                else:identity['reason']=check['reason']
+                            elif local_qwen and not local_cleanup and selected is None:
                                 from .selection import resolve_selected
                                 refound,_=perception.infer(frame,store,'all',prompt=chosen.get('semantic_label') or chosen['name'])
                                 selected,check=resolve_selected(chosen,refound)
@@ -764,6 +807,17 @@ def main():
                         depth_finished=time.monotonic()
                         planning_started=time.monotonic()
                         planned_product=planning_product(selected['product'],geometry)
+                        if cmd.get('cleanup_track_id') and cmd.get('operation_chain_name') and not frame.get('depth_frozen'):
+                            from . import return_pick
+                            try:
+                                ref,ground,_=return_pick.capture(run,cmd['operation_chain_name'],frame,q,T,fk)
+                                target=return_pick.saved_target(ref,ground,center,planned_product)
+                                if cmd.get('_hint_map_point') and not return_pick.compatible_hint(
+                                        cmd.get('_operation_reach_hint'),cmd['_hint_map_point'],target['point']):
+                                    cmd.pop('_operation_reach_hint',None)
+                                emit('cleanup_target_measured',request_id=ident,track_id=cmd['cleanup_track_id'],target=target)
+                            except Exception as exc:
+                                print('本轮抓点未能更新返桌记忆:',exc,file=sys.stderr)
                         # Re-estimate the full shape from identical paired RGB-D
                         # observations in the selected arm's calibrated camera frame.
                         # Do not mix a right TCP with left camera coordinates.
@@ -797,19 +851,26 @@ def main():
                                 obj=observe_support(frame,mask,value[3],obj,value[0],up,side_cfg)
                             arm_targets[side]=(value[0],obj)
                             return copy.deepcopy(arm_targets[side])
+                        plan_cfg=dict(cfg)
+                        if cmd.get('cleanup_arm') in ('left','right'):
+                            from .dual_cleanup import check_carrier
+                            if cmd.get('carried_plan_id'):
+                                check_carrier(run,cmd['cleanup_arm'],cmd['carried_plan_id'])
+                            plan_cfg.update(arm=cmd['cleanup_arm'],auto_arm_selection=False)
                         diagnostic_json(run/'grasp_input.json',dict(source_q=q,
-                            center=center.tolist(),product=planned_product,config={**arm_pool.base,'target_offsets_by_arm_torso_mm':cfg['target_offsets_by_arm_torso_mm']},
+                            center=center.tolist(),product=planned_product,config={**arm_pool.base,'target_offsets_by_arm_torso_mm':cfg['target_offsets_by_arm_torso_mm'],
+                                'arm':plan_cfg['arm'],'auto_arm_selection':plan_cfg.get('auto_arm_selection',True)},
                             up_torso=up.tolist(),geometry=geometry,request_id=ident,center_uncorrected=True))
                         from . import operation_docking
                         from .planning_control import PlanningTimeout
                         can_dock=bool(cmd.get('mobile_reach') and not cmd.get('stationary_only') and cfg.get('grasp_backend')=='vendor_ik_trajectory')
                         def select_operation_dock(timed_out=False):
                             if timed_out:emit('status',text='原地规划时限已到，转入停靠链选点')
-                            emit('status',text='正在选择可见、可导航的清理观察位…' if cmd.get('cleanup_step') else '需要调整底盘，正在选择可见、可达的停靠点…')
+                            emit('status',text='正在验证链上停靠点的完整抓取路径…' if cmd.get('cleanup_step') else '需要调整底盘，正在选择可见、可达的停靠点…')
                             from .docking_view import observation as view_observation
                             view=view_observation(fk.fk('Link_Zero_Point',TORSO,q),T,frame)
                             try:
-                                suggestion=operation_docking.grasp(run,cmd,arm_pool,q,center,planned_product,cfg,
+                                suggestion=operation_docking.grasp(run,cmd,arm_pool,q,center,planned_product,plan_cfg,
                                     robot.base_sample(),lambda:(run/'stop').exists(),lambda text:emit('status',text=text),observation_for_arm,view=view)
                             except ValueError as exc:
                                 raise DockReviewPending('需要调整底盘，当前无可下发的停靠点：'+str(exc)) from exc
@@ -819,7 +880,7 @@ def main():
                             result.update(request_id=ident,source_q=q,target_torso=center.tolist())
                             if result['status']=='outside_workspace':
                                 from .reach_precheck import horizontal_docking_height
-                                limits=horizontal_docking_height(arm_pool,q,cfg,observation_for_arm)
+                                limits=horizontal_docking_height(arm_pool,q,plan_cfg,observation_for_arm)
                                 result['horizontal_docking_height']=limits
                                 if not any(r['possible'] for r in limits):
                                     diagnostic_json(run/'reach_precheck.json',result)
@@ -842,7 +903,7 @@ def main():
                                     select_operation_dock(timed_out=previous[1])
                             plan,planner,selected_cfg,tcp,center,correction=plan_before_docking(
                                 arm_pool.plan,select_operation_dock if can_dock else None,q,center,planned_product,
-                                dict(cfg,cleanup_planning=cleanup),on_timeout_dock=lambda:select_operation_dock(timed_out=True),
+                                dict(plan_cfg,cleanup_planning=cleanup),on_timeout_dock=lambda:select_operation_dock(timed_out=True),
                                 defer_dock_review=bool(cmd.get('stationary_only') and cmd.get('mobile_reach')),
                                 stopped=lambda:(run/'stop').exists(),on_status=lambda text:emit('status',text=text),
                                 observation_for_arm=observation_for_arm,on_reach=show_reach,reach_hint=cmd.get('_operation_reach_hint'),interactive=True)
@@ -878,6 +939,9 @@ def main():
                         plan['static_neck_overlap']=list(getattr(planner.guard,'static_neck_pairs',[]))
                         from .held_receipt import has_held
                         requires_reset=bool(cfg.get('require_reset_before_grasp',True) and not has_held(run))
+                        if cmd.get('cleanup_arm'):
+                            if cfg['arm']!=cmd['cleanup_arm']:raise ValueError('双臂清理规划与空闲手不一致')
+                            if cmd.get('carried_plan_id'):plan['carried_plan_id']=cmd['carried_plan_id']
                         plan['config']=dict(cfg,require_reset_before_grasp=requires_reset);plan['frame_id']=frame['frame_id']
                         if grasp_base_anchor is not None:
                             check_base_anchor(robot.base_sample(),grasp_base_anchor)

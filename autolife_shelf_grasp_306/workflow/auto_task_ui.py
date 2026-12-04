@@ -119,6 +119,8 @@ class AutomaticTaskPage(Q.QWidget):
             queued=TaskRuntime(record,task_id=self.task_id,metadata=dict(map=self.map,actions=self.actions,session_name=self.owner.run.name,
                 automatic=dict(task_name=self.task_name,mode=self.mode,limit=self.limit,
                                interval_s=self.interval_s,completed=0)))
+            from .task_status import initial_hands
+            queued.metadata['report_facts']={'hands':initial_hands(self.owner.run)}
             queued.state='waiting';queued.phase='cycle_interval';queued.reason='等待任务启动条件'
             queued.store=self.owner.workflow.store;queued.persist()
             atomic_json(self.path, dict(name=name, interval_s=self.interval.value(), cycles=self.cycles.value(),display_direction=self.display_direction.currentData()))
@@ -153,7 +155,8 @@ class AutomaticTaskPage(Q.QWidget):
         if (self.limit and self.completed >= self.limit) or finished(cursor.record,cursor.metadata):
             self.active = False; self.phase = 'completed'
             if self.mode == 'loop':
-                self.owner.workflow.results.enqueue(cursor.task_id, '循环任务已完成。')
+                from .table_visits import completion_line
+                self.owner.workflow.results.enqueue(cursor.task_id+'/done',completion_line(cursor.metadata))
         else:
             self.phase = 'waiting'; self.round_prepared=False; self.deadline = time.monotonic()+self.interval_s; self.settle_since = None
             # Preserve the NEXT round before releasing this completed cursor.
@@ -293,6 +296,12 @@ class AutomaticTaskPage(Q.QWidget):
                     else:
                         action,values=request
                         self.owner.send(action,**values)
+        if self.phase=='waiting':
+            store=self.owner.workflow.store
+            saved=store.read()
+            if saved and saved.get('task_id')==self.task_id and saved.get('phase')=='cycle_interval':
+                saved['metadata']['report_interval_paused']=self.paused
+                store.project(saved)
         self.update_view()
 
     def defer_worker_event(self,data):

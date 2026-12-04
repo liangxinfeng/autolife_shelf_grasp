@@ -38,10 +38,10 @@ def guard(monkeypatch):
 
 @pytest.mark.parametrize('delay',[.31,.46,1.2])
 def test_delayed_owner_loop_pulls_fresh_frame_without_wait(guard,delay):
-    g,now,queue,_=guard;origin=g.origin
+    g,now,queue,_=guard
     now[0]+=delay;queue.append(message(now[0]))
     g.check()
-    assert g.last[0]==now[0] and g.origin==origin
+    assert g.last[0]==now[0]
 
 
 def test_no_message_still_stops(guard):
@@ -59,11 +59,39 @@ def test_queued_historical_message_is_not_fresh(guard):
     with pytest.raises(ValueError,match='数据源未更新'):g.check()
 
 
-@pytest.mark.parametrize('field,value,error',[
-    ('x',.02,'位置改变'),('x',float('nan'),'反馈无效')])
-def test_real_movement_and_invalid_data_not_silenced(guard,field,value,error):
-    g,now,queue,_=guard;now[0]+=.02;queue.append(message(now[0],**{field:value}))
-    with pytest.raises(ValueError,match=error):g.check()
+def test_stationary_pose_jump_and_heading_wrap_continue(guard):
+    import math
+    g,now,queue,_=guard
+    for x,yaw in [(0.,3.13),(.018,-3.13),(.33,.14),(.33,.14)]:
+        now[0]+=.02;msg=message(now[0],x=x)
+        msg.pose.pose.orientation.z=math.sin(yaw/2);msg.pose.pose.orientation.w=math.cos(yaw/2)
+        queue.append(msg);g.check()
+
+
+@pytest.mark.parametrize('turn',[False,True])
+def test_continuous_wheel_motion_with_pose_change_stops(guard,turn):
+    import math
+    g,now,queue,_=guard
+    with pytest.raises(d.MotionFault,match='底盘持续行驶'):
+        for i in range(22):
+            now[0]+=.02;msg=message(now[0],x=0 if turn else .002*i,speed=0 if turn else .1)
+            if turn:
+                msg.twist.twist.angular.z=.2
+                msg.pose.pose.orientation.z=math.sin(.002*i);msg.pose.pose.orientation.w=math.cos(.002*i)
+            queue.append(msg);g.check()
+
+
+def test_visual_reference_is_checked_once_before_motion(guard):
+    g,now,queue,_=guard;g.reference_pose=[0,0,0]
+    g.check()
+    now[0]+=.02;queue.append(message(now[0],x=.15));g.check()
+    g.reference_pose=[0,0,0]
+    with pytest.raises(d.MotionFault,match='重新识别'):g.check()
+
+
+def test_invalid_odometry_still_rejected(guard):
+    g,now,queue,_=guard;now[0]+=.02;queue.append(message(now[0],x=float('nan')))
+    with pytest.raises(ValueError,match='反馈无效'):g.check()
 
 
 def test_arm_shake_never_cancels_on_wheel_twist(guard):
