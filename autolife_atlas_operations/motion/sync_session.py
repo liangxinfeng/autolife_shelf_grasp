@@ -33,6 +33,8 @@ class PositionSyncSession:
         self.requested=True
         future=self.client.call_async(SetBool.Request(data=True));deadline=time.monotonic()+12.
         while not future.done():
+            if self.node._is_feedback_fresh():
+                self.send_heartbeat(time.monotonic())
             spin()
             if time.monotonic()>deadline:raise ValueError('保持式SYNC进入超时；停止抓取')
         result=future.result()
@@ -71,7 +73,9 @@ class PositionSyncSession:
             raise ValueError('控制保护停止：'+reason)
         if not self.node._is_feedback_fresh():
             raise ValueError('关节反馈过期，停止运动；未将其误判为SYNC会话失败')
-        now=time.monotonic()
+        self.send_heartbeat(time.monotonic())
+
+    def send_heartbeat(self,now):
         if now-self.last_heartbeat>=.1:
             self.heartbeat.publish(String(data=json.dumps({'active':True,'source':'shelf_grasp306','monotonic_time':now})))
             self.last_heartbeat=now

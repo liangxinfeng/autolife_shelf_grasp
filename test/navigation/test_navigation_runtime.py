@@ -40,11 +40,14 @@ def test_foreign_map_blocks_launch(monkeypatch,tmp_path):
 
 
 def test_launch_same_stack_and_never_restart_hardware(monkeypatch,tmp_path):
+    monkeypatch.setenv('ATLAS_NAV_PYTHONPATH','/ros-overlay')
+    monkeypatch.setenv('PYTHONPATH','/vision-runtime')
     r,p,c,e=make_runtime(monkeypatch,tmp_path,active=True);r._start(p)
     assert not r.error
     spawn=next(v for v in c if v[0]=='spawn')
     assert 'bringup_all.launch.py' in spawn[1] and 'map_yaml:='+str(p) in spawn[1]
     assert spawn[2]['start_new_session']
+    assert spawn[1][0]=='/usr/bin/python3' and spawn[2]['env']['PYTHONPATH']=='/ros-overlay'
     stops=[v for v in c if v[0]=='systemctl' and 'stop' in v]
     assert stops==[('systemctl','--user','stop','gv-slam-service.service')]
     assert ('record',98765) in c

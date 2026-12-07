@@ -43,6 +43,18 @@ def test_prepared_entry_has_one_vendor_call_no_repeated_unlock(monkeypatch,loade
     assert len(s.node._current)==23 and all(v==0 for v in n._current.values())
 
 
+def test_pending_service_receives_heartbeat_without_authorizing_motion(monkeypatch):
+    n,s,clock,calls,sent,spin=session_fixture(monkeypatch,loaded=True)
+    s.client.call_async=lambda req:NS(done=lambda:False)
+    s.begin(refreshed=dict(n._current))
+    spin()
+    assert not s.poll()
+    for _ in range(8):
+        spin()
+        assert not s.poll()
+    assert len(sent)>=3 and not s.active and not s.verified and not n._hardware_ready
+
+
 @pytest.mark.parametrize('fault',['missing','nan_read','nan_live','changed','stale','foreign','reject','offline','stop'])
 def test_prepared_entry_never_starts_on_invalid_state(monkeypatch,fault):
     n,s,clock,calls,sent,spin=session_fixture(monkeypatch)
@@ -128,7 +140,7 @@ def test_actual_executor_preparation_branch_one_enable(monkeypatch,native,placin
         def enter(self,spin):calls.append(('sync',self.kw))
     monkeypatch.setattr('autolife_atlas_operations.pose_manual_session.ManualHoldSession',Session)
     def unlock():calls.append(('unlock',));return NS(success=True)
-    env=dict(prepared=None,__package__='autolife_atlas_operations',native_motion=native,placing=placing,observing=False,
+    env=dict(prepared=None,__package__='autolife_atlas_operations',native_motion=native,placing=placing,observing=False,recovery=False,
         execution_progress=execution.ExecutionProgress(),
         vendor_grasp=native and not placing,node=NS(unlock=unlock,_hardware_ready=True,preserve_loaded_grippers=placing),
         PositionSyncSession=Session,mark=lambda n:calls.append(('mark',n)),spin=lambda:None,

@@ -3,6 +3,9 @@ export ATLAS_ROOT="${ATLAS_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd
 atlas_paths=$(python3 "$ATLAS_ROOT/deployment/resolve_navigation.py" "$ATLAS_ROOT") || return 1
 workspace=${atlas_paths%%$'\n'*}
 export NAVIGATION_ROOT=${atlas_paths#*$'\n'}
+# Use the same machine profile as the control-center launcher on profile-based installations.
+atlas_profile=${ROBOT_PLATFORM_PROFILE:-${XDG_CONFIG_HOME:-$HOME/.config}/robot-platform/profile.yaml}
+if [[ -r "$atlas_profile" ]]; then export ROBOT_PLATFORM_PROFILE="$atlas_profile"; fi
 # Prefer the target workstation's registered installation. A renamed standalone
 # installation is discoverable by its ROS setup file beneath common install roots.
 atlas_find_root() {
@@ -47,6 +50,9 @@ fi
 source "/opt/ros/${ROS_DISTRO:-jazzy}/setup.bash"
 source "$factory/lib/ros/local_setup.bash"
 if [[ -f "$workspace/install/local_setup.bash" ]]; then source "$workspace/install/local_setup.bash"; fi
+# Capture the ROS overlay before adding the vision and IK runtimes.
+export ATLAS_NAV_PYTHONPATH="$ATLAS_ROOT/deployment/navigation_compat:$ATLAS_ROOT:$workspace/src/autolife_robot_control_center:${PYTHONPATH:-}"
+export ATLAS_NAV_LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" ATLAS_NAV_PATH="$PATH"
 export CYCLONEDDS_URI="file://$factory_cfg/cyclonedds.xml"
 export AUTOLIFE_CONFIG_DIR="$factory_cfg" AUTOLIFE_CONFIG_ROOT="$factory_cfg" AUTOLIFE_SDK_CONFIG_DIR="$factory_cfg" AUTOLIFE_NATIVE_LIB_DIR="$factory/lib"
 export ATLAS_VENDOR_PYTHON="${ATLAS_VENDOR_PYTHON:-$factory/env/lib/python3.12/site-packages}"

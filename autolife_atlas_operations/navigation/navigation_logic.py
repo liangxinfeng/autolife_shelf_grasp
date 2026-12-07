@@ -82,7 +82,7 @@ def map_catalog():
             try:
                 d=yaml.safe_load(p.read_text());im=Path(d['image'])
                 if (im if im.is_absolute() else p.parent/im).is_file():found[str(p.resolve())]=p.stem
-            except (ValueError,KeyError,TypeError,OSError):continue
+            except (ValueError,KeyError,TypeError,OSError,yaml.YAMLError):continue
     return [{'path':k,'name':v} for k,v in sorted(found.items())]
 
 
@@ -90,6 +90,40 @@ def write_active(path,waypoints):
     from .core import atomic_json
     # JSON is valid YAML, and atomic_json avoids partially written config.
     atomic_json(ACTIVE,dict(version=1,active_map=str(path),waypoints_file=str(waypoints)))
+
+
+def local_map_settings(path):
+    import re
+    path = Path(path)
+    stem = re.sub(r'[^\w\u4e00-\u9fff-]+', '_', path.stem).strip('_')
+    waypoint = NAV / 'maps' / 'waypoints' / stem / (stem + '.yaml')
+    return dict(version=1, active_map=str(path), waypoints_file=str(waypoint))
+
+
+def startup_map():
+    """Initialize a fresh workspace without overwriting a concurrent operator selection."""
+    if not ACTIVE.exists():
+        from tempfile import NamedTemporaryFile
+        maps = map_catalog()
+        if not maps:
+            raise ValueError('地图库没有可读的地图和栅格图像')
+        if len(maps) != 1:
+            raise ValueError('有多张可用地图，请先在“当前地图”中选一张')
+        settings = local_map_settings(maps[0]['path'])
+        with NamedTemporaryFile(mode='w', dir=ACTIVE.parent, encoding='utf-8') as tmp:
+            json.dump(settings, tmp, ensure_ascii=False)
+            tmp.flush()
+            try:
+                os.link(tmp.name, ACTIVE)
+            except FileExistsError:
+                pass
+    path = active_map()
+    p = Path(path)
+    info = yaml.safe_load(p.read_text()) if p.is_file() else None
+    image = info.get('image') if isinstance(info,dict) else None
+    if not isinstance(image,str) or not image or not (p.parent / image).is_file():
+        raise ValueError('当前地图或栅格图像不可读，请重新选择地图')
+    return path
 
 
 def _fixed_waypoint_poses(names=None):

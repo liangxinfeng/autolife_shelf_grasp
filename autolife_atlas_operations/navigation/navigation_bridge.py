@@ -5,7 +5,7 @@ import argparse,json,math,queue,sys,threading,time
 from pathlib import Path
 import numpy as np
 from .navigation_state import guard_message,may_rearm,LatestImages
-from .navigation_logic import (active_map,map_catalog,write_active,waypoint_poses,parking_chains,
+from .navigation_logic import (active_map,map_catalog,write_active,startup_map,local_map_settings,waypoint_poses,parking_chains,
                                GoalProgress,LocalizationGate,NavigationPause,StationaryHistory,IDLE)
 
 
@@ -367,7 +367,7 @@ def main():
                             rearm_future=call('rearm',Trigger.Request());rearm_sent=now;rearm_automatic=False
                             emit('nav_message',text='正在确认心跳、旧目标取消和底盘停稳；不自动续跑')
                         else:emit('nav_message',text='已连接现有导航后台，无需重复启动')
-                    else:runtime.start(active_map())
+                    else:runtime.start(startup_map())
                 elif action=='navigate':
                     if guard_reason():raise ValueError(guard_reason())
                     if map_fault:raise ValueError('地图切换尚未完整确认，请重新加载地图后再开始')
@@ -417,7 +417,13 @@ def main():
                     if goal or pending or busy() or not still():raise ValueError('请停止导航并停稳后再更换地图')
                     path=str(Path(cmd['path']).resolve())
                     if path not in [m['path'] for m in map_catalog()]:raise ValueError('地图不在控制中心地图库')
-                    if not clients['switch'].service_is_ready():raise ValueError('航点切换服务未就绪')
+                    if not clients['switch'].service_is_ready():
+                        if (runtime.starting or runtime.map_owners() or clients['load'].service_is_ready()
+                                or clients['navigate'].service_is_ready() or (runtime.process and runtime.process.poll() is None)):
+                            raise ValueError('航点切换服务未就绪')
+                        write_active(path,local_map_settings(path)['waypoints_file'])
+                        emit('nav_message',text='已选择启动地图：'+Path(path).stem)
+                        continue
                     map_op=dict(new=path,old=active_map());req=LoadMap.Request();req.map_url=path
                     localization_gate.request(node.get_clock().now().nanoseconds/1e9)
                     pending=call('load',req);pending_kind='load';pending_time=now

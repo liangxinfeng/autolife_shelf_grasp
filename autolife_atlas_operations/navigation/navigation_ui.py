@@ -194,7 +194,7 @@ class NavigationPanel(Q.QWidget):
         self.edit_allowed=allowed
         self.maps.setEnabled(allowed)
         self.recognition_model.setEnabled(idle and self.owner.ready)
-        self.load.setEnabled(allowed and self.data.get('service_ready',False))
+        self.load.setEnabled(allowed and self.maps.count()>0 and not self.data.get('starting',False))
         self.locate.setEnabled(allowed and self.data.get('localization_ready',False))
         self.start_button.setEnabled(allowed and not self.data.get('ready',False) and not self.data.get('starting',False))
         self.start_button.setText('恢复就绪中…' if self.data.get('recovering') else

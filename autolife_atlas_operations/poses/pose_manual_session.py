@@ -62,7 +62,10 @@ class ManualHoldSession(PositionSyncSession):
         n._last_operator_activity=now
         if self.future is None:
             if not self.client.service_is_ready() or self.vendor_state is None or now-self.vendor_stamp>1.:
-                if now-self.started>2.:raise ValueError('原厂保持接口或状态未就绪，未下发目标')
+                if now-self.started>2.:
+                    if not self.client.service_is_ready():
+                        raise ValueError('原厂保持服务不可用：'+self.client.srv_name)
+                    raise ValueError('未收到新鲜的原厂控制状态：'+self.subscription.topic_name)
                 return False
             if self.vendor_state!=0:raise ValueError('原厂关节已有控制会话，请先停止其他遥操或复位')
             if self.anchor is None:
@@ -73,10 +76,13 @@ class ManualHoldSession(PositionSyncSession):
             self.requested_at=now;self.requested=True;self.future=self.client.call_async(SetBool.Request(data=True));return False
         if not self.future.done():
             if now-self.started>12.:raise ValueError('原厂保持使能超时，已停止此次调节')
+            self.send_heartbeat(now)
             return False
         if self.accepted_at is None:
             result=self.future.result()
-            if not result.success:raise ValueError('原厂保持使能拒绝：'+result.message)
+            if not result.success:
+                self.requested=False
+                raise ValueError('原厂保持使能拒绝：'+result.message)
             # 原厂已确认保持式 ASYNC→HOME→SYNC；此时才认定硬件就绪。
             self.accepted_at=now;self.active=True;n._hardware_ready=True
         super().tick()
