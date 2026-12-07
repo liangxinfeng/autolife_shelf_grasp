@@ -15,7 +15,13 @@ def bundle_root():
     if (root/'assets/defaults/grasp.yaml').is_file():
         return root
     from ament_index_python.packages import get_package_share_directory
-    return Path(get_package_share_directory(PACKAGE))
+    share = Path(get_package_share_directory(PACKAGE))
+    source = share / '.atlas-source'
+    if source.is_symlink():
+        if not (source / 'start').is_file():
+            raise FileNotFoundError(f'Atlas 源目录已移动，请在新版目录重新运行 ./deploy：{source.resolve()}')
+        return source.resolve()
+    return share
 
 def location(root, relative):
     root = Path(root)

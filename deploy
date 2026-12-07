@@ -80,13 +80,16 @@ for group in machine library; do
 done
 ./start --check
 echo "正在注册 Atlas 的 ROS 入口…"
-colcon --log-base "$workspace/log/atlas-deploy" build --base-paths "$root" \
+# Use the ROS distribution's setuptools for colcon, even when the runtime SDK
+# supplies a newer setuptools without the editable-uninstall command.
+PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}" colcon --log-base "$workspace/log/atlas-deploy" build --base-paths "$root" \
     --build-base "$workspace/build" --merge-install --install-base "$prefix" \
     --symlink-install --packages-select "$package"
+ln -sfnT -- "$root" "$prefix/share/$package/.atlas-source"
 (
     source "$prefix/local_setup.bash"
     [[ "$(realpath "$(ros2 pkg prefix "$package")")" == "$(realpath "$prefix")" ]] || fail "ROS 入口指向其他安装"
-    ros2 run "$package" atlas_operations --check
+    env -u ATLAS_ROOT ros2 run "$package" atlas_operations --check
 )
 
 desktop=$(xdg-user-dir DESKTOP 2>/dev/null || true)
