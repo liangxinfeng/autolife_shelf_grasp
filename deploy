@@ -79,6 +79,8 @@ for group in machine library; do
     fi
 done
 ./start --check
+echo "正在核对本机机械臂保持接口和里程计坐标链…"
+python3 deployment/hardware_compat.py
 echo "正在注册 Atlas 的 ROS 入口…"
 # Use the ROS distribution's setuptools for colcon, even when the runtime SDK
 # supplies a newer setuptools without the editable-uninstall command.
