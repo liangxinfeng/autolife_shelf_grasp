@@ -41,7 +41,7 @@ class NavigationRuntime:
         except OSError:pass
 
     def start(self, map_path):
-        if os.environ.get('ROS_DOMAIN_ID','0')!='0':raise ValueError('非机器人ROS域，不允许启动真实导航后台')
+        if os.environ.get('ROS_DOMAIN_ID','0')!=os.environ.get('ATLAS_HARDWARE_DOMAIN','0'):raise ValueError('非机器人ROS域，不允许启动真实导航后台')
         if self.starting:raise ValueError('导航后台正在启动，请稍候')
         if self.process is not None and self.process.poll() is not None:self.process=None
         self.error='';self.started=time.monotonic()

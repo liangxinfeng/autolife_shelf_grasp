@@ -4,7 +4,7 @@ set -eo pipefail
 
 usage() {
     echo "用法：./deploy [--data-from /备份/data]"
-    echo "已有资料直接复用。首次安装可用 --data-from 或 ATLAS_DATA_FROM 提供 machine 和 library。"
+    echo "完整 343 模板直接运行 ./deploy。公开源码首次安装可用 --data-from 提供模板的 machine 和 library。"
     echo "默认在当前 ROS 工作区构建。可通过 ATLAS_WORKSPACE 指定工作区。"
 }
 fail() { echo "Atlas 部署失败：$*" >&2; exit 1; }
@@ -45,7 +45,7 @@ for group in machine library; do
         fail "$target 内已有资料但缺少 $required，请核对本机资料。"
     fi
     [[ -n "$backup" && -f "$backup/$group/$required" ]] ||
-        fail "缺少 $target/$required。请用 ./deploy --data-from /备份/data 指定目标机资料。"
+        fail "缺少 $target/$required。请用 ./deploy --data-from /备份/data 指定完整的 Atlas 模板资料。"
     cp -RL --preserve=mode,timestamps -- "$backup/$group" "$temp/$group"
     if [[ -f "$target/.gitkeep" ]]; then touch "$temp/$group/.gitkeep"; fi
 done

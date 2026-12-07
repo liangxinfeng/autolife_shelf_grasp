@@ -29,6 +29,9 @@ def location(root, relative):
     if prefix == 'data':
         name = rest[0] if rest else 'products.json'
         group = 'machine' if name in MACHINE else 'library' if name in LIBRARY else 'runtime'
+        robot = os.environ.get('ROBOT_ID', '')
+        if group == 'runtime' and robot.isdecimal() and os.environ.get('ATLAS_FOREIGN_RUNTIME') == f'robot-{robot}':
+            return root.joinpath('data', group, f'robot-{robot}', *rest)
         return root.joinpath('data', group, *rest)
     if prefix in ('urdf','meshes'):
         return root/'assets/robot/s3'/key
