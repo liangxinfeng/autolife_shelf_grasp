@@ -12,6 +12,18 @@ S3 双臂抓取、放置和多桌任务编排。在包根运行 `./start` 或使
 | deployment | 启动环境、桌面模板、原厂适配和依赖说明 |
 | test、docs | 离线测试、现场诊断和功能说明 |
 
+## 一键部署到同款 S3
+
+在已配备原厂驱动、ROS Jazzy、控制中心和导航的机器人上，用普通用户进入本包目录。首次从公开分支部署时，指定目标机器的 Atlas 资料备份。该目录应包含 `machine/hardware.yaml` 和 `library/task_flows.json` 及它们引用的文件。
+
+```bash
+./deploy --data-from /备份/data
+```
+
+已有 Atlas 资料时直接执行 `./deploy`。脚本校验七个模型权重，按需恢复缺少的文件，再构建 ROS 包、通过桌面和 ROS 共用入口执行只读检查、安装桌面快捷方式。完整离线副本可以直接复用本地权重。在线恢复需要 Git LFS 及 GitHub、Hugging Face 网络连接。
+
+重复部署保留已有的 machine 和 library。发现已有资料缺少入口文件时，脚本会指出缺失路径。部署从当前检出的版本构建，应用通过桌面图标按需启动。
+
 ## 从 GitHub 恢复模型
 
 从本分支检出后，在包根目录执行以下两条命令。第一条使用 Git LFS 获取 Grounding DINO、SAM、DINOv2 和语音的 5 个权重。第二条从 Qwen 官方固定版本获取两个 GGUF 权重，按大小和 SHA-256 校验，已有且匹配的文件会复用。
