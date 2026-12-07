@@ -8,7 +8,7 @@ from autolife_robot_sdk.interface import ControlMode
 from std_msgs.msg import String
 from std_srvs.srv import SetBool
 
-def install(ros_state, shared_state_manager, config, TOPIC_NODE_ID):
+def install(ros_state, shared_state_manager, config, TOPIC_NODE_ID, *, include_teleop=True):
     # Blocking SYNC entry must never starve the vendor feedback timers.
     # Serialize lease transitions/watchdog together, separately from the
     # default feedback/heartbeat callbacks; preserve both timeout guards.
@@ -376,12 +376,13 @@ def install(ros_state, shared_state_manager, config, TOPIC_NODE_ID):
                 print(f"[{TOPIC_NODE_ID}] {response.message}")
                 return response
 
-    ros_state['node'].create_service(
-        SetBool,
-        f"/control_independent_sync_session_{TOPIC_NODE_ID}",
-        independent_sync_session_callback,
-        callback_group=sync_transition_group,
-    )
+    if include_teleop:
+        ros_state['node'].create_service(
+            SetBool,
+            f"/control_independent_sync_session_{TOPIC_NODE_ID}",
+            independent_sync_session_callback,
+            callback_group=sync_transition_group,
+        )
     ros_state['node'].create_service(
         SetBool,
         f"/control_independent_sync_hold_session_{TOPIC_NODE_ID}",

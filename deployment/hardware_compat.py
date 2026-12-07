@@ -14,6 +14,12 @@ import time
 
 ARM_OLD = '4d990770d872b4a3c990b0ab6aeecf05e8dcce239215a7aef7131ae8010ee35d'
 ARM_FIXED = '3bedd3198bad8472ee06346fbdd517fa2aa9bb8136935b00456d2461b3ec9e7d'
+STOCK_MAIN = 'b845ebecbadae70a27563f23772c33624b40a52b0c37e04af9119c40b6945398'
+SPLIT_MAIN = '76d0339718cc1e8e5f6e1b5b044e9aacee79ba2baa5b948f6152cc249fd4e2d0'
+ATLAS_MAIN = '5388f6dba302da0f50bbc0eac9b8f722b60aa0dfcb399fe95111d82f151ad982'
+STOCK_SUPPORT = {'process_worker.py': '6f27f81f3ba44f244c9a31dd3f2aae096de0beaf8bc8d61edcaa692123af2cb8',
+                 'utils.py': 'bd0b4810de62f9d0664f779c706fa0d6c93bbc79936d6e7c3e386ef08f2c0924'}
+VENDOR = Path(__file__).resolve().parent / 'vendor'
 TF_OLD = 'feccb059531126f85581a3083f5f7153e8f3ec6ee4e1e784ee1b22b6c95b1a51'
 TF_FIXED = '89701d8e6c08580789cc678140e694ffd142d6c438a20e73856eb9dea626419c'
 CUSTOM = 'e28c027c00369fede06533d889e0ad387bb878216e2a83a339cb2debdfd8c0c4'
@@ -38,6 +44,15 @@ def install_changes(changes, backup_root):
     for path, before, after in changes:
         if before == after:
             continue
+        if before is None:
+            # Publish the complete module before its import hook; never overwrite another provider.
+            with tempfile.NamedTemporaryFile(dir=path.parent) as tmp:
+                tmp.write(after)
+                tmp.flush()
+                os.chmod(tmp.name, 0o644)
+                os.link(tmp.name, path)
+            print(f'已安装 {path}', flush=True)
+            continue
         if path.read_bytes() != before:
             raise ValueError(f'准备期间文件已变化：{path}')
         backup = backup_root / digest(str(path).encode())[:16] / (digest(before) + '.py')
@@ -60,21 +75,83 @@ def install_changes(changes, backup_root):
         print(f'已适配 {path}，原件 {backup}', flush=True)
 
 
+def patched(data, filename, patchname, expected):
+    with tempfile.TemporaryDirectory() as folder:
+        target = Path(folder) / filename
+        target.write_bytes(data)
+        subprocess.run(['patch', '--batch', '--forward', '--fuzz=0', '-p1', '-i', str(VENDOR/patchname)],
+                       cwd=folder, check=True, stdout=subprocess.DEVNULL)
+        result = target.read_bytes()
+    if digest(result) != expected:
+        raise ValueError('保持补丁结果与已验证驱动不一致')
+    return result
+
+
 def arm_adapter(data):
     if digest(data) == ARM_FIXED:
         return data
     if digest(data) != ARM_OLD:
         raise ValueError('当前机械臂驱动版本未验证，保留原件')
-    patch = Path(__file__).parent / 'vendor/loaded-hold.patch'
-    with tempfile.TemporaryDirectory() as folder:
-        target = Path(folder) / 'hold_session_adapter.py'
-        target.write_bytes(data)
-        subprocess.run(['patch', '--batch', '--forward', '--fuzz=0', '-p1', '-i', str(patch.resolve())],
-                       cwd=folder, check=True, stdout=subprocess.DEVNULL)
-        result = target.read_bytes()
-    if digest(result) != ARM_FIXED:
-        raise ValueError('保持补丁结果与已验证驱动不一致')
-    return result
+    return patched(data, 'hold_session_adapter.py', 'loaded-hold.patch', ARM_FIXED)
+
+
+def running_arm(unit, argv):
+    """Resolve the import path using the service environment, without importing the driver."""
+    overlay = len(argv) > 1 and Path(argv[-1]).name == 'run_arm.py'
+    if not overlay and not any(argv[i:i+2] == ['-m', 'autolife_robot_arm.main'] for i in range(1,len(argv))):
+        raise ValueError('不支持的原厂服务启动方式')
+    pid = subprocess.check_output(['systemctl','--user','show',unit,'-p','MainPID','--value'],text=True)
+    proc = Path('/proc') / str(int(pid))
+    if (proc/'cmdline').read_bytes().decode().rstrip('\0').split('\0') != argv:
+        raise ValueError('原厂服务已切换，请重新部署')
+    env = dict(v.split(b'=',1) for v in (proc/'environ').read_bytes().split(b'\0') if b'=' in v)
+    query = ("from importlib.machinery import PathFinder as F; "
+             "p=F.find_spec('autolife_robot_arm'); "
+             "print(F.find_spec('autolife_robot_arm.main',p.submodule_search_locations).origin)")
+    entry = Path(subprocess.check_output([argv[0],'-c',query],cwd=proc/'cwd',env=env,
+                                         text=True,timeout=8).strip()).resolve(strict=True)
+    if entry.name != 'main.py' or entry.parent.name != 'autolife_robot_arm':
+        raise ValueError('无法确认实际驱动目录')
+    return entry, Path(argv[-1]).resolve(strict=True) if overlay else None
+
+
+def arm_changes(entry, overlay, services):
+    original = entry.read_bytes()
+    version = digest(original)
+    for name, signature in STOCK_SUPPORT.items():
+        if digest((entry.parent/name).read_bytes()) != signature:
+            raise ValueError(f'原厂驱动 {name} 版本未验证，保留原件')
+    bridge = VENDOR/'current/autolife343_ext/migration_sync_bridge.py'
+    if overlay:
+        # A 343-style loader intercepts imports: modifying the underlying main would be ineffective.
+        for name in ('run_arm.py','main.py','process_worker.py'):
+            if (overlay.parent/name).read_bytes() != (VENDOR/'current'/name).read_bytes():
+                raise ValueError(f'在用扩展 {name} 版本未验证，保留原件')
+        target = overlay.parent/'autolife343_ext/migration_sync_bridge.py'
+        if version != STOCK_MAIN or digest(target.read_bytes()) not in (
+                '2eed08bfd0cdecf9313a1f9e5fddaafd9a097c2fc1f7d85fc38ac8262c73ff5e', digest(bridge.read_bytes())):
+            raise ValueError('在用扩展与原厂版本不匹配')
+        return []  # This version already registers all three; reload and verify.
+    if version == SPLIT_MAIN:
+        return [replacement(entry.with_name('hold_session_adapter.py'), arm_adapter)]
+    if version not in (STOCK_MAIN, ATLAS_MAIN):
+        raise ValueError(f'未验证的原厂入口 {entry} ({version[:12]})，保留原件')
+    if version == STOCK_MAIN and services:
+        raise ValueError('出厂入口没有保持服务，但发现已有提供者；请核对归属')
+    target = entry.with_name('atlas_hold_bridge.py')
+    source = bridge.read_bytes()
+    compile(source, str(target), 'exec')
+    if target.is_symlink():
+        raise ValueError(f'已有不同来源的桥接：{target}')
+    existing = target.read_bytes() if target.exists() else None
+    if existing is not None and existing != source:
+        raise ValueError(f'已有不同版本的桥接：{target}')
+    changes = [(target, existing, source)]
+    if version == STOCK_MAIN:
+        result = patched(original, 'main.py', 'register-hold.patch', ATLAS_MAIN)
+        compile(result, str(entry), 'exec')
+        changes.append((entry, original, result))
+    return changes
 
 
 def tf_adapter(data):
@@ -136,6 +213,7 @@ def probe(topic, suffix, seconds=5):
     from nav_msgs.msg import Odometry
     from std_msgs.msg import String
     from std_srvs.srv import SetBool
+    from rclpy.impl.implementation_singleton import rclpy_implementation
     from tf2_ros import Buffer, TransformListener, TransformException
     n = Node('atlas_deploy_probe_' + str(os.getpid()))
     buffer = Buffer()
@@ -178,6 +256,16 @@ def probe(topic, suffix, seconds=5):
         result.update({k: len(s) >= 3 and now-max(s) < .75 for k,s in stamps.items()})
         if time.monotonic() - result['state_time'] > 1:
             result['state'] = None
+        owners = {key: [] for key in SERVICE_NAMES}
+        for name, space in n.get_node_names_and_namespaces():
+            try:
+                offered = dict(n.get_service_names_and_types_by_node(name, space))
+            except rclpy_implementation.NodeNameNonExistentError:
+                continue
+            for key, client in clients.items():
+                if client.srv_name in offered:
+                    owners[key].append(space.rstrip('/')+'/'+name)
+        result['owners'] = owners
         return result
     finally:
         listener.unregister()
@@ -215,9 +303,22 @@ def lidar_changes(ws, robot, domain, topic):
     return unit, [replacement(path, convert) for path,convert in paths.items()]
 
 
+def check_arm_owners(live, suffix):
+    owners = live.get('owners', {})
+    expected = '/node_arm_vr_control_service_' + suffix
+    for key, nodes in owners.items():
+        if nodes and (nodes != [expected] or key not in live['services']):
+            raise ValueError(f'保持接口 {key} 的服务类型或提供者冲突：{nodes}')
+        if key in live['services'] and not nodes:
+            raise ValueError(f'发现 {key}，尚未确认其提供者')
+
+
 def capability_ready(part, live):
     if part == '机械臂保持':
-        return set(SERVICE_NAMES) == live['services'] and live['state'] is not None
+        owners = live.get('owners')
+        return (set(SERVICE_NAMES) == live['services'] and live['state'] is not None
+                and (owners is None or (all(len(owners[k])==1 for k in SERVICE_NAMES)
+                     and len({owners[k][0] for k in SERVICE_NAMES})==1)))
     return live['tf']
 
 
@@ -240,16 +341,14 @@ def main():
                 continue
             try:
                 if arm:
-                    if 'hold_session' not in live['services'] or live['state'] is None:
-                        raise ValueError('普通保持或实时状态不可用，请检查原厂机械臂服务')
-                    if len(live['services']) == 3 or live['state'] != 0:
-                        raise ValueError('原厂反馈异常或控制会话正在使用')
+                    if live['state'] is None or live['state'] != 0:
+                        raise ValueError('原厂状态离线或控制会话正在使用')
+                    check_arm_owners(live, suffix)
                     unit, argv = unit_process(['arm-control-service.service','autolife-v3-arm.service'])
-                    target = Path(os.environ['ATLAS_VENDOR_PYTHON'])/'autolife_robot_arm/hold_session_adapter.py'
-                    if ('autolife_robot_arm.main' not in argv or
-                            Path(argv[0]).parent.parent.resolve() not in target.resolve().parents):
-                        raise ValueError('无法确认运行中的驱动与目标 SDK 对应')
-                    changes = [replacement(target, arm_adapter)]
+                    entry, overlay = running_arm(unit, argv)
+                    changes = arm_changes(entry, overlay, live['services'])
+                    print('机械臂缺少：'+', '.join(sorted(set(SERVICE_NAMES)-live['services']))
+                          +'；在用入口：'+str(overlay or entry), flush=True)
                 else:
                     if not live['wheel']:
                         raise ValueError('未收到有效且持续更新的本机轮式里程计：' + topic)
@@ -263,6 +362,8 @@ def main():
                 if not capability_ready(part,live):
                     if arm and live['state'] != 0:
                         raise ValueError('机械臂状态已变化，已取消重启')
+                    if arm:
+                        check_arm_owners(live,suffix)
                     subprocess.run(['systemctl','--user','restart',unit], check=True, timeout=90)
                     for _ in range(4):
                         live = probe(topic, suffix)

@@ -39,7 +39,7 @@ class Node:
     def create_subscription(self,kind,name,cb,qos,*a,**kw): self.subscriptions[name]=cb;return cb
     def create_timer(self,period,cb,**kw): self.timers.append(cb)
 
-def setup():
+def setup(include_teleop=True):
     clock=Clock();published=[]
     def handler(*a):
         return NS(keep_disabling_joints=False,arm_task_control=NS(),previous_timestamp=0,
@@ -52,7 +52,7 @@ def setup():
             ArmVrCmdHandler=handler,PROGRAM_SETTINGS={'app_settings':{side+'_'+bound+'_gripper_position':value for side in ('left','right') for bound,value in [('min',10),('max',255)]}},ControlState=ControlState,
             ControlMode=NS(POSITION='position'),String=lambda **kw:NS(**kw),SetBool=object)
     exec(compile(ast.Module(body=[function],type_ignores=[]),'bridge','exec'),ns)
-    state={};manager=Manager();ns['install'](state,manager,{},'0_343')
+    state={};manager=Manager();ns['install'](state,manager,{},'0_343',include_teleop=include_teleop)
     def call(name,active):
         return state['node'].services['/control_independent_sync_'+name+'_0_343'](NS(data=active),NS(success=False,message=''))
     return state,manager,published,clock,call
@@ -62,6 +62,16 @@ def test_registration_does_not_enable_or_write_targets():
     assert not p and m.state==ControlState.ASYNC
     assert m.left_arm_joint_state.target==[13.]*7
     assert len(state['node'].services)==4
+
+
+def test_fresh_atlas_registers_exactly_three_and_does_not_move():
+    state,manager,published,_,call=setup(include_teleop=False)
+    assert not published and manager.state==ControlState.ASYNC
+    assert set(state['node'].services)=={
+        '/control_independent_sync_'+key+'_0_343' for key in ('hold_session','loaded_session','grasp_finish')}
+    assert call('loaded_session',True).success
+    assert call('grasp_finish',False).success
+    assert manager.state==ControlState.ASYNC
 
 def test_hold_entry_and_release():
     state,m,p,clock,call=setup()
